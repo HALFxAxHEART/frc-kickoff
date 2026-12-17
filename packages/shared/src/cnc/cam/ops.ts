@@ -249,11 +249,20 @@ export interface TabShape {
 
 export const DEFAULT_TAB_SHAPE: TabShape = { up: TAB_HALF + TABS.rampLength, down: TAB_HALF + TABS.rampLength };
 
-/** The tab ramp shape for a profile whose lowest level is `rise` below the tab top. */
-export function tabShapeFor(rise: number, mat: MaterialSpec): TabShape {
-  const tanA = Math.tan(mat.rampAngleDeg * DEG) * SLOPE_USE;
-  return { up: TAB_HALF + TABS.rampLength, down: TAB_HALF + Math.max(TABS.rampLength, rise / tanA) };
+/**
+ * The tab ramp shape for a profile whose lowest level is `rise` below the tab top.
+ *
+ * The way down off a tab runs at TABS.downAngleDeg (10 deg) at the material RAMP feed, for every material. That is
+ * steeper than the entry ramp (2-3 deg) on purpose: an entry ramp starts a fresh slot in solid stock, while this
+ * descent only drops one tab height (about 0.03 in) inside a path that the previous level has already slotted, so the
+ * bit is cutting a thin wedge with the slot walls free on both sides. The climb up onto a tab goes into air and stays short.
+ */
+export function tabShapeFor(rise: number, _mat: MaterialSpec): TabShape {
+  const tanT = Math.tan(TABS.downAngleDeg * DEG) * SLOPE_USE;
+  return { up: TAB_HALF + TABS.rampLength, down: TAB_HALF + Math.max(TABS.rampLength, rise / tanT) };
 }
+
+const tanTabDown = (): number => Math.tan(TABS.downAngleDeg * DEG);
 
 export interface TabPlan {
   tabs: Tab[];
@@ -335,6 +344,8 @@ interface SpanOpts {
   f: number;
   tag: CutTag;
   tabTop: number | null;
+  /** unwrapped arclength spans of the way down off a tab (steeper ramp allowed there) */
+  tabDowns?: [number, number][];
 }
 
 /**
@@ -343,7 +354,11 @@ interface SpanOpts {
  */
 function walk(env: OpEnv, rp: RingPath, sA: number, sB: number, o: SpanOpts): void {
   if (sB - sA < 1e-9) return;
-  const tanA = Math.tan(env.mat.rampAngleDeg * DEG);
+  const tanBase = Math.tan(env.mat.rampAngleDeg * DEG);
+  const tanOf = (a: number, c: number): number => {
+    const m = (a + c) / 2;
+    return (o.tabDowns ?? []).some(([x, y]) => m > x && m < y) ? tanTabDown() : tanBase;
+  };
   const fixed: number[] = [];
   const wrapFrom = Math.floor(sA / rp.len);
   const wrapTo = Math.floor(sB / rp.len);
@@ -372,7 +387,7 @@ function walk(env: OpEnv, rp: RingPath, sA: number, sB: number, o: SpanOpts): vo
       const a = ia === 0 && (ss[0] as number) > s ? sA : (ss[ia] as number) < s ? (ss[ia] as number) : sA;
       const c = ss.find((v) => v > s) ?? sB;
       const run = Math.max(dist(pointAtS(rp, a), pointAtS(rp, c)), 1e-9);
-      if ((o.zOf(a) - o.zOf(c)) / run > tanA) {
+      if ((o.zOf(a) - o.zOf(c)) / run > tanOf(a, c)) {
         ss.push(s);
         ss.sort((x, y) => x - y);
         added = true;
@@ -391,6 +406,7 @@ function walk(env: OpEnv, rp: RingPath, sA: number, sB: number, o: SpanOpts): vo
     const isTab = o.tabTop !== null && Math.abs(z - o.tabTop) < 1e-6 && Math.abs(zCur - o.tabTop) < 1e-6;
     let f = o.f;
     const run = Math.max(dist(p, prevP), 1e-9);
+    const tanA = tanOf(prevS, s);
     if (z < zPlanPrev - 1e-9 && (zPlanPrev - z) / run > tanA * AIR_SLOPE_FACTOR) {
       f = env.mat.feed; // a drop through air (the planner only plans these where it is free air)
     } else if (z < zCur - 1e-9) {
@@ -497,17 +513,21 @@ function rampLoop(env: OpEnv, rp: RingPath, zFrom: number, zTo: number, tag: Cut
   const total = Math.max(Math.ceil(Ls / rp.len - 1e-9), 1) * rp.len;
   const breaks: number[] = plan.map((p) => p.s);
   const hardBreaks: number[] = [];
+  const tabDowns: [number, number][] = [];
   const tabbed = tabs !== null && tabs.tabs.length > 0 && zTo < tabs.tabTop - 1e-9;
   if (tabbed && tabs) {
     for (let w = 0; w * rp.len < total + 1e-9; w++) {
-      for (const tb of tabs.tabs) for (const off of [-tabs.shape.up, -TAB_HALF, TAB_HALF, tabs.shape.down]) hardBreaks.push(tb.centre + off + w * rp.len);
+      for (const tb of tabs.tabs) {
+        for (const off of [-tabs.shape.up, -TAB_HALF, TAB_HALF, tabs.shape.down]) hardBreaks.push(tb.centre + off + w * rp.len);
+        tabDowns.push([tb.centre + TAB_HALF + w * rp.len, tb.centre + tabs.shape.down + w * rp.len]);
+      }
     }
   }
   const zOf = (s: number): number => {
     if (s <= Ls + 1e-12) return interpDescent(plan, s);
     return tabbed && tabs ? tabbedZ(s, rp.len, zTo, tabs.tabTop, tabs.tabs, tabs.shape) : zTo;
   };
-  const o: SpanOpts = { zOf, breaks, hardBreaks, f: mat.rampFeed, tag, tabTop: tabbed && tabs ? tabs.tabTop : null };
+  const o: SpanOpts = { zOf, breaks, hardBreaks, f: mat.rampFeed, tag, tabTop: tabbed && tabs ? tabs.tabTop : null, tabDowns };
   if (Ls > 0) walk(env, rp, 0, Ls, o);
   walk(env, rp, Ls, total, { ...o, f: mat.feed });
   return Ls > 0 ? Ls % rp.len : 0;

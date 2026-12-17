@@ -367,10 +367,9 @@ describe("cutout strategy and tab minimums", () => {
     expect(big.specs[0]!.regions.find((r) => r.id === "c1")?.mode).toBe("tabs");
     for (const pl of [small, big]) expect(checkGcode(pl.result.programs[0]!.gcode, pl.specs[0]!).errors).toEqual([]);
   });
-  test("a cutout too small for two tabs with their long ramps is cleared away instead, and the setup notes say so", () => {
-    const mid = generateCamPlan(plateReport({ w: 8, h: 6, cutouts: [cutout(1.2, 1.2)] }), opts());
-    expect(mid.specs[0]!.regions.find((r) => r.id === "c1")?.mode).toBe("clear");
-    expect(mid.result.programs[0]!.setupNotes.join(" ")).toContain("cleared away completely");
+  test("a mid-size cutout (0.8 sq in) keeps its tabs now that the way down off a tab is 10 deg", () => {
+    const mid = generateCamPlan(plateReport({ w: 8, h: 6, cutouts: [cutout(0.85, 0.95)] }), opts());
+    expect(mid.specs[0]!.regions.find((r) => r.id === "c1")?.mode).toBe("tabs");
     expect(checkGcode(mid.result.programs[0]!.gcode, mid.specs[0]!).errors).toEqual([]);
   });
   test("a long thin cutout has no slug to hold: cleared, not tabbed", () => {

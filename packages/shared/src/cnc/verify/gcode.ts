@@ -525,7 +525,9 @@ export function checkDescents(parsed: Parsed, spec: ProgramSpec, errors: string[
             const v = h[jj * nx + ii] as number;
             if (v > surf) surf = v;
           }
-          if (descending && surf > z + 0.0003 && slope > limit) {
+          // the way down off a tab: steeper allowed, but only through a wedge no deeper than the tab itself
+          const tabOk = spec.tabRampDeg !== undefined && spec.tabHeight !== undefined && slope <= spec.tabRampDeg + 0.5 && surf - z <= spec.tabHeight + 0.0005;
+          if (descending && surf > z + 0.0003 && slope > limit && !tabOk) {
             steepest = Math.max(steepest, slope);
             if (!reported.has(s.line)) {
               reported.add(s.line);

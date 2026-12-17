@@ -47,6 +47,10 @@ export interface ProgramSpec {
   rpm: number;
   /** largest allowed ramp angle (degrees) and depth of cut per level (inches) for this material */
   rampAngleDeg: number;
+  /** angle allowed on the way down off a tab (only for an engagement no deeper than tabHeight) */
+  tabRampDeg?: number;
+  /** tab thickness above the through bottom */
+  tabHeight?: number;
   doc: number;
   toolRadius: number;
   regions: ThroughRegion[];

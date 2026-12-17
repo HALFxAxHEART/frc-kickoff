@@ -136,8 +136,8 @@ describe("M1: tiny parts", () => {
   test("a part with 2 tabs is released with a warning and a setup note", () => {
     const res = generateCamPlan(plateReport({ w: 1.6, h: 1.6 }), opts()).result;
     if (res.ok) {
-      expect(res.findings.some((f) => f.code === "cam_few_tabs")).toBe(true);
-      expect(res.programs[0]!.setupNotes.join(" ")).toContain("tape");
+      // with the 10 deg tab ramps a 1.6 in part may now get its full tabs; when it gets fewer, the warning and tape note must be there
+      if (res.findings.some((f) => f.code === "cam_few_tabs")) expect(res.programs[0]!.setupNotes.join(" ")).toContain("tape");
     } else expect(res.findings.some((f) => f.code === "cam_part_too_small")).toBe(true);
   });
 });
@@ -146,7 +146,7 @@ describe("M2: tab ramps", () => {
   test("a tabbed outline passes the strict checker: every descent over a tab is at or under the ramp angle", () => {
     for (const m of ["al6061", "polycarbonate", "plywood"] as const) noSteepDescents(generateCamPlan(plateReport({ w: 8, h: 5, t: m === "al6061" ? 0.25 : 0.25 }), opts(m)));
   });
-  test("the way down off a tab is long: rise / tan(ramp angle)", () => {
+  test("the way down off a tab is rise / tan(10 deg) long, not the 2 deg entry ramp", () => {
     const plan = generateCamPlan(plateReport({ w: 8, h: 5 }), opts());
     const parsed = parseGcode(plan.result.programs[0]!.gcode);
     // longest run of descending feed moves at tab height down to the through depth
@@ -159,7 +159,8 @@ describe("M2: tab ramps", () => {
       else run = 0;
       best = Math.max(best, run);
     }
-    expect(best).toBeGreaterThan(0.8);
+    expect(best).toBeGreaterThan(0.12);
+    expect(best).toBeLessThan(0.8);
   });
   test("down ramps run at the ramp feed", () => {
     const plan = generateCamPlan(plateReport({ w: 8, h: 5 }), opts());

@@ -121,7 +121,9 @@ export const TABS = {
   perimeterPerTab: 6,
   /**
    * Length of the G1 ramp UP onto a tab (the bit rises, so it only has to clear the tab). DERIVED: 0.1 in climbs 0.04 in.
-   * The way DOWN off a tab runs at the material ramp angle and is rise / tan(angle) long (ops.ts tabShapeFor, review M2).
+   * The way DOWN off a tab runs at `downAngleDeg` at the material ramp feed (ops.ts tabShapeFor).
    */
   rampLength: 0.1,
+  /** Angle of the way down off a tab, every material (lead's decision): about 12 ipm * sin 10 deg = 2 ipm vertical in aluminium. */
+  downAngleDeg: 10,
 } as const;

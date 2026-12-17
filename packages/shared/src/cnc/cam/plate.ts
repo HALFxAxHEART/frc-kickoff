@@ -1,5 +1,5 @@
 /** CAM for a flat plate: one program, zero at the front-left corner, top of the stock. */
-import { CAM_TOL, CLAMPS, CLEAR_CUTOUT_MAX_AREA, CLEAR_HOLE_MAX_DIAMETER, HEIGHTS, HELIX_ONLY_MAX_DIAMETER, MACHINE, MIN_HOLE_DIAMETER, TAP_8_32_DIAMETER, TAP_8_32_TOLERANCE, TOOL } from "../machine";
+import { CAM_TOL, CLAMPS, CLEAR_CUTOUT_MAX_AREA, CLEAR_HOLE_MAX_DIAMETER, HEIGHTS, HELIX_ONLY_MAX_DIAMETER, MACHINE, MIN_HOLE_DIAMETER, TAP_8_32_DIAMETER, TAP_8_32_TOLERANCE, TABS, TOOL } from "../machine";
 import { effectiveMaterial } from "../materials";
 import type { Cutout, GeometryReport, Hole, Point2 } from "../report";
 import type { CamOptions, CamProgram, CamResult, Finding } from "../types";
@@ -384,6 +384,8 @@ export function camPlate(report: GeometryReport, options: CamOptions, tuning: Pl
     feeds: { cut: mat.feed, ramp: mat.rampFeed },
     rpm: mat.rpm,
     rampAngleDeg: mat.rampAngleDeg,
+    tabRampDeg: TABS.downAngleDeg,
+    tabHeight: tabTh ?? undefined,
     doc: mat.doc,
     toolRadius: TOOL.radius,
     regions,
