@@ -36,6 +36,9 @@ export interface ProgramSpec {
   /** allowed cutting feeds for the material, ipm (cut / ramp) */
   feeds: { cut: number; ramp: number };
   rpm: number;
+  /** largest allowed ramp angle (degrees) and depth of cut per level (inches) for this material */
+  rampAngleDeg: number;
+  doc: number;
   toolRadius: number;
   regions: ThroughRegion[];
   /** the part outline, stock frame (for the backplot and the clamp-band check) */

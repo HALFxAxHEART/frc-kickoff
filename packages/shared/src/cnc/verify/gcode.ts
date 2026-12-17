@@ -289,16 +289,10 @@ export function checkGcode(text: string, spec: ProgramSpec): CheckReport {
         }
       }
       const dz = b[2] - a[2];
-      if (dz < -1e-9 && b[2] < -0.0001) {
-        // a descent below the stock top: never straight down, never steeper than 45 degrees
-        // (coordinates are rounded to 0.0001, so allow 0.0003 of slack on dz)
-        const slope = (Math.atan2(-dz, Math.max(dxy, 1e-12)) * 180) / Math.PI;
-        if (dxy < 1e-6 && -dz > 0.0003) errors.push(`line ${s.line}: straight plunge ${(-dz).toFixed(4)} in below Z0`);
-        else if (-dz > dxy + 0.0003) errors.push(`line ${s.line}: descent steeper than 45 degrees (${slope.toFixed(1)})`);
-        if (-dz > 0.0003) maxSlope = Math.max(maxSlope, Math.min(slope, 45));
-      }
+      if (dz < -1e-9 && b[2] < -0.0001 && dxy < 1e-6 && -dz > 0.0003) errors.push(`line ${s.line}: straight plunge ${(-dz).toFixed(4)} in below Z0`);
     }
   }
+  maxSlope = checkDescents(parsed, spec, errors);
   const through = -spec.thickness;
   if (minZ < -(spec.thickness + 0.015) - 1e-9) errors.push(`minZ ${minZ.toFixed(4)} is deeper than -(thickness + 0.015)`);
   if (minZ < spec.minAllowedZ - 0.0005) errors.push(`minZ ${minZ.toFixed(4)} below the allowed ${spec.minAllowedZ}`);
@@ -336,8 +330,13 @@ export function checkGcode(text: string, spec: ProgramSpec): CheckReport {
   }
   if (spec.form === "plate") {
     const stray = differencePolys(swath, allowedAll);
-    const strayArea = polysArea(stray);
-    if (strayArea > 0.005) errors.push(`through-level cuts ${strayArea.toFixed(4)} sq in outside any hole, cutout or the outline ring`);
+    // tessellation slivers (1e-5 sq in each, hundreds of them around bores) are not stray cuts: count real pieces only
+    const pieces = stray.filter((q) => signedArea(q) > 0.0005);
+    const strayArea = polysArea(pieces);
+    if (strayArea > 0.005) {
+      const big = [...pieces].sort((p, q) => Math.abs(signedArea(q)) - Math.abs(signedArea(p)))[0] as Poly;
+      errors.push(`through-level cuts ${strayArea.toFixed(4)} sq in outside any hole, cutout or the outline ring (largest piece near ${big[0]![0].toFixed(2)}, ${big[0]![1].toFixed(2)})`);
+    }
   }
   // 3. coverage of 'clear' regions
   let uncutRegions = 0;
@@ -425,3 +424,81 @@ function ringDistance(ring: Poly, p: Pt): number {
 }
 
 export { intersectPolys };
+
+
+/**
+ * Walk the cut with a tiny 2.5D material model (0.01 in cells, flat end mill) and check every descent
+ * that engages material. A descent into material steeper than rampAngle + 0.5 deg is an error, except
+ * inside an existing kerf (the middle of the tool footprint already cut) where the layer being removed
+ * is at most one DOC thick (tab ramps and level-to-level moves). Returns the steepest angle seen
+ * while engaged in virgin material.
+ */
+export function checkDescents(parsed: Parsed, spec: ProgramSpec, errors: string[]): number {
+  const CELL = 0.01;
+  const nx = Math.ceil(spec.stock.x / CELL) + 2;
+  const ny = Math.ceil(spec.stock.y / CELL) + 2;
+  const h = new Float32Array(nx * ny); // surface height, 0 = stock top
+  const rc = Math.ceil(spec.toolRadius / CELL);
+  const offs: [number, number, boolean][] = [];
+  // cells at the very rim of the footprint are ignored when judging engagement (0.01 in cell rounding at the walls)
+  const checkR = spec.toolRadius - CELL;
+  const stampOffs: [number, number][] = [];
+  for (let i = -rc; i <= rc; i++) for (let j = -rc; j <= rc; j++) {
+    const d = Math.hypot(i * CELL, j * CELL);
+    if (d <= spec.toolRadius) stampOffs.push([i, j]);
+    if (d <= checkR) offs.push([i, j, d <= spec.toolRadius / 2]);
+  }
+  const limit = spec.rampAngleDeg + 0.5;
+  let steepest = 0;
+  const reported = new Set<number>();
+  for (const s of parsed.segs) {
+    if (s.kind !== "feed") continue;
+    for (let k = 0; k + 1 < s.pts.length; k++) {
+      const a = s.pts[k] as P3;
+      const b = s.pts[k + 1] as P3;
+      const dxy = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const dz = b[2] - a[2];
+      const n = Math.max(1, Math.ceil(Math.max(dxy, Math.abs(dz)) / 0.005));
+      const descending = dz < -1e-9;
+      const slope = descending ? (Math.atan2(-dz, Math.max(dxy, 1e-9)) * 180) / Math.PI : 0;
+      for (let q = 1; q <= n; q++) {
+        const t = q / n;
+        const x = a[0] + (b[0] - a[0]) * t;
+        const y = a[1] + (b[1] - a[1]) * t;
+        const z = a[2] + dz * t;
+        const ci = Math.round(x / CELL);
+        const cj = Math.round(y / CELL);
+        if (z < 0) {
+          let surf = -Infinity;
+          let innerCut = true;
+          for (const [i, j, inner] of offs) {
+            const ii = ci + i;
+            const jj = cj + j;
+            if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
+            const v = h[jj * nx + ii] as number;
+            if (v > surf) surf = v;
+            if (inner && v > -0.0005) innerCut = false;
+          }
+          if (descending && surf > z + 0.0003 && slope > limit) {
+            const kerfOk = innerCut && surf - z <= spec.doc + 0.001;
+            if (!kerfOk) {
+              steepest = Math.max(steepest, slope);
+              if (!reported.has(s.line)) {
+                reported.add(s.line);
+                errors.push(`line ${s.line}: descends ${slope.toFixed(1)} deg into material at (${x.toFixed(3)}, ${y.toFixed(3)}); ramp limit is ${spec.rampAngleDeg} deg`);
+              }
+            }
+          }
+          for (const [i, j] of stampOffs) {
+            const ii = ci + i;
+            const jj = cj + j;
+            if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
+            const idx = jj * nx + ii;
+            if ((h[idx] as number) > z) h[idx] = z;
+          }
+        }
+      }
+    }
+  }
+  return steepest;
+}

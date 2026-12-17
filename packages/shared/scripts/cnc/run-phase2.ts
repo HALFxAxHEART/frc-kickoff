@@ -70,6 +70,7 @@ function runOne(part: string, report: GeometryReport, material: MaterialId): voi
   }
   const dir = join(OUT, "gcode", tag);
   mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "report.json"), JSON.stringify(report));
   mkdirSync(join(OUT, "backplots"), { recursive: true });
   const parts: string[] = [];
   let allPass = true;
@@ -120,6 +121,11 @@ for (const t of [0.25, 0.125]) {
     const p = c.plan.result.programs[0];
     const spec = c.plan.specs[0];
     if (!p || !spec) throw new Error(`coupon ${c.name} produced no program: ${JSON.stringify(c.plan.result.findings)}`);
+    const cdir = join(OUT, "gcode", c.name);
+    mkdirSync(cdir, { recursive: true });
+    writeFileSync(join(cdir, p.filename), p.gcode);
+    writeFileSync(join(cdir, p.filename.replace(/\.ngc$/, ".spec.json")), JSON.stringify(spec));
+    writeFileSync(join(cdir, "report.json"), JSON.stringify(c.report));
     writeFileSync(join(couponDir, p.filename), p.gcode);
     writeFileSync(join(couponDir, p.filename.replace(/\.ngc$/, ".spec.json")), JSON.stringify(spec));
     writeFileSync(join(couponDir, `${c.name}.json`), JSON.stringify(couponJson(c), null, 1));

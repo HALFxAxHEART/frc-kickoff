@@ -177,6 +177,8 @@ export function camTube(report: GeometryReport, options: CamOptions): CamPlan {
       safeZ: HEIGHTS.safeZ,
       feeds: { cut: mat.feed, ramp: mat.rampFeed },
       rpm: mat.rpm,
+      rampAngleDeg: mat.rampAngleDeg,
+      doc: mat.doc,
       toolRadius: TOOL.radius,
       regions,
       outline: [[0, 0], [tube.length, 0], [tube.length, face.faceWidth], [0, face.faceWidth]],

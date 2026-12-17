@@ -235,14 +235,14 @@ export function camPlate(report: GeometryReport, options: CamOptions, tuning: Pl
   for (const t1 of orderTasks(holeTasks, start)) t1.run();
   for (const t1 of orderTasks(cutTasks, start)) t1.run();
   b.comment("OUTLINE LAST WITH TABS");
-  // the outline ring bounds the part (kept material inside): CCW is climb
+  // the outline ring bounds the part (kept material inside): CW is climb with M3
   let outlinePlaced = 0;
   let outlineWanted = 0;
   const outlineRings = offsetPolys([outlinePoly], TOOL.radius);
   const biggest = [...outlineRings].sort((p, q) => Math.abs(signedArea(q)) - Math.abs(signedArea(p)))[0];
   if (!biggest) return emptyPlan([mkFinding("cam_outline", "error", "The outline couldn't be offset for the bit.", "Check the outline for self-intersections.", null, "outline")]);
   {
-    const res = profile(env, wound(simplifyRing(biggest), mat.climb), 0, zThrough, tabTh, -t, "profile");
+    const res = profile(env, wound(simplifyRing(biggest), !mat.climb), 0, zThrough, tabTh, -t, "profile");
     outlinePlaced = res.tabsPlaced;
     outlineWanted = res.tabsWanted;
   }
@@ -299,6 +299,8 @@ export function camPlate(report: GeometryReport, options: CamOptions, tuning: Pl
     safeZ: HEIGHTS.safeZ,
     feeds: { cut: mat.feed, ramp: mat.rampFeed },
     rpm: mat.rpm,
+    rampAngleDeg: mat.rampAngleDeg,
+    doc: mat.doc,
     toolRadius: TOOL.radius,
     regions,
     outline: outlinePolyForSpec,

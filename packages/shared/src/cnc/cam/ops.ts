@@ -83,7 +83,8 @@ function flatCircle(env: OpEnv, c: Pt, rho: number, cw: boolean, z: number, f: n
  */
 export function boreHole(env: OpEnv, c: Pt, dia: number, z0: number, zBottom: number, helixOnlyMax: number, tag: CutTag): void {
   const { b, mat } = env;
-  const cw = mat.climb; // wall is on the left of the travel direction when going CW inside a hole
+  // climb with M3 (spindle CW seen from above) = material on the RIGHT of travel: inside a hole that is CCW (G3)
+  const cw = !mat.climb;
   const radii = holeRingRadii(dia, mat, helixOnlyMax);
   for (let ri = 0; ri < radii.length; ri++) {
     const rho = radii[ri] as number;
@@ -439,12 +440,17 @@ export function clearingRings(P: Poly[], mat: MaterialSpec): { rings: Poly[][]; 
   return { rings, reach };
 }
 
-/** Walking direction for climb: material to keep on the left. Clipper outers are CCW, holes CW; keep-left = reverse. */
+/**
+ * Walking direction for climb. M3 spins the bit clockwise seen from above; the tooth then enters at the
+ * front of the cut (thickest chip) when the KEPT material is on the RIGHT of the direction of travel
+ * (G41 = climb with M3). Clipper outers are CCW, holes CW. A ring that is the outer boundary of the
+ * cut region has the kept material outside it: walking CCW puts the outside on the right.
+ */
 export function windForClimb(ring: Poly, climb: boolean): Poly {
   const ccw = signedArea(ring) > 0;
-  // outer ring of a cut region (kept material outside): CW for climb; island ring: CCW for climb
+  // outer ring of a cut region (kept material outside): CCW for climb; island ring: CW for climb
   const isOuter = ccw; // clipper: positive = outer
-  const wantCcw = climb ? !isOuter : isOuter;
+  const wantCcw = climb ? isOuter : !isOuter;
   return ccw === wantCcw ? ring : [...ring].reverse();
 }
 
@@ -483,6 +489,7 @@ export function clearRegion(env: OpEnv, P: Poly[], z0: number, zBottom: number, 
     return out;
   };
   let zPrev = z0;
+  let zPrev2 = z0;
   for (let k = 0; k < lv.length; k++) {
     const zk = lv[k] as number;
     const last = k === lv.length - 1;
@@ -496,11 +503,14 @@ export function clearRegion(env: OpEnv, P: Poly[], z0: number, zBottom: number, 
         b.line(s[0], s[1], b.z, mat.feed, tag);
         e = rampLoop(env, rp, b.z, zk, tanA, tag, null);
       } else {
-        const zFrom = enterRing(env, rp, zPrev, tag);
+        // Re-entry: the floor near the ring start can still be one level higher than zPrev (the previous
+        // level's ramp zone), so only the part above z(k-2) is truly air; ramp the rest at the ramp angle.
+        const zFrom = enterRing(env, rp, zPrev2, tag);
         e = rampLoop(env, rp, zFrom, zk, tanA, tag, null);
       }
       if (last && e > 0) walk(env, rp, 0, e, { zOf: () => zk, breaks: [], f: mat.feed, tag, tabTop: null });
     }
+    zPrev2 = zPrev;
     zPrev = zk;
   }
   b.retract();

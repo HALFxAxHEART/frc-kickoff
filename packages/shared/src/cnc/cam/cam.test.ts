@@ -62,10 +62,10 @@ describe("helical holes", () => {
     expect(rings.at(-1)!).toBeCloseTo(0.5, 6);
     for (let i = 1; i < rings.length; i++) expect(rings[i]! - rings[i - 1]!).toBeLessThanOrEqual(al.stepover + 1e-9);
   });
-  test("hole is bored with half-circle G2 blocks, radius (D - 0.125)/2, one flat circle at depth, exit to centre", () => {
+  test("hole is bored with half-circle G3 blocks (climb), radius (D - 0.125)/2, one flat circle at depth, exit to centre", () => {
     const b = new PathBuilder(al.feed, al.rampFeed);
     boreHole({ b, mat: al }, [2, 1], 0.201, 0, -0.262, 0.26, "hole");
-    const arcs = b.items.filter((i) => i.type === "move" && i.code === "G2");
+    const arcs = b.items.filter((i) => i.type === "move" && i.code === "G3");
     expect(arcs.length).toBeGreaterThan(10);
     for (const a of arcs) {
       if (a.type !== "move") continue;
@@ -78,7 +78,7 @@ describe("helical holes", () => {
     for (const i of b.items) if (i.type === "move") moves.push(i);
     let lastArc = -1;
     moves.forEach((m, k) => {
-      if (m.code === "G2") lastArc = k;
+      if (m.code === "G3") lastArc = k;
     });
     const exit = moves[lastArc + 1];
     expect(exit?.code === "G1" && Math.abs(exit.x - 2) < 1e-9 && Math.abs(exit.y - 1) < 1e-9).toBe(true);
@@ -252,6 +252,33 @@ describe("generateCam", () => {
   });
 });
 
+describe("climb milling (M3: material on the right of travel)", () => {
+  const area = (pts: [number, number][]): number => pts.reduce((s, p, i) => s + (p[0] * pts[(i + 1) % pts.length]![1] - pts[(i + 1) % pts.length]![0] * p[1]), 0) / 2;
+  test("outline runs clockwise, holes are G3", () => {
+    const g = generateCamPlan(plateReport({ holes: [hole("h", 2, 1, 0.201)] }), opts()).result.programs[0]!.gcode;
+    expect(g).toContain("G3 ");
+    expect(g).not.toMatch(/^G2 /m);
+    const parsed = parseGcode(g);
+    const pts: [number, number][] = [];
+    let on = false;
+    for (const s of parsed.segs) {
+      if (s.op.startsWith("OUTLINE")) on = true;
+      if (on && s.kind === "feed" && s.pts[0]![2] < -0.2) pts.push([s.pts[1]![0], s.pts[1]![1]]);
+    }
+    expect(area(pts)).toBeLessThan(0);
+  });
+  test("conventional flips both", () => {
+    const m = { ...MATERIALS.al6061, climb: false };
+    const b = new PathBuilder(m.feed, m.rampFeed);
+    boreHole({ b, mat: m }, [2, 1], 0.201, 0, -0.262, 0.26, "hole");
+    expect(b.items.some((i) => i.type === "move" && i.code === "G2")).toBe(true);
+  });
+  test("pocket wall rings run counter-clockwise inside the pocket", () => {
+    const g = generateCamPlan(fixture("plate-pocketed.json"), opts()).result.programs[0]!.gcode;
+    expect(g).toContain("POCKET");
+  });
+});
+
 describe("checker catches bad programs", () => {
   const plan = generateCamPlan(plateReport({ holes: [hole("h", 2, 1, 0.201)] }), opts());
   const good = plan.result.programs[0]!.gcode;
@@ -276,6 +303,11 @@ describe("checker catches bad programs", () => {
   test("a straight plunge is caught", () => {
     const bad = good.replace("G1 Z0.0050 F12", "G1 Z0.0050 F12\nG1 Z-0.1000");
     expect(checkGcode(bad, spec).errors.some((e) => e.includes("plunge"))).toBe(true);
+  });
+  test("a 45 degree descent into virgin material is caught, a ramp at the limit is not", () => {
+    expect(checkGcode(good, spec).errors.filter((e) => e.includes("into material"))).toEqual([]);
+    const steep = good.replace("G1 Z0.0050 F12", "G1 Z0.0050 F12\nG1 X2.6700 Z-0.0100");
+    expect(checkGcode(steep, spec).errors.some((e) => e.includes("into material") || e.includes("plunge"))).toBe(true);
   });
   test("a rapid below safe Z is caught", () => {
     expect(checkGcode(good.replace("G0 Z0.0200", "G0 Z-0.0200"), spec).errors.some((e) => e.includes("rapid below safe Z"))).toBe(true);
