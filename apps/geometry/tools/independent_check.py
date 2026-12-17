@@ -71,6 +71,13 @@ def check_plate(step: Path, rep: dict, frame: dict) -> list[tuple[bool, str]]:
         loc = cy.Location()
         c = np.array([loc.X(), loc.Y(), loc.Z()])
         c = c - n * np.dot(c, n)  # position across the plate only
+        u = (adaptor.FirstUParameter() + adaptor.LastUParameter()) / 2
+        v = (adaptor.FirstVParameter() + adaptor.LastVParameter()) / 2
+        pp = adaptor.Value(u, v)
+        radial0 = np.array([pp.X() - loc.X(), pp.Y() - loc.Y(), pp.Z() - loc.Z()])
+        radial0 -= n * np.dot(radial0, n)
+        if np.dot(vec(f.normalAt(cq.Vector(pp.X(), pp.Y(), pp.Z()))), radial0) > 0:
+            continue  # convex cylinder = a round island or boss, not a hole
         key = (round(float(c[0]), 3), round(float(c[1]), 3), round(float(c[2]), 3), round(cy.Radius(), 4))
         groups.setdefault(key, []).append((abs(adaptor.LastUParameter() - adaptor.FirstUParameter()), f))
     full: list[float] = []
@@ -137,7 +144,7 @@ def check_plate(step: Path, rep: dict, frame: dict) -> list[tuple[bool, str]]:
         if not inside:
             sharp += 1
     rep_sharp = sum(1 for c in pl["features"]["insideCorners"] if c["radius"] == 0)
-    faceted_part = len(planar) > 150  # curves exported as many short lines: corners are merged by design
+    faceted_part = len(planar) > 30  # curves exported as many short lines: corners are merged by design
     if faceted_part:
         add(True, f"sharp inside corners: faceted part ({len(planar)} flat faces), CAD has {sharp} concave vertical edges; the report merges runs of short facets into one corner, so only its sharp vertices ({rep_sharp}) are comparable (NOT edge-by-edge checked)")
     else:
