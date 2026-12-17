@@ -351,7 +351,7 @@ export async function buildSpecPdf(input: SpecInput): Promise<Uint8Array> {
         ? `Clamp the sheet on the edge band only (the outer ${fmtIn(band)} in of every edge, hatched on the drawing). Clamps may bite at most 1/8 in. Keep clamps out of the part area.`
         : "The tube is side-clamped on the tube jig, fully supported along its length.",
       isTube
-        ? "Zero (work offset G54) for every tube program: X0 = the end of the tube pushed against the stop, Y0 = the fence edge. Z0 is set as the program's own notes say below. Probe it with the touch probe each time you flip the tube."
+        ? "Zero (G54) for every tube program: X0 = the stop face (tube end pushed against the stop), Y0 = the fence edge, Z0 = the TOP OF THE TUBE BOARD, not the tube. Zero once per tube; flip the tube between programs without re-zeroing."
         : "Zero: front-left corner, top of the stock, with the touch probe (work offset G54). Z zero is the top surface.",
       "Cold spindle? Run the spindle warm-up routine first.",
       "Vacuum (M7) and air blast (M8) are on. The program switches both on; check the hoses and that the air points at the bit.",
