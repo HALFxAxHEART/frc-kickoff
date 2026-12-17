@@ -379,9 +379,10 @@ describe("selftest", () => {
     return r.actual;
   }
   test("passes when the numbers match", async () => {
-    const actual = await actualFor();
-    const dir = await setup(actual);
-    const r = await runSelftest({ dir, geometry: { queueDir, pollMs: 20, timeoutMs: 5000 } });
+    const g = { queueDir, pollMs: 20, timeoutMs: 5000 };
+    const first = await runSelftest({ dir: await setup({ kind: "plate", thickness: 0, holeDiameters: [], verdict: "pass", programCount: 0, minZ: 0 }), geometry: g });
+    if (!first.actual || !first.builds?.lighten || !first.builds.tube) throw new Error("no summaries");
+    const r = await runSelftest({ dir: await setup(first.actual, first.builds.lighten, first.builds.tube), geometry: g });
     expect(r).toMatchObject({ ok: true, diff: [] });
   });
   test("fails with a readable diff when a number drifts", async () => {
