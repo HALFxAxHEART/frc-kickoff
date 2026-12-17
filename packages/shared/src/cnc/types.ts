@@ -3,7 +3,7 @@
  * with the Python geometry service is report.ts.)
  */
 import { z } from "zod";
-import type { Point2 } from "./report";
+import type { GeometryReport, Point2 } from "./report";
 
 export const materialIdSchema = z.enum([
   "al6061", // 6061 aluminum plate
@@ -89,3 +89,33 @@ export interface CamResult {
   programs: CamProgram[];
   preview: ToolpathPreview[];
 }
+
+/**
+ * Router fit corrections from the day-1 test coupon, in inches ADDED to the drawn diameter / across
+ * flats (positive = cut bigger). Edited in the /cnc settings after measuring the coupon.
+ */
+export interface FitOffsets {
+  boltHole: number;
+  bearingBore: number;
+  hexBore: number;
+  maxSpline: number;
+}
+
+export const DEFAULT_FIT_OFFSETS: FitOffsets = { boltHole: 0, bearingBore: 0, hexBore: 0, maxSpline: 0 };
+
+export interface CamOptions {
+  material: MaterialId;
+  fits: FitOffsets;
+  /** mark holes too small for the 1/8 bit with a shallow spot so they can be drilled by hand */
+  spotSmallHoles: boolean;
+  /** program name used in comments and filenames (already sanitised to [A-Za-z0-9_-]) */
+  jobName: string;
+}
+
+/**
+ * The two entry points the server calls (implemented in rules.ts and cam/):
+ *   checkPart(report, material): CheckResult
+ *   generateCam(report, options): CamResult   // only called when the verdict isn't cannot_machine
+ */
+export type CheckPart = (report: GeometryReport, material: MaterialId) => CheckResult;
+export type GenerateCam = (report: GeometryReport, options: CamOptions) => CamResult;
