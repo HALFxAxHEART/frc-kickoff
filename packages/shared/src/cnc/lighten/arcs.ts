@@ -21,6 +21,8 @@ import { signedArea } from "./geo";
 export const FIT_TOL = 2e-4;
 export const SNAP_TOL = 1e-3;
 const MAX_RADIUS = 200;
+/** Nothing legitimate is smaller (fillet >= 0.10, rib end cap >= 0.07): tiny "arcs" are just wiggles in a polyline. */
+const MIN_RADIUS = 0.06;
 const MIN_RUN_POINTS = 4;
 const SHARP_TURN = 0.45;
 const SPLIT_FROM = (150 * Math.PI) / 180;
@@ -228,7 +230,7 @@ function fitCircle(pts: readonly Pt[]): Circle | null {
   let r = 0;
   for (const p of pts) r += Math.hypot(p[0] - c[0], p[1] - c[1]);
   r /= n;
-  if (!Number.isFinite(r) || r > MAX_RADIUS || r < 1e-6) return null;
+  if (!Number.isFinite(r) || r > MAX_RADIUS || r < MIN_RADIUS) return null;
   let resid = 0;
   for (const p of pts) resid = Math.max(resid, Math.abs(Math.hypot(p[0] - c[0], p[1] - c[1]) - r));
   return { c, r, resid };
@@ -306,7 +308,20 @@ function snapRadius(r: number, radii: readonly number[]): number {
 function arcSegments(run: readonly Pt[], circle: Circle, ccw: boolean, radii: readonly number[]): Segment[] {
   const a = run[0] as Pt;
   const b = run[run.length - 1] as Pt;
-  const r = snapRadius(circle.r, radii);
+  let r = circle.r;
+  {
+    // a short arc fixes its radius poorly: still snap to a known radius up to 4e-3 away if the points stay within 3e-4 of
+    // the circle through the two end points with that radius
+    let nearest = Infinity;
+    let pick = r;
+    for (const k of radii) if (Math.abs(k - r) < nearest) { nearest = Math.abs(k - r); pick = k; }
+    if (nearest <= 8e-3) {
+      const c2 = centerThrough(a, b, pick, circle.c);
+      let worst = 0;
+      for (const q of run) worst = Math.max(worst, Math.abs(Math.hypot(q[0] - c2[0], q[1] - c2[1]) - pick));
+      if (worst <= 3.5e-4) r = pick;
+    }
+  }
   // total sweep from the run's own points (monotone)
   let sweep = 0;
   let prevAng = Math.atan2(a[1] - circle.c[1], a[0] - circle.c[0]);
@@ -368,16 +383,49 @@ export function polyToLoop(ring: Poly, opts: FitOptions): Loop | null {
     let best: { j: number; circle: Circle } | null = null;
     if (limit - i >= MIN_RUN_POINTS - 1) {
       const sign = Math.sign(rturn[i + 1] as number);
-      for (let j = i + MIN_RUN_POINTS - 1; j <= limit; j++) {
+      // does the run i..j lie on one circle and turn one way? (galloping + bisection: arcs can be 100+ points long)
+      const tryRun = (j: number): Circle | null => {
+        if (sign === 0) return null;
         const run: Pt[] = [];
         for (let k = i; k <= j; k++) run.push(closed(k));
-        // one turning direction only
-        let ok = sign !== 0;
-        for (let k = i + 1; k < j && ok; k++) if (Math.sign(rturn[k] as number) !== sign) ok = false;
-        if (!ok) break;
+        for (let k = i + 1; k < j; k++) if (Math.sign(rturn[k] as number) !== sign) return null;
         const circ = fitCircle(run);
-        if (!circ || circ.resid > FIT_TOL) break;
-        best = { j, circle: circ };
+        if (!circ || circ.resid > FIT_TOL) return null;
+        // every chord of a real arc is short for its radius (the offsets are tessellated to ~1e-4): a long edge next to a
+        // cluster of tiny ones is a corner, not an arc
+        const maxChord = 2 * Math.sqrt(2 * circ.r * 3e-4);
+        for (let k = 0; k < run.length - 1; k++) {
+          const p = run[k] as Pt;
+          const q = run[k + 1] as Pt;
+          if (Math.hypot(q[0] - p[0], q[1] - p[1]) > maxChord) return null;
+        }
+        return circ;
+      };
+      let lo = i + MIN_RUN_POINTS - 1;
+      let loCircle = tryRun(lo);
+      if (loCircle) {
+        let step = 4;
+        let hi = limit + 1;
+        while (lo + step <= limit) {
+          const c = tryRun(lo + step);
+          if (c) {
+            lo += step;
+            loCircle = c;
+            step *= 2;
+          } else {
+            hi = lo + step;
+            break;
+          }
+        }
+        while (hi - lo > 1) {
+          const mid = (lo + hi) >> 1;
+          const c = tryRun(mid);
+          if (c) {
+            lo = mid;
+            loCircle = c;
+          } else hi = mid;
+        }
+        best = { j: lo, circle: loCircle };
       }
     }
     if (best) {

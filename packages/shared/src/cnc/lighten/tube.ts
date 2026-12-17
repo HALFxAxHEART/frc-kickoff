@@ -1,17 +1,418 @@
 /**
- * 6b tube pattern generator. STUB from the lead: the signatures are the contract (contract.ts);
- * the generator builder (branch cnc-p6-gen) replaces the bodies.
+ * 6b tube pattern generator (shared TS, pure, deterministic; browser and server).
+ *
+ * Face frame = report.ts: x along the tube from the START end (against the jig stop), y across the face from its front
+ * edge, seen from outside. faceWidth = width for top/bottom, height for front/back.
+ *
+ * Rules:
+ *  - usable x = [max(startOffset, MACHINE.tubeKeepOutStart), length - max(endOffset, MACHINE.tubeKeepOutEnd)] minus the
+ *    clamp gaps [cx - MACHINE.tubeClampReach, cx + MACHINE.tubeClampReach].
+ *  - Round / slot / triangle features lie wholly inside a usable stretch; grid holes are judged by their centre (the
+ *    same way the CAM judges a hole), strictly outside every gap (the CAM flags |x - cx| <= reach).
+ *  - Within each stretch the pattern is centred so it looks deliberate. Grid holes sit exactly on x = k x 0.5, rows
+ *    centred across the face on 0.5 spacing.
+ *  - Nothing nearer than edgeMargin to a face edge (the tube's corners are rounded), webs >= LIGHTEN_MIN.rib.
  */
-import type { BuildTube, DefaultTubeSpec, TubeFaceSpec } from "./contract";
+import { CLEAR_CUTOUT_MAX_AREA, HEIGHTS, MACHINE, TOOL } from "../machine";
+import { MATERIALS } from "../materials";
+import type { Loop, Point2, TubeFaceName } from "../report";
+import { sortTubeFaces, tubeFlipInstruction } from "../tubeSetup";
+import { roundedTriangleLoop, slotLoop } from "./arcs";
+import { DENSITY_LB_PER_IN3, LIGHTEN_LIMITS, LIGHTEN_MIN, tubeSpecSchema } from "./contract";
+import type { BuildTube, DefaultTubeSpec, LightenIssue, LightenStats, TubeFaceFeatures, TubeFaceSpec, TubeSpec } from "./contract";
 
-export const defaultTubeSpec: DefaultTubeSpec = () => {
-  throw new Error("defaultTubeSpec: not implemented yet (cnc-p6-gen)");
-};
+/** The 1/2 in hole grid of pre-drilled FRC tube (AndyMark, WCP, REV: research-patterns.md section 3). */
+export const TUBE_GRID = 0.5;
+/** Hole size of that grid: #10 clearance (AndyMark 0.201). */
+const GRID_HOLE = 0.201;
+/** Clamp plates bolt to jig inserts at cx +- 2, which are odd whole inches (build_jig.py CLAMP_XS). */
+const CLAMP_GAP_MIN = 8;
 
-export function defaultClampX(_length: number, _faces: TubeFaceSpec[]): number[] {
-  throw new Error("defaultClampX: not implemented yet (cnc-p6-gen)");
+/**
+ * Outer corner radius assumed for the generated tube and for the volume numbers. DERIVED (no vendor drawing was readable,
+ * research-patterns.md section 5): 1/8 wall box tube has about a 1/8 in outer radius (CAM FACE_EDGE_MARGIN uses the same),
+ * 1/16 wall tube about 1/16.
+ */
+export function tubeOuterRadius(wall: number): number {
+  return wall >= 0.11 ? 0.125 : 0.0625;
 }
 
-export const buildTube: BuildTube = () => {
-  throw new Error("buildTube: not implemented yet (cnc-p6-gen)");
+const issue = (code: string, severity: LightenIssue["severity"], message: string, at: Point2 | null = null, face?: TubeFaceName): LightenIssue => (face ? { code, severity, message, at, face } : { code, severity, message, at });
+
+const round6 = (x: number): number => Math.round(x * 1e6) / 1e6;
+
+/* ------------------------------------------------------------------------------------------------------------------
+ * Defaults
+ * ---------------------------------------------------------------------------------------------------------------- */
+
+/**
+ * Default: the most common FRC thing, #10 holes (0.201) on the 1/2 in grid, on all four faces. 2x1: 3 rows across the 2 in
+ * faces, 1 row on the 1 in faces; 1x1: 1 row. 1/8 wall. First hole at x = 0.5 (the jig keeps 0.5 from the stop end), last
+ * hole at least 1 in from the far end (MACHINE.tubeKeepOutEnd); edge margin 0.125 (rounded corners).
+ */
+export const defaultTubeSpec: DefaultTubeSpec = (size, length) => {
+  const width = size === "2x1" ? 2 : 1;
+  const faceFor = (face: TubeFaceName): TubeFaceSpec => ({
+    face,
+    pattern: { kind: "grid_holes", diameter: GRID_HOLE, rows: (face === "top" || face === "bottom" ? width : 1) >= 2 ? 3 : 1, every: 1 },
+    startOffset: MACHINE.tubeKeepOutStart,
+    endOffset: MACHINE.tubeKeepOutEnd,
+    edgeMargin: 0.125,
+  });
+  const faces = (["top", "front", "bottom", "back"] as const).map(faceFor);
+  const len = Math.min(MACHINE.maxTubeLength, Math.max(2, length));
+  return { version: 1, name: `${size} tube`, width, height: 1, wall: 0.125, length: len, faces, clampX: defaultClampX(len, faces) };
+};
+
+/** Usable pattern range of one face spec. */
+function usableRange(length: number, f: TubeFaceSpec): [number, number] {
+  return [Math.max(f.startOffset, MACHINE.tubeKeepOutStart), length - Math.max(f.endOffset, MACHINE.tubeKeepOutEnd)];
+}
+
+/**
+ * Clamp positions. Rules (the jig fixes the first two, the rest is the generator's choice):
+ *  - centres are ODD whole inches (clamp plates bolt to inserts at cx +- 2),
+ *  - 2 clamps up to 24 in of tube, 3 beyond,
+ *  - aim at the balanced spots (1/4 and 3/4 of the length; 1/6, 1/2, 5/6 for three), then slide each clamp (odd inch, within
+ *    3 in of its aim, 1 in from the ends, 8 in from the previous clamp) to the place where its +-3 in gap covers the least
+ *    usable pattern on the faces (summed over the faces), ties to the closest to the aim.
+ */
+export function defaultClampX(length: number, faces: TubeFaceSpec[]): number[] {
+  const n = length <= 24 ? 2 : 3;
+  const aims = n === 2 ? [length / 4, (3 * length) / 4] : [length / 6, length / 2, (5 * length) / 6];
+  const ranges = faces.length > 0 ? faces.map((f) => usableRange(length, f)) : [[MACHINE.tubeKeepOutStart, length - MACHINE.tubeKeepOutEnd] as [number, number]];
+  const loss = (cx: number): number => ranges.reduce((s, [a, b]) => s + Math.max(0, Math.min(b, cx + MACHINE.tubeClampReach) - Math.max(a, cx - MACHINE.tubeClampReach)), 0);
+  const out: number[] = [];
+  for (const aim of aims) {
+    const prev = out[out.length - 1];
+    const lo = Math.max(1, Math.ceil(aim - 3), prev === undefined ? 1 : prev + CLAMP_GAP_MIN);
+    const hi = Math.min(Math.floor(length - 1), Math.floor(aim + 3));
+    let best: { cx: number; loss: number; d: number } | null = null;
+    for (let cx = lo; cx <= hi; cx++) {
+      if (cx % 2 === 0) continue;
+      const cand = { cx, loss: loss(cx), d: Math.abs(cx - aim) };
+      if (best === null || cand.loss < best.loss - 1e-9 || (Math.abs(cand.loss - best.loss) <= 1e-9 && cand.d < best.d)) best = cand;
+    }
+    if (best) out.push(best.cx);
+    else {
+      // no odd inch in the window (very short tube): nearest odd inch after the previous clamp, inside the tube
+      let cx = Math.max(1, Math.round(aim));
+      if (cx % 2 === 0) cx += 1;
+      out.push(Math.min(Math.max(1, Math.floor(length)), prev === undefined ? cx : Math.max(cx, prev + 2)));
+    }
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------------------------------------------------------
+ * Patterns
+ * ---------------------------------------------------------------------------------------------------------------- */
+
+interface FaceBuild {
+  holes: { center: Point2; diameter: number }[];
+  loops: Loop[];
+  /** thinnest web the pattern leaves between its own features (null = none) */
+  web: number | null;
+  /** total area removed, sq in */
+  area: number;
+}
+
+/** Stretches of [a, b] left after removing the (closed) gaps. */
+function stretches(a: number, b: number, gaps: [number, number][]): [number, number][] {
+  let out: [number, number][] = b > a ? [[a, b]] : [];
+  for (const [g0, g1] of gaps) {
+    const next: [number, number][] = [];
+    for (const [s0, s1] of out) {
+      if (g1 <= s0 || g0 >= s1) next.push([s0, s1]);
+      else {
+        if (g0 > s0) next.push([s0, g0]);
+        if (g1 < s1) next.push([g1, s1]);
+      }
+    }
+    out = next;
+  }
+  return out;
+}
+
+/** How many features of extent `w` at `pitch` fit in a stretch of length `len`, and where the first one's centre is, centred. */
+function fitRun(s0: number, s1: number, w: number, pitch: number): { n: number; first: number } {
+  const len = s1 - s0;
+  if (len + 1e-9 < w) return { n: 0, first: 0 };
+  const n = Math.floor((len - w) / pitch + 1e-9) + 1;
+  const span = (n - 1) * pitch + w;
+  return { n, first: s0 + (len - span) / 2 + w / 2 };
+}
+
+/**
+ * Width of the base half (u) of a truss triangle so neighbours of opposite orientation leave a perpendicular web of
+ * `rib`: horizontal centre spacing p = u + rib * sqrt(h^2 + u^2) / h, solved for u.
+ */
+function trussHalfBase(h: number, p: number, rib: number): number | null {
+  if (h <= rib) return null;
+  const u = (p * h * h - h * rib * Math.sqrt(h * h + p * p - rib * rib)) / (h * h - rib * rib);
+  return u > 0 && u < p ? u : null;
+}
+
+function buildFace(spec: TubeSpec, f: TubeFaceSpec, faceWidth: number, gaps: [number, number][], issues: LightenIssue[]): FaceBuild {
+  const out: FaceBuild = { holes: [], loops: [], web: null, area: 0 };
+  const face = f.face;
+  const [a, b] = usableRange(spec.length, f);
+  const room = faceWidth - 2 * f.edgeMargin;
+  const cy = faceWidth / 2;
+  const pat = f.pattern;
+  if (b - a < 0.1) {
+    issues.push(issue("no_room", "error", `${face} face: the start and end offsets leave no room along the tube.`, null, face));
+    return out;
+  }
+  const tooWide = (what: string, extent: number): boolean => {
+    if (extent > room + 1e-9) {
+      issues.push(issue("feature_too_wide", "error", `${face} face: ${what} is ${extent.toFixed(3)} in across, but this ${faceWidth} in face only has ${Math.max(0, room).toFixed(3)} in between the edge margins (${f.edgeMargin} in each side).`, [a, cy], face));
+      return true;
+    }
+    return false;
+  };
+  const webCheck = (what: string, web: number): boolean => {
+    out.web = out.web === null ? web : Math.min(out.web, web);
+    if (web < LIGHTEN_MIN.rib - 1e-9) {
+      issues.push(issue("web_thin", "error", `${face} face: the web between ${what} is ${web.toFixed(3)} in. The minimum is ${LIGHTEN_MIN.rib} in.`, [a, cy], face));
+      return true;
+    }
+    return false;
+  };
+  const room_for = (n: number): boolean => {
+    if (out.holes.length + out.loops.length + n > LIGHTEN_LIMITS.maxTubeFeaturesPerFace) {
+      issues.push(issue("too_many_features", "error", `${face} face: more than ${LIGHTEN_LIMITS.maxTubeFeaturesPerFace} features. Use a bigger pitch.`, null, face));
+      return false;
+    }
+    return true;
+  };
+
+  if (pat.kind === "grid_holes") {
+    const d = pat.diameter;
+    const step = TUBE_GRID * pat.every;
+    if (tooWide(`a row of holes (${pat.rows} row${pat.rows === 1 ? "" : "s"})`, (pat.rows - 1) * TUBE_GRID + d)) return out;
+    if (webCheck("grid holes", step - d)) return out;
+    if (pat.rows > 1 && webCheck("grid rows", TUBE_GRID - d)) return out;
+    const inGap = (x: number): boolean => gaps.some(([g0, g1]) => x > g0 - 1e-9 && x < g1 + 1e-9);
+    const first = Math.ceil(a / TUBE_GRID - 1e-9) * TUBE_GRID;
+    const count = Math.max(0, Math.floor((b - first) / step + 1e-9) + 1);
+    if (!room_for(count * pat.rows)) return out;
+    for (let k = 0; k < count; k++) {
+      const x = first + k * step;
+      if (inGap(x)) continue;
+      for (let r = 0; r < pat.rows; r++) out.holes.push({ center: [round6(x), round6(cy + (r - (pat.rows - 1) / 2) * TUBE_GRID)], diameter: d });
+    }
+    out.area = out.holes.length * Math.PI * d * d / 4;
+    return out;
+  }
+
+  const runs = stretches(a, b, gaps);
+  if (pat.kind === "circles") {
+    const d = pat.diameter;
+    if (tooWide("a round hole", d)) return out;
+    if (pat.pitch - d < 0 || webCheck("round holes", pat.pitch - d)) return out;
+    for (const [s0, s1] of runs) {
+      const { n, first } = fitRun(s0, s1, d, pat.pitch);
+      if (!room_for(n)) return out;
+      for (let k = 0; k < n; k++) out.holes.push({ center: [round6(first + k * pat.pitch), cy], diameter: d });
+    }
+    out.area = out.holes.length * Math.PI * d * d / 4;
+    return out;
+  }
+  if (pat.kind === "slots") {
+    const w = pat.width;
+    if (pat.length < w) {
+      issues.push(issue("slot_short", "error", `${face} face: a slot ${pat.length} in long and ${w} in wide is shorter than it is wide.`, null, face));
+      return out;
+    }
+    if (tooWide("a slot", w)) return out;
+    if (webCheck("slots", pat.pitch - pat.length)) return out;
+    const half = (pat.length - w) / 2;
+    for (const [s0, s1] of runs) {
+      const { n, first } = fitRun(s0, s1, pat.length, pat.pitch);
+      if (!room_for(n)) return out;
+      for (let k = 0; k < n; k++) {
+        const x = first + k * pat.pitch;
+        const loop = slotLoop([round6(x - half), cy], [round6(x + half), cy], w);
+        out.loops.push(loop);
+        out.area += loop.area;
+      }
+    }
+    return out;
+  }
+  // triangles: bases on the margin lines, apexes on the opposite margin line, alternating up / down
+  const h = room;
+  const u = trussHalfBase(h, pat.pitch, pat.rib);
+  if (u === null) {
+    issues.push(issue("triangle_fit", "error", `${face} face: triangles ${h.toFixed(2)} in tall with ${pat.rib} in ribs do not fit at a ${pat.pitch} in pitch. Use a bigger pitch or a smaller edge margin.`, null, face));
+    return out;
+  }
+  out.web = out.web === null ? pat.rib : Math.min(out.web, pat.rib);
+  const y0 = f.edgeMargin;
+  const y1 = faceWidth - f.edgeMargin;
+  for (const [s0, s1] of runs) {
+    const { n, first } = fitRun(s0, s1, 2 * u, pat.pitch);
+    if (!room_for(n)) return out;
+    for (let k = 0; k < n; k++) {
+      const cx = first + k * pat.pitch;
+      const up = k % 2 === 0;
+      const tri: [Point2, Point2, Point2] = up
+        ? [[round6(cx - u), y0], [round6(cx + u), y0], [round6(cx), y1]]
+        : [[round6(cx - u), y1], [round6(cx), y0], [round6(cx + u), y1]];
+      const loop = roundedTriangleLoop(tri, pat.fillet);
+      if (!loop) {
+        issues.push(issue("triangle_fillet", "error", `${face} face: a ${(2 * u).toFixed(2)} in wide triangle is too small for a ${pat.fillet} in corner radius. Use a smaller fillet or a bigger pitch.`, [cx, cy], face));
+        return out;
+      }
+      out.loops.push(loop);
+      out.area += loop.area;
+    }
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------------------------------------------------------
+ * buildTube
+ * ---------------------------------------------------------------------------------------------------------------- */
+
+/** Cross-section area of the box tube with rounded outer corners (outer radius Ro, inner radius Ro - wall). */
+function crossSection(width: number, height: number, wall: number): number {
+  const ro = tubeOuterRadius(wall);
+  const ri = Math.max(0, ro - wall);
+  const k = 4 - Math.PI;
+  const outer = width * height - k * ro * ro;
+  const inner = (width - 2 * wall) * (height - 2 * wall) - k * ri * ri;
+  return outer - inner;
+}
+
+/**
+ * Cutting time (min), documented estimate: through depth = wall + HEIGHTS.tubeOvercut. A hole up to 0.26 in is one helix
+ * (path = depth / tan(ramp angle) at the ramp feed, like the CAM). Anything else is cleared: levels = ceil(depth / doc),
+ * path per level = area / stepover + perimeter, at the cut feed, plus one ramp entry per level, plus 0.1 min each for
+ * rapids and retracts. The real number comes from the CAM.
+ */
+function estimateMinutes(wall: number, holes: { diameter: number }[], loops: Loop[]): number {
+  const mat = MATERIALS.al6061_tube;
+  const depth = wall + HEIGHTS.tubeOvercut;
+  const levels = Math.max(1, Math.ceil(depth / mat.doc));
+  const tan = Math.tan((mat.rampAngleDeg * Math.PI) / 180);
+  const rampLen = mat.doc / tan;
+  let min = 0;
+  for (const h of holes) {
+    if (h.diameter <= 0.26) min += depth / tan / mat.rampFeed + 0.05;
+    else {
+      const area = (Math.PI * h.diameter * h.diameter) / 4;
+      const per = Math.max(0, Math.PI * h.diameter - 8 * TOOL.radius);
+      min += (levels * (area / mat.stepover + per)) / mat.feed + (levels * rampLen) / mat.rampFeed + 0.1;
+    }
+  }
+  for (const l of loops) {
+    // perimeter from the segments
+    let per = 0;
+    for (const s of l.segments) {
+      if (s.kind === "line") per += Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
+      else {
+        const r = Math.hypot(s.a[0] - s.center[0], s.a[1] - s.center[1]);
+        let sw = s.ccw ? Math.atan2(s.b[1] - s.center[1], s.b[0] - s.center[0]) - Math.atan2(s.a[1] - s.center[1], s.a[0] - s.center[0]) : Math.atan2(s.a[1] - s.center[1], s.a[0] - s.center[0]) - Math.atan2(s.b[1] - s.center[1], s.b[0] - s.center[0]);
+        while (sw < 0) sw += 2 * Math.PI;
+        per += r * sw;
+      }
+    }
+    per = Math.max(0, per - 8 * TOOL.radius);
+    const clear = l.area <= CLEAR_CUTOUT_MAX_AREA;
+    min += (levels * ((clear ? l.area / mat.stepover : 0) + per)) / mat.feed + (levels * rampLen) / mat.rampFeed + 0.1;
+  }
+  return min;
+}
+
+const faceWidthOf = (spec: TubeSpec, face: TubeFaceName): number => (face === "top" || face === "bottom" ? spec.width : spec.height);
+
+export const buildTube: BuildTube = (spec) => {
+  const parsed = tubeSpecSchema.safeParse(spec);
+  const noStats = (): LightenStats => ({ areaBefore: 0, areaAfter: 0, weightBefore: 0, weightAfter: 0, percentSaved: 0, minRib: null, minBorder: null, minBoss: null, pocketCount: 0, addedMinutes: 0 });
+  if (!parsed.success) {
+    return { faces: [], clampGaps: [], flipOrder: [], stats: noStats(), issues: parsed.error.issues.map((i) => issue("spec_invalid", "error", `${i.path.join(".") || "settings"}: ${i.message}`)) };
+  }
+  const s = parsed.data;
+  const issues: LightenIssue[] = [];
+  if (s.length > MACHINE.maxTubeLength) {
+    issues.push(issue("too_long", "error", `A ${s.length} in tube is longer than the ${MACHINE.maxTubeLength} in the tube board takes in one setup.`));
+  }
+  if (Math.max(s.width, s.height) > MACHINE.maxTubeSize) {
+    issues.push(issue("too_big", "error", `A ${s.width} x ${s.height} in tube is bigger than the ${MACHINE.maxTubeSize} in the machine's Z travel was checked for.`));
+  }
+  // clamp gaps, merged
+  const raw = [...s.clampX].sort((p, q) => p - q).map((cx): [number, number] => [Math.max(0, cx - MACHINE.tubeClampReach), Math.min(s.length, cx + MACHINE.tubeClampReach)]);
+  const clampGaps: [number, number][] = [];
+  for (const g of raw) {
+    const last = clampGaps[clampGaps.length - 1];
+    if (last && g[0] <= last[1]) last[1] = Math.max(last[1], g[1]);
+    else clampGaps.push([g[0], g[1]]);
+  }
+
+  const faces: TubeFaceFeatures[] = [];
+  const webs: number[] = [];
+  const borders: number[] = [];
+  let removed = 0;
+  let cutArea = 0;
+  let count = 0;
+  const holesAll: { diameter: number }[] = [];
+  const loopsAll: Loop[] = [];
+  for (const f of sortTubeFaces(s.faces)) {
+    const fw = faceWidthOf(s, f.face);
+    const built = buildFace(s, f, fw, clampGaps, issues);
+    if (built.holes.length + built.loops.length === 0) {
+      if (!issues.some((i) => i.face === f.face && i.severity === "error")) {
+        issues.push(issue("no_features", "warning", `${f.face} face: no feature fits between the offsets and the clamp gaps, so this face is left uncut.`, null, f.face));
+      }
+      continue;
+    }
+    faces.push({ face: f.face, faceWidth: fw, holes: built.holes, loops: built.loops });
+    if (built.web !== null) webs.push(built.web);
+    borders.push(f.edgeMargin);
+    cutArea += built.area;
+    removed += built.area * s.wall;
+    count += built.holes.length + built.loops.length;
+    holesAll.push(...built.holes);
+    loopsAll.push(...built.loops);
+    const lightening = f.pattern.kind !== "grid_holes";
+    if (lightening && s.wall < 0.07) {
+      issues.push(issue("thin_wall_lightening", "warning", `${f.face} face: lightening cuts in 1/16 in wall tube tend to crumple (research: Oblarg, dardeshna). Holes on the grid are fine; slots, circles and triangles are risky.`, null, f.face));
+    }
+    if (lightening && Math.max(s.width, s.height) >= 1.5 && fw <= 1.01) {
+      issues.push(issue("narrow_face", "info", `${f.face} face: this is a 1 in face of a 2x1. Lighten the 2 in faces (research: it is where the material is); the 1 in faces are usually left for bolts.`, null, f.face));
+    }
+  }
+
+  // flip order: only faces that have features, always top, front, bottom, back
+  const flipOrder: { face: TubeFaceName; instruction: string }[] = [];
+  let prev: TubeFaceName | null = null;
+  for (const f of faces) {
+    flipOrder.push({ face: f.face, instruction: tubeFlipInstruction(f.face, prev) });
+    prev = f.face;
+  }
+
+  const volume = crossSection(s.width, s.height, s.wall) * s.length;
+  const density = DENSITY_LB_PER_IN3.al6061_tube;
+  const weightBefore = volume * density;
+  const weightAfter = Math.max(0, weightBefore - removed * density);
+  const faceArea = 2 * s.length * s.width + 2 * s.length * s.height;
+  if (count > 0 && !issues.some((i) => i.severity === "error")) {
+    issues.push(issue("thinner_wall", "info", "A thinner wall saves more than pocketing (research: it is the most common weight saving in FRC)."));
+  }
+  issues.push(issue("no_fea", "info", "No FEA: re-check stress spots (joints, bearings and the faces that carry the bending load)."));
+
+  const stats: LightenStats = {
+    areaBefore: faceArea,
+    areaAfter: Math.max(0, faceArea - cutArea),
+    weightBefore,
+    weightAfter,
+    percentSaved: weightBefore > 0 ? (100 * (weightBefore - weightAfter)) / weightBefore : 0,
+    minRib: webs.length > 0 ? Math.min(...webs) : null,
+    minBorder: borders.length > 0 ? Math.min(...borders) : null,
+    minBoss: null,
+    pocketCount: count,
+    addedMinutes: estimateMinutes(s.wall, holesAll, loopsAll),
+  };
+  return { faces, clampGaps, flipOrder, stats, issues };
 };

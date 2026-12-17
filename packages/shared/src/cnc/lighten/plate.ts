@@ -52,7 +52,6 @@ import {
   disc,
   distPointSeg,
   loopPoly,
-  netArea,
   offset,
   pointInPolys,
   rectPoly,
@@ -81,6 +80,8 @@ const DEFAULT_FLOOR = 0.0625;
 const RIB_WARN_LENGTH = 4;
 /** Measured minimums may undershoot the limit by this much before they are an error (tessellation 1e-4 + clipper 1e-6). */
 const MEASURE_SLACK = 0.001;
+/** Chord tolerance for tessellating output loops to measure them (error 3e-4 is well under MEASURE_SLACK). */
+const MEASURE_TOL = 3e-4;
 /** Largest rib count the auto layouts will produce (contract LIGHTEN_LIMITS). */
 const MAX_EDGES = LIGHTEN_LIMITS.maxRibs;
 /** A lattice edge shorter than this after clipping to the plate is dropped. */
@@ -134,6 +135,17 @@ export const defaultPlateParams: DefaultPlateParams = (source, pattern = "truss"
     keepOuts: [],
   };
 };
+
+/** Milliseconds per stage of the last buildPlatePockets call (for the proof and for tuning; not part of the contract). */
+export const lastTiming: Record<string, number> = {};
+const lap = (name: string, t0: number): number => {
+  const t = performance.now();
+  lastTiming[name] = (lastTiming[name] ?? 0) + (t - t0);
+  return t;
+};
+
+/** Polyline rings of the pockets of the last rib-pattern build (before the arc fit), for the arc-fit proof. */
+export const lastRings: { rings: Poly[] } = { rings: [] };
 
 const round4 = (x: number): number => Math.round(x * 10000) / 10000;
 
@@ -683,13 +695,43 @@ function openAndFilter(rings: Poly[], params: PlateLightenParams): Poly[] {
   return opened;
 }
 
+/**
+ * Where two pockets squeeze past each other (typically at a boss in a dense hole pattern) the solid between them can be
+ * thinner than a rib even though every pocket respects the opening. Drop the smaller pocket of every such pair: that
+ * leaves more material, never less. Repeats until no pair is closer than `min`.
+ */
+function dropThinWebs(rings: Poly[], min: number): { rings: Poly[]; dropped: number } {
+  let cur = rings;
+  let dropped = 0;
+  for (let pass = 0; pass < 4; pass++) {
+    const grid = new SegGrid();
+    cur.forEach((r, i) => grid.addRing(r, i));
+    const kill = new Set<number>();
+    cur.forEach((ring, i) => {
+      if (kill.has(i)) return;
+      for (const v of ring) {
+        const hit = grid.nearestHit(v, min, i);
+        if (hit.owner >= 0 && hit.d < min && !kill.has(hit.owner)) {
+          const other = hit.owner;
+          kill.add(Math.abs(signedArea(cur[other] as Poly)) < Math.abs(signedArea(ring)) ? other : i);
+          if (kill.has(i)) return;
+        }
+      }
+    });
+    if (kill.size === 0) break;
+    dropped += kill.size;
+    cur = cur.filter((_, i) => !kill.has(i));
+  }
+  return { rings: cur, dropped };
+}
+
 /** Segments with an owner, in a uniform grid, for fast nearest-distance queries. */
 class SegGrid {
   private cells = new Map<number, number[]>();
   private segs: { a: Pt; b: Pt; owner: number }[] = [];
   private stamp: number[] = [];
   private tick = 0;
-  constructor(private cell = 0.5) {}
+  constructor(private cell = 0.35) {}
 
   private key(ix: number, iy: number): number {
     return ix * 100003 + iy;
@@ -731,8 +773,13 @@ class SegGrid {
 
   /** Nearest distance from p to any segment whose owner != exclude, up to maxD; Infinity if none. */
   nearest(p: Pt, maxD: number, exclude = -1): number {
+    return this.nearestHit(p, maxD, exclude).d;
+  }
+
+  nearestHit(p: Pt, maxD: number, exclude = -1): { d: number; owner: number } {
     this.tick++;
     let best = Infinity;
+    let owner = -1;
     const x0 = Math.floor((p[0] - maxD) / this.cell);
     const x1 = Math.floor((p[0] + maxD) / this.cell);
     const y0 = Math.floor((p[1] - maxD) / this.cell);
@@ -747,11 +794,14 @@ class SegGrid {
           const s = this.segs[idx] as { a: Pt; b: Pt; owner: number };
           if (s.owner === exclude) continue;
           const d = distPointSeg(p, s.a, s.b);
-          if (d < best) best = d;
+          if (d < best) {
+            best = d;
+            owner = s.owner;
+          }
         }
       }
     }
-    return best <= maxD ? best : Infinity;
+    return best <= maxD ? { d: best, owner } : { d: Infinity, owner: -1 };
   }
 }
 
@@ -768,14 +818,14 @@ interface Measured {
 
 /** Measure the real webs on the OUTPUT geometry (tessellated loops), not the parameters. */
 function measure(source: LightenSource, pocketRings: Poly[], r: Regions): Measured {
-  const SEARCH = 1.5;
+  const SEARCH = 0.7;
   const pockets = new SegGrid();
   const others = new SegGrid();
   pocketRings.forEach((p, i) => {
     pockets.addRing(p, i);
     others.addRing(p, i);
   });
-  const existing = [...source.cutouts, ...source.pockets].map((l) => loopPoly(l, ARC_TOL));
+  const existing = [...source.cutouts, ...source.pockets].map((l) => loopPoly(l, MEASURE_TOL));
   existing.forEach((p, i) => others.addRing(p, 100000 + i));
   const outlineGrid = new SegGrid();
   outlineGrid.addRing(r.outline, 0);
@@ -930,7 +980,10 @@ export const buildPlatePockets: BuildPlatePockets = (source, params, layout) => 
   }
 
   // 3. pockets
+  for (const k of Object.keys(lastTiming)) delete lastTiming[k];
+  let tt = performance.now();
   const r = regionsFor(source, p);
+  tt = lap('regions', tt);
   const radii: number[] = [p.fillet];
   r.holeReach.forEach((x) => radii.push(x));
   let rings: Poly[] = [];
@@ -940,7 +993,9 @@ export const buildPlatePockets: BuildPlatePockets = (source, params, layout) => 
   const fitRadii = [...new Set(radii.map((x) => round6(x)))];
 
   if (layout.kind === "ribs") {
-    if (layout.graph.ribs.length === 0) {
+    if (p.pattern === "radial" && !bearingBore(source)) {
+      issues.push(issue("radial_no_bore", "error", "Radial needs a bearing bore (a hole of 1/2 in or more) to build the spokes around. Pick another pattern."));
+    } else if (layout.graph.ribs.length === 0) {
       issues.push(issue("no_ribs", "error", "There are no ribs, so the whole plate would be one pocket. The pattern may be too fine for this plate: use a bigger cell size."));
     }
     const at = new Map(layout.graph.nodes.map((n) => [n.id, n.at] as const));
@@ -959,17 +1014,25 @@ export const buildPlatePockets: BuildPlatePockets = (source, params, layout) => 
     }
     if (!issues.some((i) => i.severity === "error")) {
       const built = ribPockets(r, layout.graph, p);
+      tt = lap('ribPockets', tt);
       if (built.ties > 0) issues.push(issue("tie_in", "info", `Added ${built.ties} tie-in rib${built.ties === 1 ? "" : "s"} so no boss or cutout is left floating inside a pocket.`));
       if (built.stuck > 0) issues.push(issue("island", "error", "A pocket would surround a boss or cutout and could not be tied in. Add a rib to it."));
-      rings = sortRings(openAndFilter(built.rings, p));
+      let opened = openAndFilter(built.rings, p);
+      const thin = dropThinWebs(opened, LIGHTEN_MIN.rib + 0.005 > p.ribWidth ? p.ribWidth - 0.005 : LIGHTEN_MIN.rib + 0.005);
+      opened = thin.rings;
+      if (thin.dropped > 0) issues.push(issue("thin_web_dropped", "info", `Left ${thin.dropped} small pocket${thin.dropped === 1 ? "" : "s"} out where two pockets squeezed past a boss and the web between them would have been thinner than ${LIGHTEN_MIN.rib} in.`));
+      rings = sortRings(opened);
+      lastRings.rings = rings;
+      tt = lap('opening', tt);
       for (const ring of rings) {
         const loop = polyToLoop(ring, { radii: fitRadii });
         if (loop) loops.push(loop);
       }
       if (loops.length !== rings.length) rings = rings.filter((ring) => polyToLoop(ring, { radii: fitRadii }) !== null);
+      tt = lap('fit', tt);
     }
   } else {
-    const eroded = new Map<string, Poly[]>();
+    const erodedCache = new Map<number, Poly[]>();
     const sorted = [...layout.shapes];
     const rs: Poly[] = [];
     for (const s of sorted) {
@@ -980,9 +1043,18 @@ export const buildPlatePockets: BuildPlatePockets = (source, params, layout) => 
         issues.push(issue("fillet_small", "error", `Shape ${s.id} has a corner radius of ${radius.toFixed(3)} in. The minimum is ${LIGHTEN_MIN.fillet} in.`, s.kind === "circle" ? s.center : s.a));
         continue;
       }
-      // must lie wholly inside the allowed region (never clipped silently)
-      const outside = difference([ring], r.allowed);
-      if (netArea(outside) > 1e-5) {
+      // must lie wholly inside the allowed region (never clipped silently): the centre line stays inside `allowed`
+      // eroded by the shape's radius (1e-4 slack for the polygon approximation)
+      const key = round6(radius - 1e-4);
+      let inner = erodedCache.get(key);
+      if (!inner) {
+        inner = offset(r.allowed, -(radius - 1e-4));
+        erodedCache.set(key, inner);
+      }
+      const ends: Pt[] = s.kind === "circle" ? [s.center] : [s.a, s.b];
+      const iv = ends.length === 2 ? clipSegmentToRegion(ends[0] as Pt, ends[1] as Pt, inner) : [];
+      const fits = ends.length === 1 ? pointInPolys(ends[0] as Pt, inner) : iv.length === 1 && (iv[0] as [number, number])[0] < 1e-9 && (iv[0] as [number, number])[1] > 1 - 1e-9;
+      if (!fits) {
         issues.push(issue("shape_outside", "error", `Shape ${s.id} reaches outside the area that may be cut (border, boss, ring, cutout or keep-out). Move it or delete it.`, s.kind === "circle" ? s.center : s.a));
         continue;
       }
@@ -990,7 +1062,6 @@ export const buildPlatePockets: BuildPlatePockets = (source, params, layout) => 
       rs.push(ring);
       loops.push(s.kind === "circle" ? circleLoop(s.center, s.diameter / 2) : slotLoop(s.a, s.b, s.width));
     }
-    void eroded;
     rings = rs;
     // order like the ring pockets: bottom to top, left to right
     const order = loops.map((l, i) => ({ l, ring: rings[i] as Poly, k: [Math.round(l.bbox[1] * 100), Math.round(l.bbox[0] * 100)] as [number, number] }));
@@ -1013,7 +1084,7 @@ export const buildPlatePockets: BuildPlatePockets = (source, params, layout) => 
   }
 
   // 4. numbers
-  const m = loops.length > 0 ? measure(source, loops.map((l) => loopPoly(l, ARC_TOL)), r) : null;
+  const m = loops.length > 0 ? measure(source, loops.map((l) => loopPoly(l, MEASURE_TOL)), r) : null;
   const removedArea = loopsArea(loops);
   const cut = depth ?? source.thickness;
   const weightAfter = Math.max(0, weightBefore - removedArea * cut * density);
@@ -1031,6 +1102,7 @@ export const buildPlatePockets: BuildPlatePockets = (source, params, layout) => 
     addedMinutes: loops.length > 0 ? estimateMinutes(source, depth, loops, rings) : 0,
   };
 
+  tt = lap('measure', tt);
   // 5. checks on the measured numbers
   if (m) {
     const lim = (what: string, got: number | null, min: number, at: Point2 | null, code: string): void => {
@@ -1071,6 +1143,7 @@ export const buildPlatePockets: BuildPlatePockets = (source, params, layout) => 
     if (loop) allowedLoops.push(hole ? reverseLoop(loop) : loop);
   }
 
+  lap('allowedLoops', tt);
   return { pockets: loops, depth, allowed: allowedLoops, stats, issues };
 };
 
