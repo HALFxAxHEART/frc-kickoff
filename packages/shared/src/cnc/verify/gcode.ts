@@ -370,7 +370,7 @@ export function checkGcode(text: string, spec: ProgramSpec): CheckReport {
     for (const [a, b] of eachFeedSegment(parsed)) {
       if (lastEnd && (Math.abs(lastEnd[0] - a[0]) > 1e-6 || Math.abs(lastEnd[1] - a[1]) > 1e-6)) flush();
       lastEnd = b;
-      const atTab = Math.abs(a[2] - tabTop) < 0.0015 && Math.abs(b[2] - tabTop) < 0.0015;
+      const atTab = Math.abs(a[2] - b[2]) < 1e-6 && Math.abs(a[2] - tabTop) < 0.0015;
       if (atTab) {
         if (cur.length === 0) cur.push([a[0], a[1]]);
         cur.push([b[0], b[1]]);

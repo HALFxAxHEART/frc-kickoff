@@ -1,0 +1,135 @@
+/**
+ * Phase-2 proof runner: for every geometry report (fixtures + phase1 reports) and material:
+ * rules -> CAM -> write .ngc/.spec.json -> re-parse + check -> backplot PNG -> results.md.
+ *   bun scripts/cnc/run-phase2.ts [--out DIR] [--reports DIR]...
+ */
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { checkPart, DEFAULT_FIT_OFFSETS, generateCamPlan, reportSchema } from "../../src/cnc/index";
+import type { GeometryReport, MaterialId } from "../../src/cnc/index";
+import { buildCoupons, couponJson } from "../../src/cnc/cam/testCoupon";
+import { checkGcode, parseGcode } from "../../src/cnc/verify/gcode";
+import type { ProgramSpec } from "../../src/cnc/verify/spec";
+import { backplotSvg, svgToPng } from "./backplot";
+
+const args = process.argv.slice(2);
+const flag = (name: string): string[] => args.flatMap((a, i) => (a === name ? [args[i + 1] as string] : []));
+const OUT = flag("--out")[0] ?? "/workspace/frc-kickoff/.cnc-build/phase2";
+const fixtureDir = join(import.meta.dir, "../../src/cnc/fixtures");
+const reportDirs = [fixtureDir, ...flag("--reports"), "/workspace/frc-kickoff/.cnc-build/phase1/reports"];
+
+interface Row {
+  part: string;
+  material: string;
+  verdict: string;
+  findings: string;
+  stock: string;
+  programs: string;
+  minutes: string;
+  minZ: string;
+  checker: string;
+}
+const rows: Row[] = [];
+const notes: string[] = [];
+
+function loadReport(path: string): GeometryReport | null {
+  const data: unknown = JSON.parse(readFileSync(path, "utf8"));
+  const direct = reportSchema.safeParse(data);
+  if (direct.success) return direct.data;
+  if (typeof data === "object" && data !== null && "report" in data) {
+    const wrapped = reportSchema.safeParse((data as { report: unknown }).report);
+    if (wrapped.success) return wrapped.data;
+  }
+  notes.push(`${path}: not a geometry report (${direct.error.issues[0]?.message ?? "?"})`);
+  return null;
+}
+
+function materialsFor(r: GeometryReport, isFixture: boolean): MaterialId[] {
+  if (r.kind === "tube") return ["al6061_tube"];
+  if (r.kind === "plate") return isFixture ? ["al6061", "polycarbonate", "plywood"] : ["al6061"];
+  return ["al6061"];
+}
+
+function runOne(part: string, report: GeometryReport, material: MaterialId): void {
+  const tag = material === "al6061" || material === "al6061_tube" ? part : `${part}__${material}`;
+  const check = checkPart(report, material);
+  const errs = check.findings.filter((x) => x.severity === "error").length;
+  const warns = check.findings.filter((x) => x.severity === "warning").length;
+  const row: Row = { part: tag, material, verdict: check.verdict, findings: `${errs}E ${warns}W ${check.findings.length - errs - warns}I`, stock: "-", programs: "-", minutes: "-", minZ: "-", checker: "n/a (no CAM)" };
+  rows.push(row);
+  if (check.verdict === "cannot_machine") return;
+  const plan = generateCamPlan(report, { material, fits: DEFAULT_FIT_OFFSETS, spotSmallHoles: false, jobName: tag.replace(/[^A-Za-z0-9_-]/g, "_") });
+  const res = plan.result;
+  const camErrs = res.findings.filter((x) => x.severity === "error");
+  row.findings += ` | CAM ${camErrs.length}E ${res.findings.filter((x) => x.severity === "warning").length}W`;
+  row.stock = res.stock.kind === "sheet" ? `${res.stock.x} x ${res.stock.y} x ${res.stock.z}` : `tube ${report.tube?.length}`;
+  if (res.programs.length === 0) {
+    row.checker = `NO PROGRAM: ${camErrs.map((x) => x.message).join("; ")}`;
+    return;
+  }
+  const dir = join(OUT, "gcode", tag);
+  mkdirSync(dir, { recursive: true });
+  mkdirSync(join(OUT, "backplots"), { recursive: true });
+  const parts: string[] = [];
+  let allPass = true;
+  let minutes = 0;
+  let minZ = 0;
+  res.programs.forEach((p, i) => {
+    const spec = plan.specs[i] as ProgramSpec;
+    writeFileSync(join(dir, p.filename), p.gcode);
+    writeFileSync(join(dir, p.filename.replace(/\.ngc$/, ".spec.json")), JSON.stringify(spec));
+    const ck = checkGcode(p.gcode, spec);
+    if (!ck.pass) {
+      allPass = false;
+      notes.push(`FAIL ${tag}/${p.filename}:\n${ck.errors.slice(0, 8).map((e) => `  - ${e}`).join("\n")}`);
+    }
+    minutes += p.stats.minutes;
+    minZ = Math.min(minZ, p.stats.minZ);
+    parts.push(p.filename);
+    const png = svgToPng(backplotSvg(parseGcode(p.gcode), spec, `${tag} / ${p.setup} (${material}) checker ${ck.pass ? "PASS" : "FAIL"}`));
+    writeFileSync(join(OUT, "backplots", `${tag}-${p.setup}.png`), png);
+  });
+  row.programs = parts.join(", ");
+  row.minutes = minutes.toFixed(1);
+  row.minZ = minZ.toFixed(4);
+  row.checker = allPass ? "PASS" : "FAIL";
+  for (const x of res.findings) notes.push(`${tag}: CAM ${x.severity}: ${x.message}`);
+}
+
+for (const dir of reportDirs) {
+  if (!existsSync(dir)) continue;
+  const isFixture = dir === fixtureDir;
+  for (const f of readdirSync(dir).filter((n) => n.endsWith(".json")).sort()) {
+    const report = loadReport(join(dir, f));
+    if (!report) continue;
+    const part = basename(f, ".json");
+    for (const m of materialsFor(report, isFixture)) runOne(part, report, m);
+  }
+}
+
+// test coupons
+const couponDir = join(OUT, "coupon");
+mkdirSync(couponDir, { recursive: true });
+mkdirSync(join(OUT, "backplots"), { recursive: true });
+for (const t of [0.25, 0.125]) {
+  for (const c of buildCoupons(t)) {
+    const p = c.plan.result.programs[0];
+    const spec = c.plan.specs[0];
+    if (!p || !spec) throw new Error(`coupon ${c.name} produced no program: ${JSON.stringify(c.plan.result.findings)}`);
+    writeFileSync(join(couponDir, p.filename), p.gcode);
+    writeFileSync(join(couponDir, p.filename.replace(/\.ngc$/, ".spec.json")), JSON.stringify(spec));
+    writeFileSync(join(couponDir, `${c.name}.json`), JSON.stringify(couponJson(c), null, 1));
+    const ck = checkGcode(p.gcode, spec);
+    writeFileSync(join(OUT, "backplots", `${c.name}.png`), svgToPng(backplotSvg(parseGcode(p.gcode), spec, `${c.name} (test coupon) checker ${ck.pass ? "PASS" : "FAIL"}`)));
+    rows.push({ part: c.name, material: "al6061 coupon", verdict: "-", findings: `${c.plan.result.findings.length} CAM`, stock: `${c.plan.result.stock.x} x ${c.plan.result.stock.y} x ${c.plan.result.stock.z}`, programs: p.filename, minutes: p.stats.minutes.toFixed(1), minZ: p.stats.minZ.toFixed(4), checker: ck.pass ? "PASS" : "FAIL" });
+    if (!ck.pass) notes.push(`FAIL ${c.name}:\n${ck.errors.slice(0, 8).map((e) => `  - ${e}`).join("\n")}`);
+  }
+}
+
+const header = "| part | material | verdict | findings | stock (in) | programs | minutes | minZ | checker |\n|---|---|---|---|---|---|---|---|---|";
+const body = rows.map((r) => `| ${r.part} | ${r.material} | ${r.verdict} | ${r.findings} | ${r.stock} | ${r.programs} | ${r.minutes} | ${r.minZ} | ${r.checker} |`).join("\n");
+writeFileSync(join(OUT, "results.md"), `# Phase 2 results\n\nGenerated ${new Date().toISOString().slice(0, 10)} by scripts/cnc/run-phase2.ts\n\n${header}\n${body}\n\n## Notes\n\n${notes.map((n) => `- ${n}`).join("\n")}\n`);
+console.log(`${header}\n${body}`);
+console.log(notes.join("\n"));
+const failed = rows.filter((r) => r.checker === "FAIL" || r.checker.startsWith("NO PROGRAM")).length;
+process.exit(failed > 0 ? 1 : 0);

@@ -51,7 +51,17 @@ function ccwRing(p: Poly): Poly {
   return wound(p, true);
 }
 
-export function camPlate(report: GeometryReport, options: CamOptions): CamPlan {
+/** Internal knobs (used by the test coupon); the public generateCam always uses the defaults. */
+export interface PlateTuning {
+  /** extra shallow spot marks (part frame) */
+  spots?: Pt[];
+  /** through holes above this diameter are profiled with tabs instead of cleared (default 1.5) */
+  clearHoleMaxDia?: number;
+}
+
+export function camPlate(report: GeometryReport, options: CamOptions, tuning: PlateTuning = {}): CamPlan {
+  const extraSpots = tuning.spots ?? [];
+  const clearHoleMax = tuning.clearHoleMaxDia ?? CLEAR_HOLE_MAX_DIAMETER;
   const plate = report.plate;
   const mat = MATERIALS[options.material];
   if (!plate) return emptyPlan([mkFinding("cam_no_plate", "error", "No plate geometry in the report.", "Re-run the analysis.", null, null)]);
@@ -146,8 +156,8 @@ export function camPlate(report: GeometryReport, options: CamOptions): CamPlan {
       });
       continue;
     }
-    if (hole.through) regions.push({ id: hole.id, polygon: circlePoly(c, dia / 2), mode: dia > CLEAR_HOLE_MAX_DIAMETER ? "tabs" : "clear" });
-    if (hole.through && dia > CLEAR_HOLE_MAX_DIAMETER) {
+    if (hole.through) regions.push({ id: hole.id, polygon: circlePoly(c, dia / 2), mode: dia > clearHoleMax ? "tabs" : "clear" });
+    if (hole.through && dia > clearHoleMax) {
       holeTasks.push({
         anchor: c,
         run: () => {
@@ -168,6 +178,18 @@ export function camPlate(report: GeometryReport, options: CamOptions): CamPlan {
         },
       });
     }
+  }
+
+  // extra shallow spot marks (the test coupon's column numbers), in the part frame
+  for (const sp of extraSpots) {
+    const c = trPt(sp);
+    holeTasks.push({
+      anchor: c,
+      run: () => {
+        b.comment("SPOT MARK LABEL");
+        spotMark(env, c, 0);
+      },
+    });
   }
 
   // ---------------- cutouts ----------------

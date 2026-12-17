@@ -379,6 +379,7 @@ export function profile(env: OpEnv, ring: Poly, z0: number, zBottom: number, tab
   if (tabThickness !== null && tabTop !== null) {
     // plan tabs evenly first, then start the ring (and its ramp-in) in the biggest gap between them
     const entryZone = mat.doc / tanA;
+    const rpBefore = rp;
     const plan0 = planTabs(rp, 0);
     const cs = plan0.tabs.map((tb) => tb.centre);
     let s0 = 0;
@@ -398,6 +399,14 @@ export function profile(env: OpEnv, ring: Poly, z0: number, zBottom: number, tab
     // a tab inside the ramp-in zone would be skipped by the ramp: drop it (counted as missing)
     const kept = shifted.filter((c) => c - TAB_REACH >= entryZone + TABS.entryMargin * 0 && c + TAB_REACH <= rp.len - 0.02);
     tabPlan = { tabs: kept.sort((x, y) => x - y).map((c) => ({ centre: c })), wanted: plan0.wanted };
+    if (tabPlan.tabs.length < plan0.wanted) {
+      // small rings: reserve the ramp-in zone first and fit what we can around it
+      const alt = planTabs(rpBefore, entryZone);
+      if (alt.tabs.length > tabPlan.tabs.length) {
+        rp = rpBefore;
+        tabPlan = alt;
+      }
+    }
   }
   const tabs = tabTop !== null ? { tabTop, tabs: tabPlan.tabs } : null;
 
