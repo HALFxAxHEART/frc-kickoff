@@ -148,6 +148,7 @@ class PlateResult:
     built: Built
     size: tuple[float, float, float]
     geo: Geo
+    frame: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]  # x, y, z axes and origin (STEP mm): P = o + x*px + y*py + z*pz
 
 
 def analyze_plate(shape: TopoDS_Shape, infos_world: list[FaceInfo]) -> tuple[PlateResult | None, list[Blocker]]:
@@ -178,7 +179,7 @@ def analyze_plate(shape: TopoDS_Shape, infos_world: list[FaceInfo]) -> tuple[Pla
     shape1, _ = reframe(shape, bx, by, bz)
     pts = _vertex_points(shape1)
     bx, by = _aligned_axes(pts, bx, by, bz)
-    final, _ = reframe(shape, bx, by, bz)
+    final, origin = reframe(shape, bx, by, bz)
     infos = [face_info(f) for f in faces_of(final)]
     X0, Y0, Z0, X1, Y1, Z1 = bbox_mm(final)
     thickness = (Z1 - Z0) / MM
@@ -201,7 +202,7 @@ def analyze_plate(shape: TopoDS_Shape, infos_world: list[FaceInfo]) -> tuple[Pla
         features=feats,
     )
     size = ((X1 - X0) / MM, (Y1 - Y0) / MM, thickness)
-    return PlateResult(plate, final, sl, built, size, geo), []
+    return PlateResult(plate, final, sl, built, size, geo, (bx, by, bz, origin)), []
 
 
 def _vertex_points(shape: TopoDS_Shape) -> np.ndarray:

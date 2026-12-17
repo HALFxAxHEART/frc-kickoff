@@ -23,6 +23,11 @@ def main(argv: list[str] | None = None) -> int:
         data = getattr(resp.renders, name)
         if data:
             (args.out / f"{name}.png").write_bytes(base64.b64decode(data))
+    if out.plate is not None:  # debug aid for the independent proof checks: plate frame -> STEP mm
+        import json
+
+        x, y, z, o = out.plate.frame
+        (args.out / "frame.json").write_text(json.dumps({"x": x.tolist(), "y": y.tolist(), "z": z.tolist(), "origin": o.tolist()}))
     r = resp.report
     print(f"{args.step.name}: status={r.status} kind={r.kind} blockers={[b.code for b in r.blockers]} elapsed={r.elapsed}s", file=sys.stderr)
     return 0
