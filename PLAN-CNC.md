@@ -135,3 +135,29 @@ try, the size limits agree end to end, the server checks the tube spec (clamps, 
 Lightening defaults to through cuts with tabs, because clearing blind pockets with the 1/8 in bit took about 3-4x longer.
 Tube zero stays on the tube board, so there is no re-zero after a flip. The live self-test now also builds one lightened plate and one tube.
 Still open (Michel): phase 5 air/scrap cut, including a first lightened plate and a first tube.
+
+## Phase 7 — tube clamps, vendor hole patterns, more lightening, text (planned 2026-12-17)
+Michel's requests and answers:
+- **Side clamps.** The tube clamps press on the sides and nothing sits above the top face, so the whole top face is
+  cuttable end to end. Remove the clamp no-cut bands: in the generator, in the CAM, and as the red bands in the editor.
+  Clamp positions stay only as a setup note. The bit must still not cut into a side face that a clamp touches, so
+  keep the existing edgeMargin.
+- **Vendor bolt patterns** (tube presets that match bought tube, so team parts bolt to both):
+  - WCP punched tube: #10 holes on a 0.5 in grid.
+  - SWYFT Tube "Grid": 10-32 holes at 0.5 in, milled. Also "Grid + Bearing", which adds 1.125 in bearing bores.
+  - Also REV MAXTube grid and AndyMark pre-drilled, if they are cheap to add.
+  - Get the exact diameter, rows across each face, row positions, end offset, and opposite-face alignment by
+    measuring the vendor STEP/drawing downloads. Nothing published as text was enough
+    (.cnc-build/phase7/research.md). Any value that can't be measured is listed in the UI as "unverified".
+- **More lightening patterns.** Plate and tube: double/alternating triangles (two rows, flipped), nested triangles
+  (triangle inside a triangle), diamonds, X-truss, chevrons, obround slots, staggered circles. All of them keep the
+  5090 minimums (rib 0.14, border 0.125, fillet 0.10, boss 0.30).
+- **Text** (student picks one of two modes per job):
+  - **Engraved:** a shallow carve, default 0.02 in. Letters are cleared with the 1/8 in bit; stroke width ≥ 0.13 in.
+  - **Cut through:** an OFL stencil font, so letter centres stay attached. Through-text counts as lightening and must
+    keep the same rib and border rules. Minimum height is checked against the bit: about 0.5 in engraved and 0.75 in
+    through, confirmed by the builder's own test.
+  - Text goes on plates and on tube faces. Glyph outlines are made in TypeScript (opentype.js or similar, pinned),
+    then arc-fitted like the pockets.
+- **Proof:** tests per pattern and per text mode, the selftest still green, and one puppeteer pass with screenshots.
+  Then one cheap review, and a deploy with Michel's OK.
