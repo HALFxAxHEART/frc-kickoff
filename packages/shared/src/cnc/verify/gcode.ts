@@ -290,11 +290,12 @@ export function checkGcode(text: string, spec: ProgramSpec): CheckReport {
       }
       const dz = b[2] - a[2];
       if (dz < -1e-9 && b[2] < -0.0001) {
-        // straight plunge (no XY travel) below the stock top
-        if (dxy < 1e-6 && -dz > 0.005 + 1e-9) errors.push(`line ${s.line}: straight plunge ${(-dz).toFixed(4)} in below Z0`);
+        // a descent below the stock top: never straight down, never steeper than 45 degrees
+        // (coordinates are rounded to 0.0001, so allow 0.0003 of slack on dz)
         const slope = (Math.atan2(-dz, Math.max(dxy, 1e-12)) * 180) / Math.PI;
-        maxSlope = Math.max(maxSlope, slope);
-        if (slope > 45.5) errors.push(`line ${s.line}: descent steeper than 45 degrees (${slope.toFixed(1)})`);
+        if (dxy < 1e-6 && -dz > 0.0003) errors.push(`line ${s.line}: straight plunge ${(-dz).toFixed(4)} in below Z0`);
+        else if (-dz > dxy + 0.0003) errors.push(`line ${s.line}: descent steeper than 45 degrees (${slope.toFixed(1)})`);
+        if (-dz > 0.0003) maxSlope = Math.max(maxSlope, Math.min(slope, 45));
       }
     }
   }

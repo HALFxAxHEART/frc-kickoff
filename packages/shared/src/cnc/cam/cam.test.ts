@@ -8,6 +8,7 @@ import type { Cutout, GeometryReport } from "../report";
 import { generateCamPlan } from "./index";
 import { sheetSizeFor } from "./plate";
 import { PathBuilder } from "./builder";
+import type { Move } from "./builder";
 import { circlePoly, offsetPolys, polysArea, signedArea, tessellateLoop } from "./geom";
 import { boreHole, helixPitch, holeRingRadii, levels, planTabs, ringPath, straightRuns, TAB_HALF } from "./ops";
 import { comment, post } from "./post";
@@ -73,10 +74,14 @@ describe("helical holes", () => {
     }
     const last2 = arcs.slice(-2);
     for (const a of last2) if (a.type === "move") expect(a.z).toBeCloseTo(-0.262, 9);
-    const moves = b.items.filter((i) => i.type === "move");
-    const lastArc = moves.lastIndexOf(arcs.at(-1)!);
+    const moves: Move[] = [];
+    for (const i of b.items) if (i.type === "move") moves.push(i);
+    let lastArc = -1;
+    moves.forEach((m, k) => {
+      if (m.code === "G2") lastArc = k;
+    });
     const exit = moves[lastArc + 1];
-    expect(exit?.type === "move" && exit.code === "G1" && Math.abs(exit.x - 2) < 1e-9 && Math.abs(exit.y - 1) < 1e-9).toBe(true);
+    expect(exit?.code === "G1" && Math.abs(exit.x - 2) < 1e-9 && Math.abs(exit.y - 1) < 1e-9).toBe(true);
   });
   test("diameter fit changes the radius", () => {
     const r = holeRingRadii(0.201 + 0.004, al, 0.26);

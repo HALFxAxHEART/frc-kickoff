@@ -8,6 +8,7 @@ import { basename, join } from "node:path";
 import { checkPart, DEFAULT_FIT_OFFSETS, generateCamPlan, reportSchema } from "../../src/cnc/index";
 import type { GeometryReport, MaterialId } from "../../src/cnc/index";
 import { buildCoupons, couponJson } from "../../src/cnc/cam/testCoupon";
+import { stressParts } from "../../src/cnc/stress";
 import { checkGcode, parseGcode } from "../../src/cnc/verify/gcode";
 import type { ProgramSpec } from "../../src/cnc/verify/spec";
 import { backplotSvg, svgToPng } from "./backplot";
@@ -106,6 +107,9 @@ for (const dir of reportDirs) {
     for (const m of materialsFor(report, isFixture)) runOne(part, report, m);
   }
 }
+
+// synthetic stress parts (built in code)
+for (const sp of stressParts()) runOne(sp.name, sp.report, sp.material);
 
 // test coupons
 const couponDir = join(OUT, "coupon");
