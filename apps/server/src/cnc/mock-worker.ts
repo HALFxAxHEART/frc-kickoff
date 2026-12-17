@@ -70,6 +70,13 @@ export async function fixtureResponse(name: string): Promise<AnalyzeResponse> {
   });
 }
 
+/** The fake STEP the mock writes for a built part (the FIXTURE marker lets the next analysis find the right report). */
+export function fakeStep(name: string): Uint8Array {
+  return new TextEncoder().encode(`ISO-10303-21;\nHEADER;\n/* FIXTURE ${name} */\nENDSEC;\nEND-ISO-10303-21;\n`);
+}
+
+export const FAKE_DXF = "0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n";
+
 export function fixtureNameFor(input: Uint8Array): string {
   const text = new TextDecoder("latin1").decode(input.subarray(0, 4096));
   const m = /FIXTURE ([a-z0-9-]+)/.exec(text);
@@ -83,7 +90,17 @@ export interface MockWorker {
 /** Poll `dir` for requests; write a heartbeat; answer each with `respond`. Stops on stop(). */
 export function startMockWorker(
   dir: string,
-  opts: { pollMs?: number; respond?: (input: Uint8Array) => Promise<AnalyzeResponse | null>; heartbeat?: boolean } = {},
+  opts: {
+    pollMs?: number;
+    respond?: (input: Uint8Array) => Promise<AnalyzeResponse | null>;
+    heartbeat?: boolean;
+    /** op "build": the fixture to answer with (default: plate-pocketed for a plate cut, tube-2x1 for a tube) */
+    buildFixture?: (kind: "plate_cut" | "tube") => string;
+    /** op "build": replaces the default output.step / output.dxf files (tests make bad ones) */
+    buildOutputs?: (dir: string, kind: "plate_cut" | "tube") => Promise<void>;
+    /** called with every build.json the mock sees */
+    onBuild?: (build: unknown) => void;
+  } = {},
 ): MockWorker {
   const pollMs = opts.pollMs ?? 50;
   const respond = opts.respond ?? (async (input) => fixtureResponse(fixtureNameFor(input)));
@@ -115,7 +132,25 @@ export function startMockWorker(
           } catch {
             continue; // not a request yet, or already claimed
           }
-          const input = new Uint8Array(await readFile(join(dir, e.name, "input.step")));
+          const reqDir = join(dir, e.name);
+          const meta: unknown = JSON.parse(await readFile(claimed, "utf8"));
+          if (typeof meta === "object" && meta !== null && "op" in meta && meta.op === "build") {
+            const build: unknown = JSON.parse(await readFile(join(reqDir, "build.json"), "utf8"));
+            opts.onBuild?.(build);
+            const kind = typeof build === "object" && build !== null && "kind" in build && build.kind === "tube" ? "tube" : "plate_cut";
+            const fixture = opts.buildFixture?.(kind) ?? (kind === "tube" ? "tube-2x1" : "plate-pocketed");
+            if (opts.buildOutputs) await opts.buildOutputs(reqDir, kind);
+            else {
+              await writeFile(join(reqDir, "output.step"), fakeStep(fixture));
+              if (kind === "plate_cut") await writeFile(join(reqDir, "output.dxf"), FAKE_DXF);
+            }
+            const built = await fixtureResponse(fixture);
+            await writeFile(join(reqDir, "response.json.tmp"), JSON.stringify(built));
+            await rename(join(reqDir, "response.json.tmp"), join(reqDir, "response.json"));
+            await rm(claimed, { force: true });
+            continue;
+          }
+          const input = new Uint8Array(await readFile(join(reqDir, "input.step")));
           const res = await respond(input);
           if (res) {
             await writeFile(join(dir, e.name, "response.json.tmp"), JSON.stringify(res));

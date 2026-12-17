@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import {
   type CamOptions,
   type CamResult,
@@ -7,12 +7,15 @@ import {
   type GeometryReport,
   type MaterialId,
   type Verdict,
+  type AnalyzeResponse,
+  type JobOrigin,
+  buildRequestSchema,
   materialIdSchema,
 } from "@frckickoff/shared";
 import { createLogger } from "../lib/logger";
 import { checkPart } from "./engine";
 import { buildSpecPdfInWorker, generateCamInWorker } from "./cam-runner";
-import { analyzeStep, GeometryError, MAX_PNG_BYTES, type GeometryOptions } from "./geometry";
+import { analyzeStep, buildPart, GeometryError, MAX_PNG_BYTES, type GeometryOptions } from "./geometry";
 import { reporter } from "./glitchtip";
 import { FIXED_FILES, jobDir, jobFile, sanitizeJobName } from "./paths";
 import { expiryFor } from "./retention-policy";
@@ -66,6 +69,7 @@ export async function processJob(id: string, opts: PipelineOptions = {}): Promis
     void reporter.capture(err, { message: `CNC job failed: ${detail}`, tags: { jobId: id } });
     try {
       await repo.failJob(id, plain, expiryFor("failed", now()));
+      await dropBase(id, opts.root);
     } catch (dbErr) {
       logger.error("could not record the failure", { id, error: dbErr instanceof Error ? dbErr.message : String(dbErr) });
       void reporter.capture(dbErr, { tags: { jobId: id, stage: "failJob" } });
@@ -80,14 +84,18 @@ async function runJob(id: string, opts: PipelineOptions, now: () => Date): Promi
   const attempts = await repo.startJob(id);
   if (attempts > (opts.maxAttempts ?? 3)) {
     await repo.failJob(id, GAVE_UP, expiryFor("failed", now()));
+    await dropBase(id, opts.root);
     return;
   }
 
   const dir = jobDir(id, opts.root);
-  const input = new Uint8Array(await readFile(jobFile(id, FIXED_FILES.input, opts.root)));
   const material: MaterialId = materialIdSchema.parse(job.material);
-
-  const analysis = await analyzeStep(input, job.filename, opts.geometry);
+  // A generated job (lightened plate, tube) is built from build.json by the worker first; an upload is analysed as sent.
+  const generated = job.origin != null;
+  const origin: JobOrigin | null = generated ? repo.readOrigin(job) : null;
+  const analysis: AnalyzeResponse = generated
+    ? await buildGenerated(id, job.filename, opts)
+    : await analyzeStep(new Uint8Array(await readFile(jobFile(id, FIXED_FILES.input, opts.root))), job.filename, opts.geometry);
   const report: GeometryReport = analysis.report;
 
   const check: CheckResult = checkPart(report, material);
@@ -160,9 +168,35 @@ async function runJob(id: string, opts: PipelineOptions, now: () => Date): Promi
     cam: camSummary,
     iso,
     top,
+    origin,
+    sourceName: origin?.kind === "lighten" && job.sourceJobId ? ((await repo.getJob(job.sourceJobId))?.name ?? null) : null,
   }, opts.camTimeoutMs);
   await writeFile(jobFile(id, FIXED_FILES.spec, opts.root), pdf);
 
   await repo.finishJob(id, { verdict, report, check: stored, camSummary, expiresAt: expiryFor(verdict, now()), settingsKey: settingsKey(settings.fitOffsets, settings.speed) });
+  if (generated) await dropBase(id, opts.root);
   logger.info("job done", { id, verdict, programs: programs.length, kind: report.kind });
+}
+
+/**
+ * Build a generated job's part: build.json (+ base.step for a plate cut) -> worker -> input.step (the generated STEP) and
+ * lightened.dxf. Runs again from build.json after a restart; base.step stays until the job is finished or failed.
+ * Returns the worker's analysis of the generated part, which is used as the report (nothing is analysed twice).
+ */
+async function buildGenerated(id: string, displayName: string, opts: PipelineOptions): Promise<AnalyzeResponse> {
+  const build = buildRequestSchema.parse(JSON.parse(await readFile(jobFile(id, FIXED_FILES.build, opts.root), "utf8")));
+  const base = build.kind === "plate_cut" ? new Uint8Array(await readFile(jobFile(id, FIXED_FILES.base, opts.root))) : null;
+  const built = await buildPart(build, base, displayName, opts.geometry);
+  await writeFile(jobFile(id, FIXED_FILES.input, opts.root), built.step);
+  if (built.dxf) await writeFile(jobFile(id, FIXED_FILES.dxf, opts.root), built.dxf);
+  return built.response;
+}
+
+/** The copy of the source plate is only needed while the part is being built. */
+async function dropBase(id: string, root: string | undefined): Promise<void> {
+  try {
+    await rm(jobFile(id, FIXED_FILES.base, root), { force: true });
+  } catch (err) {
+    logger.warn("could not remove a job's base copy", { id, error: err instanceof Error ? err.message : String(err) });
+  }
 }

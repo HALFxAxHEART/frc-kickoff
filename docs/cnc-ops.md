@@ -125,3 +125,27 @@ The kickoff app's start command runs the database migrations first (`bun run mig
 A new version may add database columns; this happens by itself on start. The geometry container is a second Coolify app
 and is updated separately (see `apps/geometry/README.md`). Update the geometry worker and the server together when the
 report format changes.
+
+## Lightening and tube jobs (phase 6)
+
+Two new kinds of job come from the browser instead of an upload: a lightened plate (`cnc.lighten.submit`, made from a
+finished plate job) and a generated tube (`cnc.tube.submit`). The server re-runs the generator itself, writes
+`build.json` into the job folder, and the geometry worker builds the STEP (and a DXF for plates). The result then goes
+through the same rules, G-code and spec sheet as an upload.
+
+- Same limits as uploads, same counters: per visitor 30 / 10 min, site-wide 60 / hour, 2 unfinished jobs per visitor,
+  20 in the line, disk guard. A visitor who is refused sees the same plain words. (tRPC has no 507: "storage full" shows
+  as a 503 with words.)
+- "The original file is gone, upload it again": the plate's `input.step` was removed by retention (failed / unreadable
+  jobs keep it 7 days) or by hand. Nothing to fix on the server; the student uploads the plate again.
+- A lightened job keeps a private copy of its source plate (`base.step`) only while it builds; it is deleted when the job
+  finishes or fails. Deleting the source job later does not touch the derived job.
+- Re-use: same spec, same job name, same settings and same deployed version (`SOURCE_COMMIT` / `GIT_SHA`) returns the
+  finished job. The name is part of the key, so nobody gets another visitor's job or name back.
+- "The part builder could not make this part": the worker refused the cuts (output could not be made into one valid
+  solid). Look at the GlitchTip entry (detail has the worker's words). The student can change the pattern.
+- The self-test (`/api/cnc/selftest`) also lightens the bundled plate and builds a fixed tube. A failure names the
+  sub-test (`plate:`, `lighten:`, `tube:`) in the log; timings are logged as `self-test finished`. The expected numbers
+  are in `apps/geometry/selftest/selftest-lighten.expected.json` and `selftest-tube.expected.json`.
+- Outputs from the worker are untrusted: a symlinked, non-regular or oversized `output.step` (50 MB) / `output.dxf`
+  (20 MB) is refused.

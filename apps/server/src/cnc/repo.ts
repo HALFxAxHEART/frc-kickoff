@@ -4,8 +4,12 @@ import {
   DEFAULT_FIT_OFFSETS,
   type FitOffsets,
 } from "@frckickoff/shared";
+import { jobOriginSchema, type JobOrigin } from "@frckickoff/shared";
+import { createLogger } from "../lib/logger";
 import { camSummarySchema, checkSchema, fitOffsetsSchema, speedSchema, type SpeedSettings, type CamSummary, type JobStatus, type StoredCheck } from "./model";
 import { parseJson } from "./json";
+
+const logger = createLogger("cnc-repo");
 
 export type JobRow = typeof schema.cncJobs.$inferSelect;
 
@@ -18,6 +22,8 @@ export async function insertJob(values: {
   bytes: number;
   material: string;
   name: string;
+  origin?: JobOrigin | null;
+  sourceJobId?: string | null;
 }): Promise<void> {
   await db.insert(jobs).values(values);
 }
@@ -169,6 +175,19 @@ export async function pingDb(timeoutMs = 2000): Promise<void> {
 
 export function readCheck(row: JobRow): StoredCheck | null {
   return row.check == null ? null : checkSchema.parse(parseJson(row.check));
+}
+
+/** The stored origin of a generated job. Bad JSON never crashes a page: it is logged and read as "no origin". */
+export function readOrigin(row: JobRow): JobOrigin | null {
+  if (row.origin == null) return null;
+  try {
+    const parsed = jobOriginSchema.safeParse(parseJson(row.origin));
+    if (parsed.success) return parsed.data;
+    logger.error("stored job origin is not valid", { id: row.id, problem: parsed.error.message.slice(0, 300) });
+  } catch (err) {
+    logger.error("stored job origin is not readable", { id: row.id, error: err instanceof Error ? err.message : String(err) });
+  }
+  return null;
 }
 
 export function readCamSummary(row: JobRow): CamSummary | null {

@@ -2,14 +2,12 @@ import { mkdir, rm } from "node:fs/promises";
 import { materialIdSchema } from "@frckickoff/shared";
 import { env } from "../config/env";
 import { createLogger } from "../lib/logger";
-import { diskUsedPct } from "./disk";
-import { geometryHealthy } from "./geometry";
+import { type AdmissionDeps, LIMITS, checkAdmission, defaultAdmissionBase, recordAdmission } from "./admission";
 import { reporter } from "./glitchtip";
 import { MultipartError, boundaryOf, readMultipart, type PartInfo, type PartSink } from "./multipart";
 import { settingsKey } from "./model";
-import { FIXED_FILES, dataRoot, jobDir, jobFile, sanitizeDisplay, sanitizeJobName } from "./paths";
-import type { UnfinishedByIp } from "./queue";
-import { RateLimiter, clientIp } from "./rate-limit";
+import { FIXED_FILES, jobDir, jobFile, sanitizeDisplay, sanitizeJobName } from "./paths";
+import { clientIp } from "./rate-limit";
 import * as repo from "./repo";
 import { runRetentionSoon, storedBytes, quotaBytes } from "./retention";
 
@@ -19,45 +17,22 @@ const logger = createLogger("cnc-upload");
 const MULTIPART_OVERHEAD = 64 * 1024;
 const MAX_TEXT_FIELD = 2000;
 
-/** Plain-words limits (see docs/cnc-ops.md) */
-export const LIMITS = {
-  perIp: { max: 30, windowMs: 10 * 60_000 },
-  global: { max: 60, windowMs: 60 * 60_000 },
-  queueMax: 20,
-  unfinishedPerIp: 2,
-  inFlight: 2,
-} as const;
+export { LIMITS };
 
-export interface UploadDeps {
-  queue: { enqueue(id: string): void; readonly length?: number };
-  /** accepted uploads per visitor (30 per 10 minutes) */
-  limiter: RateLimiter;
-  /** accepted uploads for the whole site (60 per hour) */
-  globalLimiter: RateLimiter;
+export interface UploadDeps extends AdmissionDeps {
   maxBytes: number;
-  diskMaxPct: number;
   proxyHops: number;
-  root: string;
   /** uploads being received right now (shared counter) */
   inFlight: { n: number };
-  unfinished: Pick<UnfinishedByIp, "add" | "count">;
-  /** injectable for tests */
-  diskUsed?: (dir: string) => Promise<number>;
   insertJob?: typeof repo.insertJob;
-  workerHealthy?: () => Promise<{ ok: boolean; detail: string }>;
-  /** called after an upload is stored: the default starts a cleanup pass when the folder is over its quota */
-  afterStore?: () => Promise<void>;
 }
 
 export function defaultUploadDeps(queue: UploadDeps["queue"], unfinished: UploadDeps["unfinished"]): UploadDeps {
   return {
     queue,
-    limiter: new RateLimiter(LIMITS.perIp.max, LIMITS.perIp.windowMs),
-    globalLimiter: new RateLimiter(LIMITS.global.max, LIMITS.global.windowMs),
+    ...defaultAdmissionBase(),
     maxBytes: Math.floor(env.CNC_MAX_UPLOAD_MB * 1024 * 1024),
-    diskMaxPct: env.CNC_DISK_MAX_PCT,
     proxyHops: env.CNC_PROXY_HOPS,
-    root: dataRoot(),
     inFlight: { n: 0 },
     unfinished,
   };
@@ -183,35 +158,12 @@ export async function handleUpload(req: Request, socketIp: string | null, deps: 
   if (req.method !== "POST") return json(405, { error: "Use POST to upload." }, { allow: "POST" });
 
   const ip = clientIp(req.headers.get("x-forwarded-for"), socketIp, deps.proxyHops);
-  if (!deps.limiter.peek(ip)) {
-    return json(429, { error: "Too many uploads from your network. Wait a few minutes and try again." }, { "retry-after": "600" });
-  }
-  if (!deps.globalLimiter.peek("all")) {
-    return json(429, { error: "The part checker has had a lot of uploads this hour. Try again in a little while." }, { "retry-after": "900" });
-  }
-
   const limit = deps.maxBytes + MULTIPART_OVERHEAD;
-  const declared = Number(req.headers.get("content-length") ?? "");
-  if (Number.isFinite(declared) && declared > limit) return json(413, { error: tooBig(deps.maxBytes).text });
-
-  const used = await (deps.diskUsed ?? diskUsedPct)(deps.root);
-  if (used > deps.diskMaxPct) {
-    logger.error("disk guard: refusing uploads", { usedPct: used, maxPct: deps.diskMaxPct });
-    void reporter.captureThrottled("disk-guard", 3_600_000, new Error(`CNC disk is ${used}% full (limit ${deps.diskMaxPct}%)`), { tags: { kind: "disk-guard" } });
-    return json(507, { error: "The part checker is out of storage space right now, so it can't take uploads. A mentor has been alerted." });
-  }
-
-  const worker = await (deps.workerHealthy ?? (() => geometryHealthy()))();
-  if (!worker.ok) {
-    logger.error("refusing an upload: the analyzer is not running", { detail: worker.detail });
-    return json(503, { error: "The part checker's analyzer isn't running right now. Try again in a few minutes; a mentor has been told." }, { "retry-after": "120" });
-  }
-  if ((deps.queue.length ?? 0) >= LIMITS.queueMax) {
-    return json(503, { error: "The part checker is very busy (the line is full). Try again in a few minutes." }, { "retry-after": "180" });
-  }
-  if (deps.unfinished.count(ip) >= LIMITS.unfinishedPerIp) {
-    return json(429, { error: `You already have ${LIMITS.unfinishedPerIp} parts waiting to be checked. Wait for one to finish, then upload the next.` }, { "retry-after": "60" });
-  }
+  const refusal = await checkAdmission(ip, deps, "upload", () => {
+    const declared = Number(req.headers.get("content-length") ?? "");
+    return Number.isFinite(declared) && declared > limit ? { status: 413, error: tooBig(deps.maxBytes).text, headers: {} } : null;
+  });
+  if (refusal) return json(refusal.status, { error: refusal.error }, refusal.headers);
   if (deps.inFlight.n >= LIMITS.inFlight) {
     return json(503, { error: "Other uploads are arriving right now. Try again in a few seconds." }, { "retry-after": "10" });
   }
@@ -239,8 +191,7 @@ export async function handleUpload(req: Request, socketIp: string | null, deps: 
     // Same file + material + settings as a finished job: hand back that job, store nothing new.
     const settings = await repo.getSettings();
     const duplicate = await repo.findDuplicate(got.sha256, material.data, settingsKey(settings.fitOffsets, settings.speed));
-    deps.limiter.hit(ip);
-    deps.globalLimiter.hit("all");
+    recordAdmission(ip, deps);
     if (duplicate) {
       logger.info("upload matched a finished job", { id: duplicate.id });
       return json(202, { id: duplicate.id, reused: true });
