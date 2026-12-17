@@ -148,3 +148,18 @@ def test_analyze_requests_unchanged(queue: Path, made: Path) -> None:
     d = submit(queue, None, (made / "selftest-plate.step").read_bytes(), op=None)
     W.Worker(queue, timeout_s=60).process_one()
     assert answer(d).report.kind == "plate" and no_outputs(d)
+
+
+def test_too_many_cuts_and_too_many_segments_rejected_cleanly(queue: Path) -> None:
+    good = json.loads((FIX / "plate-cut-two-pockets.json").read_text())
+    many_cuts = {**good, "cuts": [good["cuts"][0]] * 801}
+    # 61 fat cuts (61 000 segments, over the 60 000 cap; the loops are also open: any rejection must be clean)
+    seg = good["cuts"][0]["loop"]["segments"][0]
+    fat = {"loop": {**good["cuts"][0]["loop"], "segments": [seg] * 1000}, "depth": None}
+    many_segments = {**good, "cuts": [fat] * 61}
+    for body in (many_cuts, many_segments):
+        d = submit(queue, json.dumps(body).encode(), b"x")
+        W.Worker(queue, timeout_s=30).process_one()
+        r = answer(d).report
+        assert r.status == "unreadable" and "lightening request was not valid" in (r.error or "")
+        assert no_outputs(d)

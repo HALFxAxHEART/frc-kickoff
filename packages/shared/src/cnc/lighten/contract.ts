@@ -292,6 +292,32 @@ export type BuildTube = (spec: TubeSpec) => TubeResult;
  * Server -> geometry worker: BuildRequest (file `build.json` next to request.json, request.json has "op": "build")
  * ---------------------------------------------------------------------------------------------------------------- */
 
+/** Same checks as the worker's Pydantic BLoop (apps/geometry/cnc_geometry/build_request.py): closed chain, no zero-length line, no arc from a point to itself, arc ends equally far from the center. */
+const LOOP_CLOSE_TOL = 1e-5;
+const ARC_RADIUS_TOL = 1e-3;
+const buildLoopSchema = loopSchema.superRefine((loop, ctx) => {
+  const segs = loop.segments;
+  segs.forEach((seg, i) => {
+    const next = segs[(i + 1) % segs.length] ?? seg;
+    if (Math.hypot(seg.b[0] - next.a[0], seg.b[1] - next.a[1]) > LOOP_CLOSE_TOL) {
+      ctx.addIssue({ code: "custom", message: "a loop must be a closed chain (each segment ends where the next one starts)", path: ["segments", i] });
+    }
+    if (seg.kind === "line" && Math.hypot(seg.b[0] - seg.a[0], seg.b[1] - seg.a[1]) <= 0) {
+      ctx.addIssue({ code: "custom", message: "a line segment must have a length", path: ["segments", i] });
+    }
+    if (seg.kind === "arc") {
+      if (seg.a[0] === seg.b[0] && seg.a[1] === seg.b[1]) {
+        ctx.addIssue({ code: "custom", message: "an arc must not start and end at the same point (use two half arcs)", path: ["segments", i] });
+      }
+      const ra = Math.hypot(seg.a[0] - seg.center[0], seg.a[1] - seg.center[1]);
+      const rb = Math.hypot(seg.b[0] - seg.center[0], seg.b[1] - seg.center[1]);
+      if (ra <= 0 || rb <= 0 || Math.abs(ra - rb) > ARC_RADIUS_TOL) {
+        ctx.addIssue({ code: "custom", message: "an arc's start and end must be the same distance from its center", path: ["segments", i] });
+      }
+    }
+  });
+});
+
 export const buildRequestSchema = z.discriminatedUnion("kind", [
   /**
    * Cut `cuts` into the plate in input.step. Loops are in the REPORT'S plate frame of that same input.step (the worker
@@ -301,7 +327,7 @@ export const buildRequestSchema = z.discriminatedUnion("kind", [
   z.object({
     version: z.literal(LIGHTEN_SCHEMA_VERSION),
     kind: z.literal("plate_cut"),
-    cuts: z.array(z.object({ loop: loopSchema, depth: z.number().positive().nullable() })).min(1).max(LIGHTEN_LIMITS.maxPockets),
+    cuts: z.array(z.object({ loop: buildLoopSchema, depth: z.number().positive().nullable() })).min(1).max(LIGHTEN_LIMITS.maxPockets),
   }),
   /** Build a box tube from scratch (no input.step): outer corners rounded by `outerRadius`, features cut through the wall. */
   z.object({
@@ -317,7 +343,7 @@ export const buildRequestSchema = z.discriminatedUnion("kind", [
         z.object({
           face: tubeFaceNameSchema,
           holes: z.array(z.object({ center: point2Schema, diameter: z.number().positive() })).max(LIGHTEN_LIMITS.maxTubeFeaturesPerFace),
-          loops: z.array(loopSchema).max(LIGHTEN_LIMITS.maxTubeFeaturesPerFace),
+          loops: z.array(buildLoopSchema).max(LIGHTEN_LIMITS.maxTubeFeaturesPerFace),
         }),
       )
       .max(4),

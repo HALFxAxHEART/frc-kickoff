@@ -123,9 +123,10 @@ async function admitAndStore(ip: string, deps: AdmissionDeps, prepare: () => Pro
     // Only after the limits say yes does the generator run (it is the expensive part).
     const job = await prepare();
 
+    // The size check comes first: it is cheap and gives the better words for an oversized pattern.
+    if (buildRequestSegments(job.build) > LIGHTEN_LIMITS.maxSegments) throw bad("That pattern is too detailed to build. Use bigger cells or fewer features.");
     const build = buildRequestSchema.safeParse(job.build);
     if (!build.success) throw bad("That pattern can't be built. Change the settings and try again.");
-    if (buildRequestSegments(build.data) > LIGHTEN_LIMITS.maxSegments) throw bad("That pattern is too detailed to build. Use bigger cells or fewer features.");
 
     if (job.base && !(await inputStillThere(job.base))) throw bad(SOURCE_GONE);
 

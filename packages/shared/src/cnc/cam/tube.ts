@@ -194,8 +194,9 @@ export function camTube(report: GeometryReport, options: CamOptions): CamPlan {
     const out = post(b.items, { comments: header, rpm: mat.rpm, parkY: stock.y, zOffset: faceZ }, mat.rampFeed);
     breakdowns.push(out.breakdown);
     // holes near a default clamp: tell the rule and the hole positions
+    const clamps = options.clampX ?? [...MACHINE.tubeClampX];
     const nearClamp = f.holes
-      .filter((h) => MACHINE.tubeClampX.some((cx) => Math.abs(h.center[0] - cx) <= MACHINE.tubeClampReach))
+      .filter((h) => clamps.some((cx) => Math.abs(h.center[0] - cx) <= MACHINE.tubeClampReach))
       .map((h) => h.center[0])
       .sort((p, q) => p - q);
     const nearClampXs = [...new Set(nearClamp.map((x) => x.toFixed(2)))];
@@ -208,7 +209,7 @@ export function camTube(report: GeometryReport, options: CamOptions): CamPlan {
         `Zero (G54): X0 = the stop face (the tube's left end), Y0 = the fence edge, Z0 = the TOP OF THE TUBE BOARD, not the tube. If you zeroed on the tube, stop and zero again. The ${face.face} face being cut is at Z = ${faceZtxt} in this program.`,
         "Z0 stays on the board when you flip the tube: do not re-zero on the tube. Check that the tube size really is " + `${faceZtxt} in with calipers (the program goes ${HEIGHTS.tubeOvercut} in past the wall).`,
         `Features reach through the wall (${tube.wall} in) into the hollow tube; the bit goes ${HEIGHTS.tubeOvercut} in past the wall.`,
-        `Clamp reach: holes within about ${MACHINE.tubeClampReach} in of a clamp can't be reached while it is on (5.5 in boot). The clamps start at X = ${MACHINE.tubeClampX.join(", ")} in from the stop, so that is X ${MACHINE.tubeClampX.map((cx) => `${cx - MACHINE.tubeClampReach}-${cx + MACHINE.tubeClampReach}`).join(", ")}. Move a clamp before you start if a hole is near one.`,
+        `Clamp reach: holes within about ${MACHINE.tubeClampReach} in of a clamp can't be reached while it is on (5.5 in boot). ${options.clampX ? "Put the clamps at" : "The clamps start at"} X = ${clamps.join(", ")} in from the stop, so that is X ${clamps.map((cx) => `${cx - MACHINE.tubeClampReach}-${cx + MACHINE.tubeClampReach}`).join(", ")}. Move a clamp before you start if a hole is near one.`,
         nearClampXs.length > 0 ? `Holes in THIS program inside those zones, at X = ${nearClampXs.join(", ")} in: move the nearest clamp first.` : "No holes in this program are inside those zones.",
         ...mat.notes.map((n) => n.charAt(0) + n.slice(1).toLowerCase()),
         tube.faces.length > 1 ? `This tube has ${tube.faces.length} programs (one per face). Flip the tube for the next face; Z0 stays on the tube board.` : "One face only.",

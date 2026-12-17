@@ -112,6 +112,8 @@ async function runJob(id: string, opts: PipelineOptions, now: () => Date): Promi
       speed: settings.speed,
       spotSmallHoles: true,
       jobName: sanitizeJobName(job.name, "part"),
+      // a generated tube is cut with the clamps where its spec put them
+      ...(origin?.kind === "tube" ? { clampX: origin.spec.clampX } : {}),
     };
     cam = await generateCamInWorker(report, options, opts.camTimeoutMs);
     findings = [...check.findings, ...cam.findings];

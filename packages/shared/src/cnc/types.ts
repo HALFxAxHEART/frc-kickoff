@@ -116,6 +116,8 @@ export interface CamOptions {
    * above the research maxima (aluminum 40 ipm / 0.030 in DOC, plastics and wood 100 ipm).
    */
   speed?: Partial<Record<MaterialId, { feedScale: number; docScale: number }>>;
+  /** Tube only: where the side clamps will be, inches from the stop face (a generated tube's spec). Default: MACHINE.tubeClampX. */
+  clampX?: number[];
 }
 
 /**
