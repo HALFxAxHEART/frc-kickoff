@@ -401,7 +401,7 @@ export async function buildSpecPdf(input: SpecInput): Promise<Uint8Array> {
       );
     }
     sheet.para("These are starting values, verify on scrap. Listen to the cut: if it squeals, chatters or packs chips, stop and slow down.", { size: 10, font: bold, gap: 3 });
-    sheet.para(`Sources: ${feed.source}.`, { size: 8.5, color: GREY });
+    sheet.para(`Sources: ${feed.source.replace(/\.$/, "")}.`, { size: 8.5, color: GREY });
     if (cam.fits.boltHole || cam.fits.bearingBore || cam.fits.hexBore || cam.fits.maxSpline) {
       sheet.para(
         `Fit offsets applied (from the test coupon): bolt holes ${cam.fits.boltHole >= 0 ? "+" : ""}${cam.fits.boltHole} in, bearing bores ${cam.fits.bearingBore >= 0 ? "+" : ""}${cam.fits.bearingBore} in, hex ${cam.fits.hexBore >= 0 ? "+" : ""}${cam.fits.hexBore} in, MAXSpline ${cam.fits.maxSpline >= 0 ? "+" : ""}${cam.fits.maxSpline} in.`,

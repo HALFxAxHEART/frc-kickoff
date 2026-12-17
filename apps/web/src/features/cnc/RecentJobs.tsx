@@ -19,7 +19,7 @@ export function RecentJobs({ currentId }: { currentId: string | null }) {
       window.removeEventListener("storage", refresh);
     };
   }, []);
-  const { data, isLoading, error } = useQuery({ ...trpc.cnc.mine.queryOptions({ ids }), enabled: ids.length > 0, refetchInterval: 15000 });
+  const { data, isLoading, error } = useQuery({ ...trpc.cnc.mine.queryOptions({ ids }), enabled: ids.length > 0, refetchInterval: (q) => (q.state.data?.some((j) => j.status === "queued" || j.status === "analyzing") ? 3000 : 15000) });
   return (
     <section className="card" aria-labelledby="cnc-recent-h">
       <h3 id="cnc-recent-h">Your recent parts</h3>
