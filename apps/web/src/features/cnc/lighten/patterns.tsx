@@ -35,7 +35,7 @@ export function PatternIcon({ id }: { id: PlatePattern }) {
     <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" focusable="false">
       <rect x="2" y="2" width="20" height="20" rx="2" {...s} opacity="0.5" />
       {id === "truss" && <path d="M5 19 L12 6 L19 19 M5 19 H19 M8.5 12.5 H15.5 M12 6 V19" {...s} />}
-      {id === "isogrid" && <path d="M4 9 H20 M4 15 H20 M8 4 L4 15 M12 4 L8 20 M16 4 L12 20 M20 4 L16 20 M8 4 L16 20 M12 4 L20 15" {...s} strokeWidth="1.2" />}
+      {id === "isogrid" && <path d="M4 18 L8 8 L12 18 L16 8 L20 18 M4 18 H20 M8 8 H16 M6 13 H18" {...s} />}
       {id === "hex" && <path d="M8 6 L11 6 L12.5 8.6 L11 11.2 L8 11.2 L6.5 8.6 Z M14 12 L17 12 L18.5 14.6 L17 17.2 L14 17.2 L12.5 14.6 Z M8 14 L11 14 L12.5 16.6 L11 19 L8 19 L6.5 16.6 Z" {...s} />}
       {id === "radial" && <><circle cx="12" cy="12" r="2.2" {...s} /><path d="M12 9.8 V4 M14.2 12 H20 M12 14.2 V20 M9.8 12 H4" {...s} /><circle cx="12" cy="12" r="6.5" {...s} opacity="0.6" /></>}
       {id === "circles" && <><circle cx="8" cy="8" r="2.4" {...s} /><circle cx="16" cy="8" r="2.4" {...s} /><circle cx="8" cy="16" r="2.4" {...s} /><circle cx="16" cy="16" r="2.4" {...s} /></>}

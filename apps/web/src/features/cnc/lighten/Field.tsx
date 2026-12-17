@@ -11,7 +11,7 @@ export function Field({ label, hint, value, min, max, step, unit, onChange, disa
   return (
     <div className="lt-field">
       <label htmlFor={id}>
-        {label}
+        {label.trim().replace(/^./, (c) => c.toUpperCase())}
         {unit ? <span className="muted"> ({unit})</span> : null}
       </label>
       <div className="lt-field-row">

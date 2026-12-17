@@ -136,7 +136,7 @@ export function TubeGenerator() {
 
   return (
     <div className="lt-page lt-tube">
-      <div className="lt-main">
+      <div className="lt-main lt-tube-main">
         <section className="card" aria-label="3D preview">
           <div className="lt-preview-head">
             <h3 className="cnc-h2">Preview</h3>

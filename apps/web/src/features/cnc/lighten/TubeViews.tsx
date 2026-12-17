@@ -41,7 +41,9 @@ export function CrossSection({ spec }: { spec: Pick<TubeSpec, "width" | "height"
 export function TubeStrip({ spec, result, onClamps }: { spec: TubeSpec; result: TubeResult | null; onClamps: (c: number[]) => void }) {
   const faces = FACE_ORDER.filter((f) => spec.faces.some((x) => x.face === f));
   const L = spec.length;
-  const padL = 1.4;
+  const probe = useSvgUnit(L + 2);
+  // room for the face names on the left: about 64 screen pixels, whatever the zoom
+  const padL = Math.max(1.2, probe.u * 64);
   const padR = 0.6;
   const vbW = L + padL + padR;
   const { ref, u } = useSvgUnit(vbW);
@@ -158,7 +160,9 @@ function Dim({ x1, x2, y, u, text }: { x1: number; x2: number; y: number; u: num
 }
 
 /* -- isometric 3D tube, hand-rolled projection -- */
-export function TubeIso({ spec, result, yaw }: { spec: TubeSpec; result: TubeResult | null; yaw: number }) {
+export function TubeIso({ spec, result, yaw: turn }: { spec: TubeSpec; result: TubeResult | null; yaw: number }) {
+  // the tube is shown from a corner (28 deg off square) so two sides and an end are visible; `turn` adds the 90 deg steps
+  const yaw = turn + 28;
   const { width: W, height: H, length: L, wall } = spec;
   const cx = L / 2;
   const cy = W / 2;
@@ -206,7 +210,7 @@ export function TubeIso({ spec, result, yaw }: { spec: TubeSpec; result: TubeRes
             {feat?.loops.map((l, i) => (
               <polygon key={`l${i}`} points={poly(loopPoints(l))} fill="#0d1216" stroke="#bfe7ff" strokeWidth={unit * 0.8} />
             ))}
-            <text x={P(faceToTube(spec, f, L / 2, faceWidthOf(spec, f) / 2)).x} y={P(faceToTube(spec, f, L / 2, faceWidthOf(spec, f) / 2)).y + unit * 4} fontSize={unit * 13} fill="#ffffff" opacity="0.55" textAnchor="middle" fontWeight="700">{FACE_LABEL[f].toUpperCase()}</text>
+            <text x={P(faceToTube(spec, f, L / 2, faceWidthOf(spec, f) / 2)).x} y={P(faceToTube(spec, f, L / 2, faceWidthOf(spec, f) / 2)).y + unit * 4} fontSize={unit * 13} fill="#ffffff" opacity="0.6" textAnchor="middle" fontWeight="700" stroke="#0b1013" strokeWidth={unit * 3} paintOrder="stroke">{FACE_LABEL[f].toUpperCase()}</text>
           </g>
         );
       })}

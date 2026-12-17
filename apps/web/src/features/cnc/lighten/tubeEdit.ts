@@ -59,7 +59,7 @@ export function project(p: [number, number, number], yawDeg: number, cx: number,
   const y = p[1] - cy;
   const rx = x * ca - y * sa;
   const ry = x * sa + y * ca;
-  const tilt = 0.5; // sin of the camera elevation
+  const tilt = 0.6; // sin of the camera elevation
   const k = Math.sqrt(1 - tilt * tilt);
   return { x: rx, y: ry * tilt - p[2] * k, depth: ry };
 }
