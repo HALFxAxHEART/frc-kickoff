@@ -250,6 +250,11 @@ export function checkGcode(text: string, spec: ProgramSpec): CheckReport {
   const eps = 0.0005;
   const stockOk = (px: number, py: number): boolean => px >= -eps && py >= -eps && px <= spec.stock.x + eps && py <= spec.stock.y + eps;
 
+  // header: the effective feeds and DOC printed in the comments must be the ones in the spec
+  const feedLine = parsed.comments.find((c) => c.startsWith("FEED "));
+  const fm = feedLine?.match(/^FEED ([\d.]+) IPM RAMP ([\d.]+) DOC ([\d.]+)/);
+  if (!fm) errors.push("header has no FEED / RAMP / DOC comment");
+  else if (Math.abs(Number(fm[1]) - spec.feeds.cut) > 1e-6 || Math.abs(Number(fm[2]) - spec.feeds.ramp) > 1e-6 || Math.abs(Number(fm[3]) - spec.doc) > 1e-6) errors.push(`header feeds ${fm[1]}/${fm[2]}/${fm[3]} differ from the spec ${spec.feeds.cut}/${spec.feeds.ramp}/${spec.doc}`);
   // header values
   const sCode = parsed.codes.find((c) => c.startsWith("S"));
   if (sCode !== `S${spec.rpm}`) errors.push(`spindle ${sCode} != S${spec.rpm}`);
@@ -389,7 +394,8 @@ export function checkGcode(text: string, spec: ProgramSpec): CheckReport {
     for (const g of spec.regions) {
       if (g.mode !== "tabs" || g.reach !== undefined) continue;
       const poly = g.polygon as Poly;
-      const wanted = Math.max(4, Math.ceil(perimeter(poly) / 6));
+      const per = perimeter(poly);
+      const wanted = Math.max(g.id !== "outline" && per < 4 ? 2 : 4, Math.ceil(per / 6));
       // a tab belongs to a region when its path is ~ r from that region's boundary (outline: outside; slug: inside)
       const near = offsetPolys([poly], g.id === "outline" ? r : -r);
       const own = tabRuns.filter((rn) => {

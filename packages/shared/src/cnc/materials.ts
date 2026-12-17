@@ -153,3 +153,45 @@ export function materialFor(id: MaterialId): MaterialSpec {
 
 /** Maximum feed in the table, for sanity checks. */
 export const MAX_TABLE_FEED = Math.max(...Object.values(MATERIALS).map((m) => m.feed));
+
+/** Speed-scale limits. Lead's rule: feedScale [0.5, 1.6], docScale [0.5, 1.5]. */
+export const SPEED_SCALE_LIMITS = { feed: [0.5, 1.6], doc: [0.5, 1.5] } as const;
+
+/**
+ * Absolute maxima (research.md): aluminum feed <= 40 ipm (below Amana's 35-70 chart, above the SpeTool/forum 20-30)
+ * and DOC <= 0.030 (forum "seemed to handle" 0.030); plastics and wood feed <= 100 ipm (Amana plastic chart 70-110).
+ * Plastic/wood DOC is capped at 1.5 x the table value (0.094 = 3/4 of 1 x D).
+ */
+const ABS_MAX: Record<MaterialId, { feed: number; doc: number }> = {
+  al6061: { feed: 40, doc: 0.03 },
+  al6061_tube: { feed: 40, doc: 0.03 },
+  polycarbonate: { feed: 100, doc: 0.09375 },
+  hdpe: { feed: 100, doc: 0.09375 },
+  delrin: { feed: 100, doc: 0.09375 },
+  plywood: { feed: 100, doc: 0.09375 },
+};
+
+export function clampScale(v: number | undefined, range: readonly [number, number]): number {
+  if (v === undefined || !Number.isFinite(v)) return 1;
+  return Math.min(range[1], Math.max(range[0], v));
+}
+
+export interface EffectiveMaterial extends MaterialSpec {
+  /** the scales actually applied after clamping */
+  feedScale: number;
+  docScale: number;
+}
+
+/** Material table with the user's speed overrides applied (clamped). */
+export function effectiveMaterial(id: MaterialId, speed?: Partial<Record<MaterialId, { feedScale: number; docScale: number }>>): EffectiveMaterial {
+  const base = MATERIALS[id];
+  const want = speed?.[id];
+  const feedScale = clampScale(want?.feedScale, SPEED_SCALE_LIMITS.feed);
+  const docScale = clampScale(want?.docScale, SPEED_SCALE_LIMITS.doc);
+  const max = ABS_MAX[id];
+  const feed = Math.min(base.feed * feedScale, max.feed);
+  const rampFeed = Math.min(base.rampFeed * feedScale, feed);
+  const doc = Math.min(base.doc * docScale, max.doc);
+  const r4 = (x: number): number => Math.round(x * 1e4) / 1e4;
+  return { ...base, feed: r4(feed), rampFeed: r4(rampFeed), doc: r4(doc), feedScale: r4(feed / base.feed), docScale: r4(doc / base.doc) };
+}

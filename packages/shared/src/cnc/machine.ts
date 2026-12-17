@@ -87,8 +87,8 @@ export const MIN_HOLE_DIAMETER = 0.14;
 export const HELIX_ONLY_MAX_DIAMETER = 0.26;
 /** Round holes above this are profiled with tabs instead of cleared. Lead's brief. */
 export const CLEAR_HOLE_MAX_DIAMETER = 1.5;
-/** Non-round cutouts up to this area are cleared fully (no slug). Lead's brief. */
-export const CLEAR_CUTOUT_MAX_AREA = 2;
+/** Non-round cutouts up to this area (in^2) are cleared fully (no slug); bigger ones are profiled with tabs. Lead's call 2026-12-16 (was 2): run time. */
+export const CLEAR_CUTOUT_MAX_AREA = 0.75;
 
 /** Tab geometry. Tab length and count rule: lead's brief. */
 export const TABS = {

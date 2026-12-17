@@ -1,13 +1,13 @@
 /** CAM for a flat plate: one program, zero at the front-left corner, top of the stock. */
 import { CAM_TOL, CLAMPS, CLEAR_CUTOUT_MAX_AREA, CLEAR_HOLE_MAX_DIAMETER, HEIGHTS, HELIX_ONLY_MAX_DIAMETER, MACHINE, MIN_HOLE_DIAMETER, TOOL } from "../machine";
-import { MATERIALS } from "../materials";
+import { effectiveMaterial } from "../materials";
 import type { Cutout, GeometryReport, Hole, Point2 } from "../report";
 import type { CamOptions, CamProgram, CamResult, Finding } from "../types";
 import type { ProgramSpec, ThroughRegion } from "../verify/spec";
 import { PathBuilder } from "./builder";
 import { leftover, mkFinding, orderTasks, previewFrom } from "./common";
 import type { Task } from "./common";
-import { bboxOf, circlePoly, differencePolys, offsetPolys, polysArea, signedArea, simplifyRing, tessellateLoop, translate, wound } from "./geom";
+import { bboxOf, circlePoly, perimeter, differencePolys, offsetPolys, polysArea, signedArea, simplifyRing, tessellateLoop, translate, wound } from "./geom";
 import type { Poly, Pt } from "./geom";
 import { boreHole, clearRegion, profile, spotMark, windForClimb } from "./ops";
 import type { OpEnv } from "./ops";
@@ -16,10 +16,17 @@ import { GCODE_EXTENSION, post } from "./post";
 export interface CamPlan {
   result: CamResult;
   specs: ProgramSpec[];
+  /** per program: minutes by kind of move */
+  breakdowns?: Record<string, number>[];
 }
 
 const r4 = (x: number): number => Math.round(x * 1e4) / 1e4;
 const n3 = (x: number): string => x.toFixed(3);
+
+/** Lead's rule: at least 4 tabs, but 2 for a small feature (perimeter under 4 in). The outline always uses 4. */
+export function minTabsFor(perimeterIn: number): number {
+  return perimeterIn < 4 ? 2 : 4;
+}
 
 export function ceilToStep(x: number, step: number): number {
   return r4(Math.ceil(x / step - 1e-9) * step);
@@ -63,7 +70,7 @@ export function camPlate(report: GeometryReport, options: CamOptions, tuning: Pl
   const extraSpots = tuning.spots ?? [];
   const clearHoleMax = tuning.clearHoleMaxDia ?? CLEAR_HOLE_MAX_DIAMETER;
   const plate = report.plate;
-  const mat = MATERIALS[options.material];
+  const mat = effectiveMaterial(options.material, options.speed);
   if (!plate) return emptyPlan([mkFinding("cam_no_plate", "error", "No plate geometry in the report.", "Re-run the analysis.", null, null)]);
   if (mat.form !== "plate") {
     return emptyPlan([mkFinding("material_mismatch", "error", `A plate can't be cut as ${mat.label}.`, "Pick a plate material.", null, null)]);
@@ -90,7 +97,7 @@ export function camPlate(report: GeometryReport, options: CamOptions, tuning: Pl
 
   const zThrough = -(t + HEIGHTS.overcut);
   const tabTh = mat.tabThickness ? mat.tabThickness(t) : null;
-  const b = new PathBuilder(mat.feed, mat.rampFeed);
+  const b = new PathBuilder(mat.feed, mat.feed);
   const env: OpEnv = { b, mat };
   const regions: ThroughRegion[] = [];
   const previewLoops: Pt[][] = [];
@@ -166,7 +173,7 @@ export function camPlate(report: GeometryReport, options: CamOptions, tuning: Pl
           b.comment(`HOLE ${hole.id} DIA ${dia.toFixed(3)} PROFILE WITH TABS`);
           const rings = offsetPolys([ccwRing(circlePoly(c, dia / 2))], -TOOL.radius);
           for (const ring of rings) {
-            const res = profile(env, windForClimb(ring, mat.climb), z0, zBottom, tabTh, -t, "hole");
+            const res = profile(env, windForClimb(ring, mat.climb), z0, zBottom, tabTh, -t, "hole", minTabsFor(perimeter(ccwRing(circlePoly(c, dia / 2)))));
             if (res.tabsPlaced < res.tabsWanted) tabsWantedMsg = `hole ${hole.id}`;
           }
         },
@@ -218,7 +225,7 @@ export function camPlate(report: GeometryReport, options: CamOptions, tuning: Pl
           }
         } else {
           for (const ring of offsetPolys(region, -TOOL.radius)) {
-            const res = profile(env, windForClimb(ring, mat.climb), z0, zThrough, tabTh, -t, "cutout");
+            const res = profile(env, windForClimb(ring, mat.climb), z0, zThrough, tabTh, -t, "cutout", minTabsFor(region.reduce((a, rg) => a + perimeter(rg), 0)));
             if (res.tabsPlaced < res.tabsWanted) tabsWantedMsg = `cutout ${co.id}`;
           }
         }
@@ -265,9 +272,10 @@ export function camPlate(report: GeometryReport, options: CamOptions, tuning: Pl
     "ZERO = FRONT-LEFT CORNER TOP OF STOCK (G54)",
     `TOOL ${TOOL.name} 0.125 IN, ${mat.rpm} RPM`,
     `FEED ${mat.feed} IPM RAMP ${mat.rampFeed} DOC ${mat.doc}, ${tabNote}`,
+    `SPEED SCALE FEED ${mat.feedScale} DOC ${mat.docScale}`,
     "VERIFY ON SCRAP BEFORE CUTTING THE REAL PART",
   ];
-  const out = post(b.items, { comments: header, rpm: mat.rpm, parkY: sheet.y });
+  const out = post(b.items, { comments: header, rpm: mat.rpm, parkY: sheet.y }, mat.rampFeed);
   const filename = `${options.jobName}.${GCODE_EXTENSION}`;
   const program: CamProgram = {
     setup: "plate",
@@ -315,5 +323,6 @@ export function camPlate(report: GeometryReport, options: CamOptions, tuning: Pl
   return {
     result: { ok, findings, stock: { kind: "sheet", x: sheet.x, y: sheet.y, z: t, partOffset: [offX, offY] }, programs: [program], preview: [preview] },
     specs: [spec],
+    breakdowns: [out.breakdown],
   };
 }

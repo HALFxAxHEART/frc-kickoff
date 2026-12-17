@@ -110,6 +110,12 @@ export interface CamOptions {
   spotSmallHoles: boolean;
   /** program name used in comments and filenames (already sanitised to [A-Za-z0-9_-]) */
   jobName: string;
+  /**
+   * Optional per-material speed overrides from the /cnc settings (default 1 / 1). feedScale scales the cutting and
+   * ramp feeds, docScale the depth of cut. Clamped in materials.ts (feedScale 0.5-1.6, docScale 0.5-1.5) and never
+   * above the research maxima (aluminum 40 ipm / 0.030 in DOC, plastics and wood 100 ipm).
+   */
+  speed?: Partial<Record<MaterialId, { feedScale: number; docScale: number }>>;
 }
 
 /**

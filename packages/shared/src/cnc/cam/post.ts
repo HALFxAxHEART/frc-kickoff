@@ -40,6 +40,8 @@ export interface PostHeader {
 export interface PostResult {
   gcode: string;
   stats: CamProgram["stats"];
+  /** minutes per kind of move (for the time breakdown in results.md) */
+  breakdown: Record<string, number>;
 }
 
 function moveLength(prev: { x: number; y: number; z: number }, m: Move): number {
@@ -58,7 +60,11 @@ function moveLength(prev: { x: number; y: number; z: number }, m: Move): number 
 }
 
 /** Run-time estimate: feed moves at their F, rapids at the rapid speed, plus a fixed time per direction change. */
-export function estimate(items: Item[]): CamProgram["stats"] & { rapidIn: number } {
+export function estimate(items: Item[], rampOnly = -1): CamProgram["stats"] & { rapidIn: number; breakdown: Record<string, number> } {
+  const bd: Record<string, number> = {};
+  const add = (k: string, sec: number): void => {
+    bd[k] = (bd[k] ?? 0) + sec / 60;
+  };
   let prev = { x: 0, y: 0, z: 0 };
   let started = false;
   let seconds = 0;
@@ -80,11 +86,17 @@ export function estimate(items: Item[]): CamProgram["stats"] & { rapidIn: number
     if (it.code === "G0") {
       rapid += len;
       seconds += (len / MACHINE.rapidIpm) * 60;
+      add("rapids", (len / MACHINE.rapidIpm) * 60);
       lastDir = null;
     } else {
       cut += len;
       const f = it.f ?? 1;
       seconds += (len / f) * 60;
+      const above = it.z >= -1e-9 && prev.z >= -1e-9;
+      const retract = it.code === "G1" && Math.hypot(it.x - prev.x, it.y - prev.y) < 1e-9 && it.z > prev.z;
+      const tag = it.tag ?? "other";
+      const key = above ? "air feed (above Z0)" : retract ? "retract out of cut" : it.code !== "G1" ? (tag === "hole" || tag === "spot" ? "hole bore: helix + circles" : `${tag} arcs`) : tag === "hole" ? "hole profile (big holes)" : tag === "tab" ? "profile: tab passes" : `${tag}: ${f === rampOnly ? "ramp feed" : "cut feed"}`;
+      add(key, (len / f) * 60);
       maxF = Math.max(maxF, f);
       minZ = Math.min(minZ, it.z);
       // direction change: XY heading differs by more than 15 degrees (arcs and finely tessellated curves do not count per vertex)
@@ -96,7 +108,10 @@ export function estimate(items: Item[]): CamProgram["stats"] & { rapidIn: number
           if (lastDir !== null) {
             let d = Math.abs(dir - lastDir);
             if (d > Math.PI) d = 2 * Math.PI - d;
-            if (d > (15 * Math.PI) / 180) seconds += MACHINE.secondsPerDirectionChange;
+            if (d > (15 * Math.PI) / 180) {
+              seconds += MACHINE.secondsPerDirectionChange;
+              add("direction changes", MACHINE.secondsPerDirectionChange);
+            }
           }
           lastDir = dir;
         }
@@ -104,11 +119,11 @@ export function estimate(items: Item[]): CamProgram["stats"] & { rapidIn: number
     }
     prev = { x: it.x, y: it.y, z: it.z };
   }
-  return { minutes: seconds / 60, cutLengthIn: cut, minZ, maxFeedIpm: maxF, lines, rapidIn: rapid };
+  return { minutes: seconds / 60, cutLengthIn: cut, minZ, maxFeedIpm: maxF, lines, rapidIn: rapid, breakdown: bd };
 }
 
 /** Format items into a complete Redline program. */
-export function post(items: Item[], header: PostHeader): PostResult {
+export function post(items: Item[], header: PostHeader, rampFeed = -1): PostResult {
   const out: string[] = ["%"];
   for (const c of header.comments) out.push(comment(c));
   out.push("G17 G20 G90", "G54", "G53 G0 Z0", `M3 S${header.rpm}`, "M7", "M8");
@@ -156,8 +171,9 @@ export function post(items: Item[], header: PostHeader): PostResult {
     out.push(parts.join(" "));
   }
   out.push("G53 G0 Z0", "M9", "M5", `G0 X0 Y${num(header.parkY)}`, "M30", "%");
-  const stats = estimate(items);
+  const stats = estimate(items, rampFeed);
   return {
+    breakdown: stats.breakdown,
     gcode: `${out.join("\n")}\n`,
     stats: { minutes: stats.minutes, cutLengthIn: stats.cutLengthIn, minZ: stats.minZ, maxFeedIpm: stats.maxFeedIpm, lines: out.length },
   };

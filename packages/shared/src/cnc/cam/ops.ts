@@ -95,7 +95,7 @@ export function boreHole(env: OpEnv, c: Pt, dia: number, z0: number, zBottom: nu
     b.dropToEntry();
     let z: number = HEIGHTS.entryZ;
     if (z0 < z - 1e-6) {
-      helixBlocks(env, c, rho, cw, z, z0, AIR_PITCH, mat.rampFeed, tag);
+      helixBlocks(env, c, rho, cw, z, z0, AIR_PITCH, mat.feed, tag);
       // helixBlocks ends on the opposite side after an odd number of half turns: whole revolutions only
       z = z0;
     }
@@ -115,7 +115,7 @@ export function spotMark(env: OpEnv, c: Pt, z0: number): void {
   b.dropToEntry();
   let z: number = HEIGHTS.entryZ;
   if (z0 < z - 1e-6) {
-    helixBlocks(env, c, rho, true, z, z0, AIR_PITCH, mat.rampFeed, "spot");
+    helixBlocks(env, c, rho, true, z, z0, AIR_PITCH, mat.feed, "spot");
     z = z0;
   }
   helixBlocks(env, c, rho, true, z, z0 - 0.03, 0.015, mat.rampFeed, "spot");
@@ -219,8 +219,8 @@ export interface TabPlan {
  * Spread tabs evenly, on straight runs away from corners and away from the ramp-in zone
  * [0, entryZone]. Lead's rule: count = max(4, ceil(perimeter / 6)).
  */
-export function planTabs(rp: RingPath, entryZone: number): TabPlan {
-  const wanted = Math.max(TABS.minCount, Math.ceil(rp.len / TABS.perimeterPerTab));
+export function planTabs(rp: RingPath, entryZone: number, minCount: number = TABS.minCount): TabPlan {
+  const wanted = Math.max(minCount, Math.ceil(rp.len / TABS.perimeterPerTab));
   const lo = entryZone + TAB_REACH;
   const hi = rp.len - TAB_REACH - 0.02;
   const runs = straightRuns(rp).filter(([a, c]) => c - a >= 2 * TAB_REACH + 0.02);
@@ -346,10 +346,10 @@ function enterRing(env: OpEnv, rp: RingPath, zAir: number, tag: CutTag): number 
   if (zAir >= HEIGHTS.entryZ - 0.01) return HEIGHTS.entryZ;
   const drop = HEIGHTS.entryZ - zAir;
   const Ls = drop / AIR_TAN;
-  walk(env, rp, 0, Ls, { zOf: (t) => HEIGHTS.entryZ - (drop * t) / Ls, breaks: [], f: mat.rampFeed, tag, tabTop: null });
+  walk(env, rp, 0, Ls, { zOf: (t) => HEIGHTS.entryZ - (drop * t) / Ls, breaks: [], f: mat.feed, tag, tabTop: null });
   // finish the loop flat at the air floor so the real ramp starts from S
   const total = Math.ceil(Ls / rp.len) * rp.len;
-  walk(env, rp, Ls, total, { zOf: () => zAir, breaks: [], f: mat.rampFeed, tag, tabTop: null });
+  walk(env, rp, Ls, total, { zOf: () => zAir, breaks: [], f: mat.feed, tag, tabTop: null });
   return zAir;
 }
 
@@ -366,7 +366,7 @@ export interface ProfileResult {
  * Cut one closed contour (already offset by the tool radius and wound for climb) level by level
  * with a ramp entry on every level. `tabThickness` null = no tabs. `z0` = surface, `zBottom` = through depth.
  */
-export function profile(env: OpEnv, ring: Poly, z0: number, zBottom: number, tabThickness: number | null, plateBottom: number, tag: CutTag): ProfileResult {
+export function profile(env: OpEnv, ring: Poly, z0: number, zBottom: number, tabThickness: number | null, plateBottom: number, tag: CutTag, minTabs: number = TABS.minCount): ProfileResult {
   const { b, mat } = env;
   const tanA = Math.tan(mat.rampAngleDeg * DEG);
   let rp = ringPath(rdpRing(simplifyRing(ring), PATH_EPS));
@@ -381,7 +381,7 @@ export function profile(env: OpEnv, ring: Poly, z0: number, zBottom: number, tab
     // plan tabs evenly first, then start the ring (and its ramp-in) in the biggest gap between them
     const entryZone = mat.doc / tanA;
     const rpBefore = rp;
-    const plan0 = planTabs(rp, 0);
+    const plan0 = planTabs(rp, 0, minTabs);
     const cs = plan0.tabs.map((tb) => tb.centre);
     let s0 = 0;
     if (cs.length > 0) {
@@ -402,7 +402,7 @@ export function profile(env: OpEnv, ring: Poly, z0: number, zBottom: number, tab
     tabPlan = { tabs: kept.sort((x, y) => x - y).map((c) => ({ centre: c })), wanted: plan0.wanted };
     if (tabPlan.tabs.length < plan0.wanted) {
       // small rings: reserve the ramp-in zone first and fit what we can around it
-      const alt = planTabs(rpBefore, entryZone);
+      const alt = planTabs(rpBefore, entryZone, minTabs);
       if (alt.tabs.length > tabPlan.tabs.length) {
         rp = rpBefore;
         tabPlan = alt;

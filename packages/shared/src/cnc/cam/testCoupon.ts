@@ -187,7 +187,7 @@ export function buildCoupons(thickness: number, jobPrefix = "coupon"): Coupon[] 
     });
     const name = `${tag}-bearing`;
     const report = makeReport(name, thickness, size, holes, []);
-    coupons.push({ name, thickness, size, features, dots, report, plan: camPlate(report, options(name), { spots: dots, clearHoleMaxDia: 0.8 }) });
+    coupons.push({ name, thickness, size, features, dots, report, plan: camPlate(report, options(name), { spots: dots }) });
   }
   return coupons;
 }

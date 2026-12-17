@@ -12,7 +12,7 @@ import type { Move } from "./builder";
 import { circlePoly, offsetPolys, polysArea, signedArea, tessellateLoop } from "./geom";
 import { boreHole, helixPitch, holeRingRadii, levels, planTabs, ringPath, straightRuns, TAB_HALF } from "./ops";
 import { comment, post } from "./post";
-import { MATERIALS } from "../materials";
+import { MATERIALS, effectiveMaterial } from "../materials";
 import { HEIGHTS } from "../machine";
 import { hole, plateReport, rectLoop, tubeReport } from "../testFactory";
 import { checkGcode, parseGcode } from "../verify/gcode";
@@ -158,7 +158,7 @@ describe("post", () => {
   test("every cutting line after a rapid carries F, 4 decimals", () => {
     const g = generateCamPlan(plateReport({ holes: [hole("h", 2, 1, 0.201)] }), opts()).result.programs[0]!.gcode;
     expect(parseGcode(g).errors).toEqual([]);
-    expect(g).toMatch(/G1 Z0\.0050 F12/);
+    expect(g).toMatch(/G1 Z0\.0050 F24/);
     expect(g.split("\n").filter((l) => /\d\.\d{5}/.test(l))).toEqual([]);
   });
   test("extension is .ngc", () => expect(generateCamPlan(plateReport(), opts()).result.programs[0]!.filename).toBe("t.ngc"));
@@ -301,12 +301,12 @@ describe("checker catches bad programs", () => {
     expect(checkGcode(good.replace(/Z-0\.2620/g, "Z-0.2400"), spec).pass).toBe(false);
   });
   test("a straight plunge is caught", () => {
-    const bad = good.replace("G1 Z0.0050 F12", "G1 Z0.0050 F12\nG1 Z-0.1000");
+    const bad = good.replace("G1 Z0.0050 F24", "G1 Z0.0050 F24\nG1 Z-0.1000");
     expect(checkGcode(bad, spec).errors.some((e) => e.includes("plunge"))).toBe(true);
   });
   test("a 45 degree descent into virgin material is caught, a ramp at the limit is not", () => {
     expect(checkGcode(good, spec).errors.filter((e) => e.includes("into material"))).toEqual([]);
-    const steep = good.replace("G1 Z0.0050 F12", "G1 Z0.0050 F12\nG1 X2.6700 Z-0.0100");
+    const steep = good.replace("G1 Z0.0050 F24", "G1 Z0.0050 F24\nG1 X2.6700 Z-0.0100");
     expect(checkGcode(steep, spec).errors.some((e) => e.includes("into material") || e.includes("plunge"))).toBe(true);
   });
   test("a rapid below safe Z is caught", () => {
@@ -322,4 +322,45 @@ describe("checker catches bad programs", () => {
     expect(checkGcode(good.replace(/(G1 X)(\d\.\d+)( Y0\.5625)/, "$10.2000$3"), spec).pass).toBe(false);
   });
   test("ramp zone at HEIGHTS is consistent", () => expect(HEIGHTS.entryZ).toBeLessThanOrEqual(0.005));
+});
+
+describe("speed overrides", () => {
+  test("defaults are 1 and values are clamped to the allowed range", () => {
+    const d = effectiveMaterial("al6061");
+    expect(d.feed).toBe(MATERIALS.al6061.feed);
+    expect(d.feedScale).toBe(1);
+    const lo = effectiveMaterial("al6061", { al6061: { feedScale: 0.1, docScale: 0.1 } });
+    expect(lo.feedScale).toBe(0.5);
+    expect(lo.docScale).toBe(0.5);
+    expect(lo.feed).toBeCloseTo(MATERIALS.al6061.feed * 0.5, 3);
+    expect(lo.rampFeed).toBeCloseTo(MATERIALS.al6061.rampFeed * 0.5, 3);
+  });
+  test("aluminium never exceeds 40 ipm or 0.030 DOC, plastics never exceed 100 ipm", () => {
+    const a = effectiveMaterial("al6061", { al6061: { feedScale: 9, docScale: 9 } });
+    expect(a.feed).toBeLessThanOrEqual(40);
+    expect(a.doc).toBeLessThanOrEqual(0.03);
+    const p = effectiveMaterial("hdpe", { hdpe: { feedScale: 9, docScale: 9 } });
+    expect(p.feed).toBeLessThanOrEqual(100);
+    expect(p.rampFeed).toBeLessThanOrEqual(p.feed);
+  });
+  test("effective numbers reach the header and the spec, and the checker passes", () => {
+    const plan = generateCamPlan(plateReport({ w: 8, h: 6, holes: [hole("h1", 3, 3, 0.2)] }), opts("al6061", { speed: { al6061: { feedScale: 1.2, docScale: 0.75 } } }));
+    const p = plan.result.programs[0]!;
+    const spec = plan.specs[0]!;
+    expect(spec.feeds.cut).toBeCloseTo(28.8, 3);
+    expect(spec.doc).toBeCloseTo(0.015, 4);
+    expect(p.gcode).toContain("SPEED SCALE FEED 1.2 DOC 0.75");
+    expect(checkGcode(p.gcode, spec).errors).toEqual([]);
+  });
+});
+
+describe("cutout strategy and tab minimums", () => {
+  const cutout = (w: number, h: number): Cutout => ({ id: "c1", loop: rectLoop(2, 2, 2 + w, 2 + h), topDepth: 0, hint: "other", size: null });
+  test("a small cutout (<= 0.75 sq in) is cleared, a bigger one is profiled with tabs", () => {
+    const small = generateCamPlan(plateReport({ w: 8, h: 6, cutouts: [cutout(0.8, 0.8)] }), opts());
+    const big = generateCamPlan(plateReport({ w: 8, h: 6, cutouts: [cutout(1.2, 1.2)] }), opts());
+    expect(small.specs[0]!.regions.find((r) => r.id === "c1")?.mode).toBe("clear");
+    expect(big.specs[0]!.regions.find((r) => r.id === "c1")?.mode).toBe("tabs");
+    for (const pl of [small, big]) expect(checkGcode(pl.result.programs[0]!.gcode, pl.specs[0]!).errors).toEqual([]);
+  });
 });

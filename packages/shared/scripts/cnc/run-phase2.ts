@@ -32,6 +32,8 @@ interface Row {
 }
 const rows: Row[] = [];
 const notes: string[] = [];
+const breakdownTables: string[] = [];
+const BREAKDOWN_PARTS = new Set(["P305_gearbox_plate", "5090-Elevator-Gearbox-Plate-HolesOnly"]);
 
 function loadReport(path: string): GeometryReport | null {
   const data: unknown = JSON.parse(readFileSync(path, "utf8"));
@@ -65,7 +67,8 @@ function runOne(part: string, report: GeometryReport, material: MaterialId): voi
   row.findings += ` | CAM ${camErrs.length}E ${res.findings.filter((x) => x.severity === "warning").length}W`;
   row.stock = res.stock.kind === "sheet" ? `${res.stock.x} x ${res.stock.y} x ${res.stock.z}` : `tube ${report.tube?.length}`;
   if (res.programs.length === 0) {
-    row.checker = `NO PROGRAM: ${camErrs.map((x) => x.message).join("; ")}`;
+    // a tube with no features to cut is not a failure: there is simply nothing to machine
+    row.checker = camErrs.length === 0 && report.kind === "tube" && (report.tube?.faces.length ?? 0) === 0 ? "n/a (nothing to machine)" : `NO PROGRAM: ${camErrs.map((x) => x.message).join("; ")}`;
     return;
   }
   const dir = join(OUT, "gcode", tag);
@@ -91,6 +94,13 @@ function runOne(part: string, report: GeometryReport, material: MaterialId): voi
     const png = svgToPng(backplotSvg(parseGcode(p.gcode), spec, `${tag} / ${p.setup} (${material}) checker ${ck.pass ? "PASS" : "FAIL"}`));
     writeFileSync(join(OUT, "backplots", `${tag}-${p.setup}.png`), png);
   });
+  if (BREAKDOWN_PARTS.has(tag) && plan.breakdowns) {
+    plan.breakdowns.forEach((bd, i) => {
+      const total = Object.values(bd).reduce((a, b) => a + b, 0);
+      const lines = Object.entries(bd).sort((a, b) => b[1] - a[1]).map(([k, v]) => `| ${k} | ${v.toFixed(1)} | ${((100 * v) / total).toFixed(0)}% |`);
+      breakdownTables.push(`### Time breakdown: ${tag} (${res.programs[i]?.filename})\n\n| kind of move | minutes | share |\n|---|---|---|\n${lines.join("\n")}\n| **total** | **${total.toFixed(1)}** | |\n`);
+    });
+  }
   row.programs = parts.join(", ");
   row.minutes = minutes.toFixed(1);
   row.minZ = minZ.toFixed(4);
@@ -138,7 +148,7 @@ for (const t of [0.25, 0.125]) {
 
 const header = "| part | material | verdict | findings | stock (in) | programs | minutes | minZ | checker |\n|---|---|---|---|---|---|---|---|---|";
 const body = rows.map((r) => `| ${r.part} | ${r.material} | ${r.verdict} | ${r.findings} | ${r.stock} | ${r.programs} | ${r.minutes} | ${r.minZ} | ${r.checker} |`).join("\n");
-writeFileSync(join(OUT, "results.md"), `# Phase 2 results\n\nGenerated ${new Date().toISOString().slice(0, 10)} by scripts/cnc/run-phase2.ts\n\n${header}\n${body}\n\n## Notes\n\n${notes.map((n) => `- ${n}`).join("\n")}\n`);
+writeFileSync(join(OUT, "results.md"), `# Phase 2 results\n\nGenerated ${new Date().toISOString().slice(0, 10)} by scripts/cnc/run-phase2.ts\n\n${header}\n${body}\n\n## Time breakdowns\n\n${breakdownTables.join("\n")}\n## Notes\n\n${notes.map((n) => `- ${n}`).join("\n")}\n`);
 console.log(`${header}\n${body}`);
 console.log(notes.join("\n"));
 const failed = rows.filter((r) => r.checker === "FAIL" || r.checker.startsWith("NO PROGRAM")).length;

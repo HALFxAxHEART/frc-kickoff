@@ -5,7 +5,7 @@
  * tabs): a slug just drops into the hollow tube. Through-wall depth = wall + 0.012.
  */
 import { CAM_TOL, HEIGHTS, HELIX_ONLY_MAX_DIAMETER, MACHINE, MIN_HOLE_DIAMETER, TOOL } from "../machine";
-import { MATERIALS } from "../materials";
+import { effectiveMaterial } from "../materials";
 import type { Features, GeometryReport } from "../report";
 import type { CamOptions, CamProgram, CamResult, Finding } from "../types";
 import type { ProgramSpec, ThroughRegion } from "../verify/spec";
@@ -41,7 +41,7 @@ function featureBox(features: Features): { min: Pt; max: Pt; label: string }[] {
 
 export function camTube(report: GeometryReport, options: CamOptions): CamPlan {
   const tube = report.tube;
-  const mat = MATERIALS[options.material];
+  const mat = effectiveMaterial(options.material, options.speed);
   if (!tube) return emptyPlan([mkFinding("cam_no_tube", "error", "No tube geometry in the report.", "Re-run the analysis.", null, null)]);
   if (mat.form !== "tube") return emptyPlan([mkFinding("material_mismatch", "error", `A tube can't be cut as ${mat.label}.`, "Pick '6061 box tube'.", null, null)]);
   if (tube.length > MACHINE.maxTubeLength) {
@@ -51,11 +51,12 @@ export function camTube(report: GeometryReport, options: CamOptions): CamPlan {
   const programs: CamProgram[] = [];
   const preview: CamResult["preview"] = [];
   const specs: ProgramSpec[] = [];
+  const breakdowns: Record<string, number>[] = [];
   const zThrough = -(tube.wall + HEIGHTS.overcut);
   const filenames = new Set<string>();
 
   for (const face of tube.faces) {
-    const b = new PathBuilder(mat.feed, mat.rampFeed);
+    const b = new PathBuilder(mat.feed, mat.feed);
     const env: OpEnv = { b, mat };
     const f = face.features;
     const regions: ThroughRegion[] = [];
@@ -144,9 +145,11 @@ export function camTube(report: GeometryReport, options: CamOptions): CamPlan {
       "ZERO = TOP OF THE FACE BEING CUT (G54)",
       `TOOL ${TOOL.name} 0.125 IN, ${mat.rpm} RPM`,
       `FEED ${mat.feed} IPM RAMP ${mat.rampFeed} DOC ${mat.doc}`,
+      `SPEED SCALE FEED ${mat.feedScale} DOC ${mat.docScale}`,
       "VERIFY ON SCRAP BEFORE CUTTING THE REAL PART",
     ];
-    const out = post(b.items, { comments: header, rpm: mat.rpm, parkY: stock.y });
+    const out = post(b.items, { comments: header, rpm: mat.rpm, parkY: stock.y }, mat.rampFeed);
+    breakdowns.push(out.breakdown);
     programs.push({
       setup: face.face,
       filename,
@@ -189,5 +192,5 @@ export function camTube(report: GeometryReport, options: CamOptions): CamPlan {
   void offsetPolys;
   void polysArea;
   const ok = !findings.some((x) => x.severity === "error");
-  return { result: { ok, findings, stock: { kind: "tube", x: tube.length, y: tube.width, z: tube.height, partOffset: [0, 0] }, programs, preview }, specs };
+  return { result: { ok, findings, stock: { kind: "tube", x: tube.length, y: tube.width, z: tube.height, partOffset: [0, 0] }, programs, preview }, specs, breakdowns };
 }
