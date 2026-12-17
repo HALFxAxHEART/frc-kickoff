@@ -35,6 +35,8 @@ export const MACHINE = {
   rapidIpm: 200,
   /** DERIVED: lead's acceleration allowance per direction change, in the run-time estimate. */
   secondsPerDirectionChange: 0.5,
+  /** DERIVED: lead's allowance for a 10-30 degree turn (the planner blends most of it). */
+  secondsPerMildTurn: 0.1,
   /** Tube max in one setup: tube board is 48" with the fence stop; README section 3 says "Tube max in one setup: 47"". */
   maxTubeLength: 47,
   /** Tube jig: keep features 0.5 in from the stop end and 1 in from the far end. Lead's brief; README section 3. */

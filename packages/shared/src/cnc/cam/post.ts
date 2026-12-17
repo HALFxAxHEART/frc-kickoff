@@ -99,7 +99,8 @@ export function estimate(items: Item[], rampOnly = -1): CamProgram["stats"] & { 
       add(key, (len / f) * 60);
       maxF = Math.max(maxF, f);
       minZ = Math.min(minZ, it.z);
-      // direction change: XY heading differs by more than 15 degrees (arcs and finely tessellated curves do not count per vertex)
+      // DERIVED (lead's rule): the Redline planner blends shallow turns, so a turn of more than 30 deg costs the
+      // full secondsPerDirectionChange, 10-30 deg costs secondsPerMildTurn, and under 10 deg costs nothing.
       if (it.code === "G1") {
         const dx = it.x - prev.x;
         const dy = it.y - prev.y;
@@ -108,9 +109,11 @@ export function estimate(items: Item[], rampOnly = -1): CamProgram["stats"] & { 
           if (lastDir !== null) {
             let d = Math.abs(dir - lastDir);
             if (d > Math.PI) d = 2 * Math.PI - d;
-            if (d > (15 * Math.PI) / 180) {
-              seconds += MACHINE.secondsPerDirectionChange;
-              add("direction changes", MACHINE.secondsPerDirectionChange);
+            const deg = (d * 180) / Math.PI;
+            const cost = deg > 30 ? MACHINE.secondsPerDirectionChange : deg >= 10 ? MACHINE.secondsPerMildTurn : 0;
+            if (cost > 0) {
+              seconds += cost;
+              add("direction changes", cost);
             }
           }
           lastDir = dir;
