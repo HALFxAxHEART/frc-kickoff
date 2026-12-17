@@ -27,6 +27,6 @@ export function rememberJob(id: string, storage: Pick<Storage, "getItem" | "setI
   } catch {
     // Storage full or blocked: not fatal, the job is still open at its link.
   }
-  window.dispatchEvent(new Event("cnc-my-jobs-changed"));
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("cnc-my-jobs-changed"));
   return next;
 }
