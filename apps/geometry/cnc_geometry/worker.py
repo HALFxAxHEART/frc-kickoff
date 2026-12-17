@@ -35,7 +35,7 @@ from .responses import unreadable
 
 MAX_INPUT_BYTES = 50 * 1024 * 1024
 MAX_REQUEST_JSON = 64 * 1024
-MAX_BUILD_JSON = 4 * 1024 * 1024
+MAX_BUILD_JSON = 16 * 1024 * 1024
 MAX_OUTPUT_BYTES = 100 * 1024 * 1024
 OUTPUT_FILES = ("output.step", "output.dxf")
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")

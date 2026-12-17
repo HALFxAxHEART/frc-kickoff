@@ -27,6 +27,9 @@ import type { MaterialId } from "../types";
 
 export const LIGHTEN_SCHEMA_VERSION = 1 as const;
 
+/** Closest two side clamps may be, inches (two clamps closer than this leave no room to machine between them). */
+export const CLAMP_GAP_MIN = 8;
+
 /* ------------------------------------------------------------------------------------------------------------------
  * Limits (also the Zod caps, so a hostile spec can't make the server or the worker do unbounded work)
  * ---------------------------------------------------------------------------------------------------------------- */
@@ -215,7 +218,7 @@ export const tubePatternSchema = z.discriminatedUnion("kind", [
   /** round lightening holes on the face centerline */
   z.object({ kind: z.literal("circles"), diameter: z.number().min(0.14).max(4), pitch: z.number().min(0.25).max(24) }),
   /** obround slots along the tube */
-  z.object({ kind: z.literal("slots"), width: z.number().min(0.14).max(4), length: z.number().min(0.25).max(24), pitch: z.number().min(0.5).max(36) }),
+  z.object({ kind: z.literal("slots"), width: z.number().min(0.2).max(4), length: z.number().min(0.25).max(24), pitch: z.number().min(0.5).max(36) }),
   /** alternating up/down triangles (truss look), filleted corners, `rib` between neighbours */
   z.object({ kind: z.literal("triangles"), rib: z.number().min(LIGHTEN_MIN.rib).max(1), fillet: z.number().min(LIGHTEN_MIN.fillet).max(1), pitch: z.number().min(0.5).max(24) }),
   /** bolt holes on the 1/2 in grid (pre-drilled tube look): `rows` across the face, every `every` grid steps */
@@ -255,6 +258,17 @@ export const tubeSpecSchema = z
   })
   .superRefine((s, ctx) => {
     if (new Set(s.faces.map((f) => f.face)).size !== s.faces.length) ctx.addIssue({ code: "custom", message: "each face at most once" });
+    if (s.width < s.height) ctx.addIssue({ code: "custom", message: "the tube's width must be at least its height (a 2 x 1 tube is width 2, height 1)", path: ["width"] });
+    if (s.length < 1.2 * s.width) ctx.addIssue({ code: "custom", message: "the tube must be at least 1.2 times as long as it is wide", path: ["length"] });
+    const clamps = [...s.clampX].sort((a, b) => a - b);
+    for (const [i, cx] of s.clampX.entries()) {
+      if (!Number.isInteger(cx) || cx % 2 === 0) ctx.addIssue({ code: "custom", message: "each clamp must sit at an odd whole inch (the jig inserts)", path: ["clampX", i] });
+      if (cx < 1 || cx > s.length - 1) ctx.addIssue({ code: "custom", message: "each clamp must be between 1 in from the stop and 1 in from the far end", path: ["clampX", i] });
+    }
+    clamps.forEach((cx, i) => {
+      const prev = clamps[i - 1];
+      if (prev !== undefined && cx - prev < CLAMP_GAP_MIN) ctx.addIssue({ code: "custom", message: `clamps must be at least ${CLAMP_GAP_MIN} in apart`, path: ["clampX"] });
+    });
     if (s.wall * 2 >= Math.min(s.width, s.height)) ctx.addIssue({ code: "custom", message: "wall too thick for this tube" });
   });
 export type TubeSpec = z.infer<typeof tubeSpecSchema>;

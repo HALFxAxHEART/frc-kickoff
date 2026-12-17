@@ -595,8 +595,19 @@ function validateLayout(source: LightenSource, params: PlateLightenParams, layou
       ids.add(n.id);
       if (!finite(n.at)) out.push(issue("node_bad_number", "error", `Node ${n.id} has a bad position.`));
     }
+    const at = new Map(g.nodes.map((n) => [n.id, n.at] as const));
+    let ribLength = 0;
     for (const e of g.ribs) {
-      if (!ids.has(e.a) || !ids.has(e.b)) out.push(issue("rib_unknown_node", "error", `A rib points at a node that does not exist (${e.a} - ${e.b}).`));
+      const a = at.get(e.a);
+      const b = at.get(e.b);
+      if (!a || !b) out.push(issue("rib_unknown_node", "error", `A rib points at a node that does not exist (${e.a} - ${e.b}).`));
+      else if (finite(a) && finite(b)) ribLength += Math.hypot(a[0] - b[0], a[1] - b[1]);
+    }
+    // Cheap check before any geometry: ribs that would cover several times the plate are nonsense (and slow to build).
+    const [x0, y0, x1, y1] = source.outline.bbox;
+    const plateArea = Math.max(1e-6, (x1 - x0) * (y1 - y0));
+    if (ribLength * params.ribWidth > 4 * plateArea) {
+      out.push(issue("too_much_rib", "error", "These ribs would cover far more than the whole plate. Start the layout again (Reset layout) or use a bigger cell size."));
     }
   } else {
     if (layout.shapes.length > LIGHTEN_LIMITS.maxShapes) out.push(issue("too_many_shapes", "error", `${layout.shapes.length} shapes is more than the ${LIGHTEN_LIMITS.maxShapes} the tool allows.`));
@@ -607,8 +618,15 @@ function validateLayout(source: LightenSource, params: PlateLightenParams, layou
       const nums = s.kind === "circle" ? [...s.center, s.diameter] : [...s.a, ...s.b, s.width];
       if (!finite(nums) || (s.kind === "circle" ? s.diameter : s.width) <= 0) out.push(issue("shape_bad_number", "error", `Shape ${s.id} has a bad position or size.`));
     }
+    const [x0, y0, x1, y1] = source.outline.bbox;
+    const plateArea = Math.max(1e-6, (x1 - x0) * (y1 - y0));
+    const shapeArea = layout.shapes.reduce((sum, s) => {
+      if (s.kind === "circle") return sum + (Math.PI * s.diameter * s.diameter) / 4;
+      const len = Math.hypot(s.a[0] - s.b[0], s.a[1] - s.b[1]);
+      return sum + len * s.width + (Math.PI * s.width * s.width) / 4;
+    }, 0);
+    if (Number.isFinite(shapeArea) && shapeArea > 4 * plateArea) out.push(issue("too_much_shape", "error", "These shapes would cover far more than the whole plate. Use a smaller size or a bigger spacing."));
   }
-  void source;
   return out;
 }
 

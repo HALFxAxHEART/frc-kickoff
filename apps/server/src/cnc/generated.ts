@@ -10,6 +10,7 @@ import {
   type TubeSpec,
   LIGHTEN_LIMITS,
   LIGHTEN_SCHEMA_VERSION,
+  BuildRequestError,
   buildPlatePockets,
   buildRequestSchema,
   buildRequestSegments,
@@ -24,7 +25,10 @@ import {
 } from "@frckickoff/shared";
 import { createLogger } from "../lib/logger";
 import { NotFoundError } from "../lib/errors";
-import { type AdmissionDeps, type Refusal, checkAdmission, getAdmissionDeps, recordAdmission } from "./admission";
+import { type AdmissionDeps, type Refusal, checkAdmission, checkAttempt, getAdmissionDeps, recordAdmission } from "./admission";
+import type { GenOutput, GenRequest } from "./generate-protocol";
+import { runGeneratorHere } from "./generate-here";
+import { PatternError, runGeneratorInWorker } from "./generate-runner";
 import { reporter } from "./glitchtip";
 import { parseJson } from "./json";
 import { settingsKey } from "./model";
@@ -35,7 +39,21 @@ import { runRetentionSoon, storedBytes, quotaBytes } from "./retention";
 const logger = createLogger("cnc-generated");
 
 /** The generator functions (packages/shared). A table, so tests can swap them at this one boundary. */
-export const generators = { lightenSourceFromReport, defaultPlateParams, autoLayout, buildPlatePockets, plateBuildRequest, defaultClampX, buildTube, tubeBuildRequest };
+export const generators = { lightenSourceFromReport, defaultPlateParams, autoLayout, buildPlatePockets, plateBuildRequest, defaultClampX, buildTube, tubeBuildRequest, useWorker: true };
+
+/** The most a build.json may weigh (the worker refuses more; see MAX_BUILD_JSON in apps/geometry/cnc_geometry/worker.py). */
+export const generatedLimits = { maxBuildJsonBytes: 16 * 1024 * 1024 };
+
+/** Run the plate / tube generator: in a worker thread with a hard time limit (always, in production). */
+async function generate(req: GenRequest): Promise<GenOutput> {
+  try {
+    return generators.useWorker ? await runGeneratorInWorker(req) : runGeneratorHere(req, generators);
+  } catch (err) {
+    // The pattern is the problem: say so in the student's words (not a 500).
+    if (err instanceof PatternError || err instanceof BuildRequestError) throw bad(err.message);
+    throw err;
+  }
+}
 
 /** Plate / tube generation runs on the main thread; only a couple at a time so a flood can't stall the site. */
 const GENERATING_MAX = 2;
@@ -94,7 +112,9 @@ async function inputStillThere(row: repo.JobRow): Promise<boolean> {
 }
 
 /** cnc.lighten.source */
-export async function lightenSourceFor(id: string): Promise<LightenSource> {
+export async function lightenSourceFor(ip: string, id: string, deps: AdmissionDeps = getAdmissionDeps()): Promise<LightenSource> {
+  const tooMany = checkAttempt(ip, deps);
+  if (tooMany) throw refusalToError(tooMany);
   const { row, source } = await loadSource(id);
   if (!(await inputStillThere(row))) throw bad(SOURCE_GONE);
   return source;
@@ -120,6 +140,9 @@ async function admitAndStore(ip: string, deps: AdmissionDeps, prepare: () => Pro
   try {
     const refusal = await checkAdmission(ip, deps, "build");
     if (refusal) throw refusalToError(refusal);
+    // Every try counts, success or not (looser than the cap on accepted jobs), so a stream of heavy bad specs is stopped too.
+    const tooMany = checkAttempt(ip, deps);
+    if (tooMany) throw refusalToError(tooMany);
     // Only after the limits say yes does the generator run (it is the expensive part).
     const job = await prepare();
 
@@ -149,7 +172,9 @@ async function admitAndStore(ip: string, deps: AdmissionDeps, prepare: () => Pro
       await copyFile(jobFile(job.base.id, FIXED_FILES.input, deps.root), jobFile(id, FIXED_FILES.base, deps.root));
       bytes = (await stat(jobFile(id, FIXED_FILES.base, deps.root))).size;
     }
-    await writeFile(jobFile(id, FIXED_FILES.build, deps.root), JSON.stringify(build.data));
+    const buildJson = JSON.stringify(build.data);
+    if (Buffer.byteLength(buildJson) > generatedLimits.maxBuildJsonBytes) throw bad("That pattern is too detailed to build. Use bigger cells or fewer features.");
+    await writeFile(jobFile(id, FIXED_FILES.build, deps.root), buildJson);
     try {
       await repo.insertJob({
         id,
@@ -190,14 +215,16 @@ function firstError(issues: { severity: string; message: string }[]): string | n
 export async function submitLighten(ip: string, input: { spec: PlateLightenSpec; name?: string | undefined }, deps: AdmissionDeps = getAdmissionDeps()): Promise<{ id: string; reused?: true }> {
   return admitAndStore(ip, deps, async () => {
     const { row, source } = await loadSource(input.spec.sourceJobId);
-    const result = generators.buildPlatePockets(source, input.spec.params, input.spec.layout);
+    const out = await generate({ kind: "lighten", source, params: input.spec.params, layout: input.spec.layout });
+    if (out.kind !== "lighten") throw new Error("generator answered the wrong kind");
+    const { result } = out;
     const error = firstError(result.issues);
     if (error) throw bad(error);
-    if (result.pockets.length === 0) throw bad("That pattern doesn't cut anything. Change the settings so some pockets appear.");
+    if (result.pockets.length === 0 || out.build === null) throw bad("That pattern doesn't cut anything. Change the settings so some pockets appear.");
     return {
       name: sanitizeDisplay(input.name ?? "", 80) || sanitizeDisplay(`${row.name} lightened`, 80),
       material: row.material as MaterialId,
-      build: generators.plateBuildRequest(result),
+      build: out.build,
       origin: { kind: "lighten", spec: input.spec, stats: result.stats },
       sourceJobId: row.id,
       base: row,
@@ -209,13 +236,16 @@ export async function submitLighten(ip: string, input: { spec: PlateLightenSpec;
 /** cnc.tube.submit */
 export async function submitTube(ip: string, input: { spec: TubeSpec }, deps: AdmissionDeps = getAdmissionDeps()): Promise<{ id: string; reused?: true }> {
   return admitAndStore(ip, deps, async () => {
-    const result = generators.buildTube(input.spec);
+    const out = await generate({ kind: "tube", spec: input.spec });
+    if (out.kind !== "tube") throw new Error("generator answered the wrong kind");
+    const { result } = out;
     const error = firstError(result.issues);
     if (error) throw bad(error);
+    if (out.build === null) throw bad("That tube can't be built. Change the settings and try again.");
     return {
       name: sanitizeDisplay(input.spec.name, 80) || "tube",
       material: "al6061_tube",
-      build: generators.tubeBuildRequest(input.spec, result),
+      build: out.build,
       origin: { kind: "tube", spec: input.spec, stats: result.stats, flipOrder: result.flipOrder },
       sourceJobId: null,
       base: null,

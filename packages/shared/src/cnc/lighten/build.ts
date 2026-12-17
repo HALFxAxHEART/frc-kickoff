@@ -27,11 +27,19 @@ export function lightenSourceFromReport(job: { id: string; name: string; materia
   };
 }
 
+/** A problem with the pattern itself (not a bug): the words are meant for the student. */
+export class BuildRequestError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "BuildRequestError";
+  }
+}
+
 function checked(req: BuildRequest): BuildRequest {
   const segs = buildRequestSegments(req);
-  if (segs > LIGHTEN_LIMITS.maxSegments) throw new Error(`The build request has ${segs} segments, more than the ${LIGHTEN_LIMITS.maxSegments} allowed. Use bigger cells.`);
+  if (segs > LIGHTEN_LIMITS.maxSegments) throw new BuildRequestError(`That pattern has ${segs} segments, more than the ${LIGHTEN_LIMITS.maxSegments} the tool can build. Use bigger cells or fewer features.`);
   const parsed = buildRequestSchema.safeParse(req);
-  if (!parsed.success) throw new Error(`The build request is not valid: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
+  if (!parsed.success) throw new BuildRequestError(`That pattern can't be built: ${parsed.error.issues[0]?.message ?? "the shape is not valid"}.`);
   return parsed.data;
 }
 

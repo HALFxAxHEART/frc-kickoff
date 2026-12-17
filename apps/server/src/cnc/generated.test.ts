@@ -2,13 +2,17 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setDefaul
 import { mkdir, readFile, readdir, rm, stat, symlink, truncate, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { TRPCError } from "@trpc/server";
+import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { createContext } from "../trpc/context";
 import { db, schema } from "@frckickoff/db";
 import { eq } from "drizzle-orm";
 import { appRouter } from "../trpc/router";
 import { env } from "../config/env";
 import { setAdmissionDeps } from "./admission";
 import { handleJobFile } from "./files";
-import { canonicalJson } from "./generated";
+import { canonicalJson, generatedLimits } from "./generated";
+import { PatternError, runGeneratorInWorker } from "./generate-runner";
+import { defaultTubeSpec } from "@frckickoff/shared";
 import { analyzeStep, buildPart, GeometryError, MAX_OUTPUT_DXF_BYTES, MAX_OUTPUT_STEP_BYTES } from "./geometry";
 import { FAKE_DXF, fixtureResponse, startMockWorker, type MockWorker } from "./mock-worker";
 import { dataRoot, jobDir, jobFile } from "./paths";
@@ -502,5 +506,100 @@ describe("files the tests rely on stay private", () => {
     expect(row?.name).not.toContain("/");
     expect(row?.filename).toBe("passwd.step");
     expect((await stat(jobFile(id, "build.json"))).isFile()).toBe(true);
+  });
+});
+
+describe("fix round: generator in a worker thread, attempts, sizes, words", () => {
+  test("the real generators run in the worker thread and the job is accepted", async () => {
+    deps();
+    restoreGenerators(); // real generators, useWorker = true
+    try {
+      const spec = defaultTubeSpec("2x1", 24);
+      const { id } = await caller(ipOf()).cnc.tube.submit({ spec: { ...spec, name: "worker thread tube" } });
+      expect((await repo.getJob(id))?.status).toBe("queued");
+      expect(JSON.parse(await readFile(jobFile(id, "build.json"), "utf8"))).toMatchObject({ kind: "tube" });
+    } finally {
+      installFakeGenerators();
+    }
+  });
+
+  test("a generator that runs too long is stopped at the time limit, in plain words", async () => {
+    const spec = defaultTubeSpec("2x1", 24);
+    const err = await runGeneratorInWorker({ kind: "tube", spec }, 1).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(PatternError);
+    expect((err as Error).message).toContain("took too long");
+  });
+
+  test("every try counts, accepted or not, against a looser cap; the lightening source is limited too", async () => {
+    const src = await finishedJob();
+    deps({ attempts: { perIp: new RateLimiter(3, 600_000), global: new RateLimiter(100, 3_600_000) } });
+    const ip = ipOf();
+    for (let i = 0; i < 2; i++) await rejects(caller(ip).cnc.lighten.submit({ spec: fakePlateSpec(src, { cellSize: 11 }) })); // refused by the generator, still a try
+    await caller(ip).cnc.lighten.source({ id: src }); // the third try
+    expect((await rejects(caller(ip).cnc.lighten.submit({ spec: fakePlateSpec(src) }))).code).toBe("TOO_MANY_REQUESTS");
+    expect((await rejects(caller(ip).cnc.lighten.source({ id: src }))).code).toBe("TOO_MANY_REQUESTS");
+    // someone else is fine
+    expect((await caller(ipOf()).cnc.lighten.source({ id: src })).jobId).toBe(src);
+    // the site-wide try cap
+    deps({ attempts: { perIp: new RateLimiter(100, 600_000), global: new RateLimiter(1, 3_600_000) } });
+    await caller(ipOf()).cnc.lighten.source({ id: src });
+    expect((await rejects(caller(ipOf()).cnc.lighten.source({ id: src }))).code).toBe("TOO_MANY_REQUESTS");
+  });
+
+  test("a build.json over the byte limit is refused before it is stored", async () => {
+    const d = deps();
+    const src = await finishedJob();
+    const saved = generatedLimits.maxBuildJsonBytes;
+    generatedLimits.maxBuildJsonBytes = 50;
+    try {
+      const err = await rejects(caller(ipOf()).cnc.lighten.submit({ spec: fakePlateSpec(src) }));
+      expect(err.code).toBe("BAD_REQUEST");
+      expect(err.message).toContain("too detailed");
+    } finally {
+      generatedLimits.maxBuildJsonBytes = saved;
+    }
+    expect(d.queued).toEqual([]);
+  });
+
+  test("the worker's build.json limit and the segment limit agree: 60 000 segments fit in 16 MB", () => {
+    const seg = JSON.stringify({ kind: "arc", a: [12.123456, 33.123456], b: [12.223456, 33.223456], center: [12.173456, 33.173456], ccw: true });
+    expect(seg.length * 60_000).toBeLessThan(16 * 1024 * 1024);
+  });
+
+  test("a pattern the build step refuses is the student's problem (400 with words); a bug stays a 500 with no details", async () => {
+    deps();
+    const src = await finishedJob();
+    const words = await rejects(caller(ipOf()).cnc.lighten.submit({ spec: fakePlateSpec(src, { cellSize: 7 }) }));
+    expect(words.code).toBe("BAD_REQUEST");
+    expect(words.message).toBe("That pattern has too many segments to build.");
+    const bug = await rejects(caller(ipOf()).cnc.lighten.submit({ spec: fakePlateSpec(src, { cellSize: 8 }) }));
+    expect(bug.code).toBe("INTERNAL_SERVER_ERROR");
+    expect(bug.message).not.toBe("That pattern has too many segments to build."); // the words stay for BuildRequestError only
+  });
+
+  test("the worker's own plain-words error reaches the student on the failed job", async () => {
+    deps();
+    const src = await finishedJob();
+    const { id } = await caller(ipOf()).cnc.lighten.submit({ spec: fakePlateSpec(src), name: "worker words" });
+    nextFixture = "unreadable";
+    await processJob(id, { geometry });
+    const row = await repo.getJob(id);
+    const reason = (await fixtureResponse("unreadable")).report.error ?? "";
+    expect(row?.status).toBe("failed");
+    expect(reason.length).toBeGreaterThan(5);
+    expect(row?.error).toContain("could not make this part: ");
+    expect(row?.error).toContain(reason.slice(0, 40));
+  });
+
+  test("over the web, a full disk or a full line shows its own words (not the fixed server-problem sentence)", async () => {
+    deps({ diskUsed: async () => 99 });
+    const res = await fetchRequestHandler({
+      endpoint: "/api/trpc",
+      req: new Request("http://x/api/trpc/cnc.tube.submit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ spec: fakeTubeSpec() }) }),
+      router: appRouter,
+      createContext: (o) => createContext(o, ipOf()),
+    });
+    expect(res.status).toBe(503);
+    expect(await res.text()).toContain("out of storage");
   });
 });

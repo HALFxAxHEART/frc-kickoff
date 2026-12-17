@@ -31,8 +31,28 @@ export interface AdmissionDeps {
   /** injectable for tests */
   diskUsed?: (dir: string) => Promise<number>;
   workerHealthy?: () => Promise<{ ok: boolean; detail: string }>;
+  /** every TRY (accepted or not) at a generated job or a lightening source: a looser cap than the one on accepted jobs */
+  attempts?: { perIp: RateLimiter; global: RateLimiter };
   /** called after a job is stored: the default starts a cleanup pass when the folder is over its quota */
   afterStore?: () => Promise<void>;
+}
+
+/** Tries (not just accepted jobs) per visitor and site-wide for the generate routes. A try is expensive even when it fails. */
+export const ATTEMPT_LIMITS = { perIp: { max: 90, windowMs: 10 * 60_000 }, global: { max: 400, windowMs: 60 * 60_000 } } as const;
+
+export function newAttempts(): { perIp: RateLimiter; global: RateLimiter } {
+  return { perIp: new RateLimiter(ATTEMPT_LIMITS.perIp.max, ATTEMPT_LIMITS.perIp.windowMs), global: new RateLimiter(ATTEMPT_LIMITS.global.max, ATTEMPT_LIMITS.global.windowMs) };
+}
+
+/** Count one try; refuse when the visitor (or the site) has made too many. */
+export function checkAttempt(ip: string, deps: Pick<AdmissionDeps, "attempts">): Refusal | null {
+  const a = deps.attempts;
+  if (!a) return null;
+  if (!a.perIp.peek(ip)) return refuse(429, "Too many tries from your network. Wait a few minutes and try again.", { "retry-after": "300" });
+  if (!a.global.peek("all")) return refuse(429, "The part builder has had a lot of tries this hour. Try again in a little while.", { "retry-after": "600" });
+  a.perIp.hit(ip);
+  a.global.hit("all");
+  return null;
 }
 
 export interface Refusal {
@@ -104,6 +124,6 @@ export function getAdmissionDeps(): AdmissionDeps {
   return shared;
 }
 
-export function defaultAdmissionBase(): Pick<AdmissionDeps, "limiter" | "globalLimiter" | "diskMaxPct" | "root"> {
-  return { ...newLimiters(), diskMaxPct: env.CNC_DISK_MAX_PCT, root: dataRoot() };
+export function defaultAdmissionBase(): Pick<AdmissionDeps, "limiter" | "globalLimiter" | "attempts" | "diskMaxPct" | "root"> {
+  return { ...newLimiters(), attempts: newAttempts(), diskMaxPct: env.CNC_DISK_MAX_PCT, root: dataRoot() };
 }

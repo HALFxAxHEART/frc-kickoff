@@ -7,9 +7,9 @@ export const SERVER_PROBLEM_TEXT = "The server had a problem. Try again in a min
 
 const t = initTRPC.context<Context>().create({
   // Never send raw database / SQL / file path text (or a stack) to a browser: anything that is not a
-  // client mistake (bad input, not found, forbidden, rate limit) becomes one fixed sentence.
+  // client mistake (bad input, not found, forbidden, rate limit, "the line is full / storage is full" refusals we word ourselves) becomes one fixed sentence.
   errorFormatter({ shape, error }) {
-    const clientFault = error.code === "BAD_REQUEST" || error.code === "NOT_FOUND" || error.code === "FORBIDDEN" || error.code === "UNAUTHORIZED" || error.code === "TOO_MANY_REQUESTS" || error.code === "PARSE_ERROR";
+    const clientFault = error.code === "BAD_REQUEST" || error.code === "NOT_FOUND" || error.code === "FORBIDDEN" || error.code === "UNAUTHORIZED" || error.code === "TOO_MANY_REQUESTS" || error.code === "PARSE_ERROR" || error.code === "SERVICE_UNAVAILABLE" || error.code === "PAYLOAD_TOO_LARGE";
     return {
       ...shape,
       message: clientFault ? shape.message : SERVER_PROBLEM_TEXT,

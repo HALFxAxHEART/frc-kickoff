@@ -18,7 +18,7 @@ import { MATERIALS } from "../materials";
 import type { Loop, Point2, TubeFaceName } from "../report";
 import { sortTubeFaces, tubeFlipInstruction } from "../tubeSetup";
 import { roundedTriangleLoop, slotLoop } from "./arcs";
-import { DENSITY_LB_PER_IN3, LIGHTEN_LIMITS, LIGHTEN_MIN, tubeSpecSchema } from "./contract";
+import { CLAMP_GAP_MIN, DENSITY_LB_PER_IN3, LIGHTEN_LIMITS, LIGHTEN_MIN, tubeSpecSchema } from "./contract";
 import type { BuildTube, DefaultTubeSpec, LightenIssue, LightenStats, TubeFaceFeatures, TubeFaceSpec, TubeSpec } from "./contract";
 
 /** The 1/2 in hole grid of pre-drilled FRC tube (AndyMark, WCP, REV: research-patterns.md section 3). */
@@ -26,7 +26,6 @@ export const TUBE_GRID = 0.5;
 /** Hole size of that grid: #10 clearance (AndyMark 0.201). */
 const GRID_HOLE = 0.201;
 /** Clamp plates bolt to jig inserts at cx +- 2, which are odd whole inches (build_jig.py CLAMP_XS). */
-const CLAMP_GAP_MIN = 8;
 
 /**
  * Outer corner radius assumed for the generated tube and for the volume numbers. DERIVED (no vendor drawing was readable,
@@ -340,6 +339,11 @@ export const buildTube: BuildTube = (spec) => {
   }
   if (Math.max(s.width, s.height) > MACHINE.maxTubeSize) {
     issues.push(issue("too_big", "error", `A ${s.width} x ${s.height} in tube is bigger than the ${MACHINE.maxTubeSize} in the machine's Z travel was checked for.`));
+  }
+  // The bit goes HEIGHTS.tubeOvercut past the wall and has a radius: with less room than that inside, it would cut the far
+  // wall. Same rule as the CAM's report check (cam/sanity.ts), so a tube made here is never refused later.
+  if (s.wall + HEIGHTS.tubeOvercut + TOOL.radius > Math.min(s.width, s.height) / 2) {
+    issues.push(issue("cavity_too_small", "error", `The wall is too thick for this tube: the bit goes ${HEIGHTS.tubeOvercut} in past the wall and would cut the far side. Use a bigger tube or a thinner wall.`));
   }
   // clamp gaps, merged
   const raw = [...s.clampX].sort((p, q) => p - q).map((cx): [number, number] => [Math.max(0, cx - MACHINE.tubeClampReach), Math.min(s.length, cx + MACHINE.tubeClampReach)]);

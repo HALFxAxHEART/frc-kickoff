@@ -163,3 +163,15 @@ def test_too_many_cuts_and_too_many_segments_rejected_cleanly(queue: Path) -> No
         r = answer(d).report
         assert r.status == "unreadable" and "lightening request was not valid" in (r.error or "")
         assert no_outputs(d)
+
+
+def test_build_json_limit_is_16_mb_and_holds_the_most_segments_the_server_allows(queue: Path) -> None:
+    assert W.MAX_BUILD_JSON == 16 * 1024 * 1024
+    # a 5 MB request (over the old 4 MB cap) is read, not refused for its size
+    good = json.loads((FIX / "plate-cut-two-pockets.json").read_text())
+    body = json.dumps(good).encode() + b" " * (5 * 1024 * 1024)
+    d = submit(queue, body, b"not a step")
+    W.Worker(queue, timeout_s=60).process_one()
+    r = answer(d).report
+    assert "bigger than" not in (r.error or "")
+    assert no_outputs(d)

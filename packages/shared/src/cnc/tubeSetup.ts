@@ -49,6 +49,9 @@ export function tubeFlipInstruction(face: TubeFaceName, from: TubeFaceName | nul
   if (TUBE_FENCE_FACE[TUBE_FENCE_FACE[from]] === face) {
     return `Flip the tube over a half turn about its length (not end for end), start end still on the stop. ${tubeSetupInstruction(face)}`;
   }
+  if (TUBE_FENCE_FACE[TUBE_FENCE_FACE[TUBE_FENCE_FACE[from]]] === face) {
+    return `Roll the tube a quarter turn TOWARD the fence (the ${NAME[from]} face goes against the fence, the ${NAME[face]} face comes up), start end still on the stop. ${tubeSetupInstruction(face)}`;
+  }
   return `Turn the tube about its length (not end for end), start end still on the stop. ${tubeSetupInstruction(face)}`;
 }
 

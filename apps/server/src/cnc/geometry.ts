@@ -163,8 +163,10 @@ export async function buildPart(build: BuildRequest, base: Uint8Array | null, di
       timeoutText: (s) => `Building the part took longer than ${s} seconds, so we stopped. Try fewer or simpler pockets.`,
       async onResponse(response, dir) {
         if (response.report.status !== "ok") {
-          const why = response.report.error ?? "unknown";
-          throw new GeometryError("The part builder could not make this part. Change the pattern a little and try again.", `geometry build failed: ${why}`);
+          const why = response.report.error ?? "";
+          // The worker's own words are plain; pass them on (bounded) so the student sees what to change.
+          const words = why.replace(/\s+/g, " ").trim().slice(0, 300);
+          throw new GeometryError(words ? `The part builder could not make this part: ${words}` : "The part builder could not make this part. Change the pattern a little and try again.", `geometry build failed: ${why}`);
         }
         const step = await readWorkerOutput(join(dir, "output.step"), MAX_OUTPUT_STEP_BYTES, "output.step");
         if (step === null || step.byteLength === 0) throw new GeometryError(BUILD_FAILED_TEXT, "geometry answered ok but wrote no output.step");

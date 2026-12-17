@@ -164,7 +164,7 @@ export const cncRouter = router({
 
   /** Phase 6 lightening: the plate facts the editor needs, and the submit that builds a new job. */
   lighten: router({
-    source: publicProcedure.input(z.object({ id: jobId })).query(({ input }) => lightenSourceFor(input.id)),
+    source: publicProcedure.input(z.object({ id: jobId })).query(({ input, ctx }) => lightenSourceFor(ctx.ip, input.id)),
     submit: publicProcedure
       .input(z.object({ spec: plateLightenSpecSchema, name: z.string().max(200).optional() }))
       .mutation(({ input, ctx }) => submitLighten(ctx.ip, input)),
