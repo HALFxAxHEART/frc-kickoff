@@ -19,7 +19,7 @@ Decided with Michel 2026-12-16. Status: **building (phases 1-3 in parallel), sta
 - Design rules: `/workspace/frc-2027/cad-standards/cad-standards.html` (5090 CAD Standards 2027).
 - Access: **open to all** — no mentor approval gate (Michel's call). Spec sheet still carries the safety checklist.
 - Retention: failed uploads deleted after **60 days**; passed kept **1 year**; a "keep forever" flag overrides.
-- Host: work NUC `ss-nuc-01` Coolify (where kickoff already runs).
+- Host: the work NUC's Coolify (where kickoff already runs).
 - Vac/air: M7 = vacuum, M8 = air, M9 = off (matches onefinity-frc README).
 
 ## Checks (from the CAD standards)
@@ -51,7 +51,7 @@ Router fits (bearing bore, hex, MAXSpline) are blank in the standards: tool ship
 1. **Geometry analyzer** — STEP in, JSON report + renders out. Proof: 10+ real FRC parts (parts library + 5090 elevator plates + deliberately bad parts) classified correctly, numbers hand-checked.
 2. **CAM + post** — toolpaths + G-code. Proof: G-code re-parsed and drawn over the part outline (backplot) for every test part; depths/tabs/clamp band checked by script; feeds/speeds traced to sources.
 3. **Web page + spec sheet PDF** — Proof: puppeteer click-through upload -> report -> download; every PDF page rendered and looked at.
-4. **Storage, retention, deploy on ss-nuc-01** — Proof: live upload on kickoff.stapulasolutions.com; retention job tested with back-dated rows.
+4. **Storage, retention, deploy on the work NUC** — Proof: live upload on kickoff.stapulasolutions.com; retention job tested with back-dated rows.
 5. **Michel's machine test** — air cut, then scrap cut of the test coupon and one real plate. Only after this is it "done".
 Later: tube-jig mode polish, nesting several parts on one sheet.
 
