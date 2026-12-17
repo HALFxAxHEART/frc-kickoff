@@ -161,3 +161,5 @@ a.button.primary { background: var(--series-1); border-color: var(--series-1); c
 .cnc-h3 { margin: 22px 0 6px; font-size: 1.05rem; }
 .cnc-speed { border: 1px solid var(--border); border-radius: 8px; margin: 10px 0; padding: 6px 12px 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 .cnc-speed legend { padding: 0 6px; font-weight: 600; }
+.cnc-keep-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+.cnc-keep-form input { max-width: 10rem; }

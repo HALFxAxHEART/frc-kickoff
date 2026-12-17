@@ -17,6 +17,13 @@ export class JobQueue {
     return this.waiting.length + (this.running ? 1 : 0);
   }
 
+  /** How many jobs are ahead of this one (the running one counts), or null when it isn't in the queue. */
+  jobsAhead(id: string): number | null {
+    if (this.running === id) return 0;
+    const i = this.waiting.indexOf(id);
+    return i < 0 ? null : i + (this.running ? 1 : 0);
+  }
+
   enqueue(id: string): void {
     if (this.running === id || this.waiting.includes(id)) return;
     this.waiting.push(id);
@@ -52,5 +59,24 @@ export class JobQueue {
       this.running = null;
       void this.pump();
     }
+  }
+}
+
+/** Which unfinished jobs each visitor has (in memory; a restart forgets it, which only ever lets someone through). */
+export class UnfinishedByIp {
+  private readonly ipOf = new Map<string, string>();
+
+  add(ip: string, jobId: string): void {
+    this.ipOf.set(jobId, ip);
+  }
+
+  release(jobId: string): void {
+    this.ipOf.delete(jobId);
+  }
+
+  count(ip: string): number {
+    let n = 0;
+    for (const v of this.ipOf.values()) if (v === ip) n++;
+    return n;
   }
 }

@@ -14,6 +14,9 @@ process.env.CNC_DATA_DIR = join(root, "data");
 process.env.GEOMETRY_QUEUE_DIR = join(root, "queue");
 process.env.NODE_ENV = "test";
 process.env.LOG_LEVEL = "error";
+// The mentor PIN in tests is "mentor-pin-1"; the self-test token is below.
+process.env.CNC_SETTINGS_PIN_HASH = await Bun.password.hash("mentor-pin-1", { algorithm: "argon2id", memoryCost: 1024, timeCost: 1 });
+process.env.CNC_SELFTEST_TOKEN = "test-selftest-token-0123";
 
 const pg = await PGlite.create();
 const migrations = new URL("../../../../packages/db/migrations/", import.meta.url).pathname;

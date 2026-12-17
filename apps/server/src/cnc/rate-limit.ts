@@ -1,4 +1,8 @@
-/** Sliding-window limiter, in memory (resets on restart, which is fine for abuse control). */
+/**
+ * Sliding-window limiter, in memory (resets on restart, which is fine for abuse control).
+ * `allow` checks and records in one go; `peek` only checks; `hit` only records. Uploads use peek first and hit
+ * only once the upload was accepted, so a rejected drop never uses up the allowance.
+ */
 export class RateLimiter {
   private hits = new Map<string, number[]>();
 
@@ -8,17 +12,28 @@ export class RateLimiter {
     private readonly now: () => number = Date.now,
   ) {}
 
+  private recent(key: string, t: number): number[] {
+    const list = (this.hits.get(key) ?? []).filter((x) => t - x < this.windowMs);
+    this.hits.set(key, list);
+    return list;
+  }
+
+  /** True when one more attempt would be allowed. Records nothing. */
+  peek(key: string): boolean {
+    return this.recent(key, this.now()).length < this.max;
+  }
+
+  /** Records an attempt. */
+  hit(key: string): void {
+    const t = this.now();
+    this.recent(key, t).push(t);
+    if (this.hits.size > 5000) this.prune(t);
+  }
+
   /** Records an attempt and returns true when it is allowed. */
   allow(key: string): boolean {
-    const t = this.now();
-    const recent = (this.hits.get(key) ?? []).filter((x) => t - x < this.windowMs);
-    if (recent.length >= this.max) {
-      this.hits.set(key, recent);
-      return false;
-    }
-    recent.push(t);
-    this.hits.set(key, recent);
-    if (this.hits.size > 5000) this.prune(t);
+    if (!this.peek(key)) return false;
+    this.hit(key);
     return true;
   }
 
@@ -31,15 +46,14 @@ export class RateLimiter {
 
 /**
  * The client IP behind the reverse proxy: with N trusted proxies, the client is the Nth entry from the
- * RIGHT of X-Forwarded-For (everything left of that is client-supplied and can be forged). Falls back to
- * the socket address when there is no header.
+ * RIGHT of X-Forwarded-For (everything left of that is client-supplied and can be forged). With no header, or a
+ * header with fewer entries than proxies, it falls back to the socket address (never to a client-chosen entry).
  */
 export function clientIp(forwardedFor: string | null, socketIp: string | null, proxyHops: number): string {
   if (proxyHops > 0 && forwardedFor) {
     const parts = forwardedFor.split(",").map((p) => p.trim()).filter((p) => p.length > 0);
     const pick = parts[parts.length - proxyHops];
     if (pick) return pick;
-    if (parts[0]) return parts[0];
   }
   return socketIp ?? "unknown";
 }

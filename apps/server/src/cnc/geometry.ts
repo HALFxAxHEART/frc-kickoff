@@ -1,4 +1,4 @@
-import { chmod, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { analyzeResponseSchema, type AnalyzeResponse } from "@frckickoff/shared";
 import { z } from "zod";
@@ -13,6 +13,14 @@ import { sanitizeDisplay } from "./paths";
 export const GEOMETRY_TIMEOUT_MS = 150_000;
 export const HEARTBEAT_MAX_AGE_MS = 30_000;
 const POLL_MS = 500;
+/** How often the server looks at the heartbeat while it waits for an answer */
+const HEARTBEAT_CHECK_MS = 2_000;
+/** The worker runs sandboxed; treat its answer as untrusted: a regular file, never huge. */
+export const MAX_RESPONSE_BYTES = 20 * 1024 * 1024;
+/** Longest PNG we accept from the worker, decoded. A render is a few hundred KB. */
+export const MAX_PNG_BYTES = 8 * 1024 * 1024;
+
+const WORKER_DOWN_TEXT = "The part checker's analyzer isn't running right now, so it can't take parts. A mentor has been told. Try again in a few minutes.";
 
 /** A failure with words a student can read. `detail` is for the logs and GlitchTip only. */
 export class GeometryError extends Error {
@@ -37,6 +45,9 @@ export async function analyzeStep(bytes: Uint8Array, displayName: string, opts: 
   const pollMs = opts.pollMs ?? POLL_MS;
   const requestId = crypto.randomUUID();
   const dir = join(root, requestId);
+  // Fail fast: with no worker there is no point waiting two and a half minutes.
+  const before = await geometryHealthy(root);
+  if (!before.ok) throw new GeometryError(WORKER_DOWN_TEXT, `geometry worker not healthy before queuing: ${before.detail}`);
   try {
     // The server runs as root and the worker as another user, so open the modes up explicitly (umask would trim them).
     await mkdir(dir, { recursive: true, mode: 0o777 });
@@ -58,9 +69,18 @@ export async function analyzeStep(bytes: Uint8Array, displayName: string, opts: 
   try {
     const deadline = Date.now() + timeoutMs;
     const responsePath = join(dir, "response.json");
+    let lastBeatCheck = Date.now();
     for (;;) {
-      const raw = await readIfExists(responsePath);
+      const raw = await readResponse(responsePath);
       if (raw !== null) return parseResponse(raw);
+      if (Date.now() - lastBeatCheck >= HEARTBEAT_CHECK_MS) {
+        lastBeatCheck = Date.now();
+        // Worker died after we queued the file and nobody picked it up: stop waiting.
+        if (await pathExists(join(dir, "request.json"))) {
+          const hb = await geometryHealthy(root);
+          if (!hb.ok) throw new GeometryError(WORKER_DOWN_TEXT, `geometry worker went away while request ${requestId} was unclaimed: ${hb.detail}`);
+        }
+      }
       if (Date.now() >= deadline) {
         throw new GeometryError(
           `The analyzer didn't answer within ${Math.round(timeoutMs / 1000)} seconds, so we stopped. Try again, or export a simpler STEP of just this one part.`,
@@ -74,13 +94,28 @@ export async function analyzeStep(bytes: Uint8Array, displayName: string, opts: 
   }
 }
 
-async function readIfExists(path: string): Promise<string | null> {
+async function pathExists(path: string): Promise<boolean> {
   try {
-    return await readFile(path, "utf8");
+    await lstat(path);
+    return true;
+  } catch (err) {
+    if (err instanceof Error && "code" in err && err.code === "ENOENT") return false;
+    throw err;
+  }
+}
+
+/** The answer file, or null while it isn't there yet. Refuses symlinks and anything that isn't a plain file under 20 MB. */
+export async function readResponse(path: string): Promise<string | null> {
+  let info;
+  try {
+    info = await lstat(path);
   } catch (err) {
     if (err instanceof Error && "code" in err && err.code === "ENOENT") return null;
     throw err;
   }
+  if (!info.isFile()) throw new GeometryError("The part checker sent back something unexpected.", "geometry response.json is not a regular file");
+  if (info.size > MAX_RESPONSE_BYTES) throw new GeometryError("The part checker sent back something unexpected.", `geometry response.json is ${info.size} bytes (limit ${MAX_RESPONSE_BYTES})`);
+  return readFile(path, "utf8");
 }
 
 function parseResponse(raw: string): AnalyzeResponse {

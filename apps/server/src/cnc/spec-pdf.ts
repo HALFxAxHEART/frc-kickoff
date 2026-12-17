@@ -49,9 +49,13 @@ function fmtIn(v: number): string {
 }
 
 function fmtMinutes(min: number): string {
-  if (min < 1) return "under 1 min";
   const m = Math.round(min);
   return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
+}
+
+/** "under 1 min" or "about 12 min" (never "about under 1 min") */
+export function runTimeText(min: number): string {
+  return min < 1 ? "under 1 min" : `about ${fmtMinutes(min)}`;
 }
 
 class Sheet {
@@ -210,6 +214,12 @@ function box(page: PDFPage, x: number, y: number, w: number, h: number, caption:
   page.drawText(pdfText(caption), { x: x + 4, y: y + h - 11, size: 7.5, font, color: GREY });
 }
 
+function setBy(cam: CamSummary): string {
+  if (!cam.speedSetAt) return "set by the team after the scrap test";
+  const date = cam.speedSetAt.slice(0, 10);
+  return `set ${date}${cam.speedSetBy ? ` by ${cam.speedSetBy}` : ""}`;
+}
+
 export async function buildSpecPdf(input: SpecInput): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(pdfText(`CNC spec sheet - ${input.jobName}`));
@@ -254,7 +264,7 @@ export async function buildSpecPdf(input: SpecInput): Promise<Uint8Array> {
   const rowTop2 = rowTop - h1 - 12;
   const h2 = Math.max(
     keyValue(sheet, M, rowTop2, "Minimum stock to grab", stockLabel, colW - 8),
-    keyValue(sheet, M + colW, rowTop2, "Run time", totalMin === null ? "-" : `about ${fmtMinutes(totalMin)}`, colW - 8),
+    keyValue(sheet, M + colW, rowTop2, "Run time", totalMin === null ? "-" : runTimeText(totalMin), colW - 8),
     keyValue(sheet, M + 2 * colW, rowTop2, "Programs", cam ? `${cam.programs.length}` : "0", colW - 8),
   );
   sheet.y = rowTop2 - h2 - 8;
@@ -275,11 +285,36 @@ export async function buildSpecPdf(input: SpecInput): Promise<Uint8Array> {
   if (top) drawImageFit(sheet.page, top, M + gw + 10, imgY + 4, gw - 8, imgH - 18);
   else sheet.page.drawText("(no image)", { x: M + gw + 16, y: imgY + imgH / 2, size: 9, font, color: GREY });
   const pv = cam?.preview[0];
-  if (pv) drawPreview(sheet.page, pv, M + 2 * (gw + 6) + 4, imgY + 4, gw - 8, imgH - 18);
+  const previews = cam?.preview ?? [];
+  if (previews.length > 1) {
+    // Tube: one small drawing per face, each labelled with the face it belongs to.
+    const cols = 2;
+    const rows = Math.ceil(previews.length / cols);
+    const cw = (gw - 8) / cols;
+    const ch = (imgH - 18) / rows;
+    previews.forEach((p, i) => {
+      const cx = M + 2 * (gw + 6) + 4 + (i % cols) * cw;
+      const cy = imgY + 4 + (rows - 1 - Math.floor(i / cols)) * ch;
+      const face = cam?.programs[i]?.setup ?? `${i + 1}`;
+      sheet.page.drawText(pdfText(`${i + 1}. ${face}`), { x: cx + 2, y: cy + ch - 8, size: 6.5, font: bold, color: BLACK });
+      drawPreview(sheet.page, p, cx + 1, cy + 1, cw - 2, ch - 10);
+    });
+  } else if (pv) drawPreview(sheet.page, pv, M + 2 * (gw + 6) + 4, imgY + 4, gw - 8, imgH - 18);
   else sheet.page.drawText("(no toolpath)", { x: M + 2 * (gw + 6) + 10, y: imgY + imgH / 2, size: 9, font, color: GREY });
   sheet.y = imgY - 4;
   if (pv) {
-    sheet.para("Toolpath key: hatched = clamp band (keep clamps here), solid thick = outside profile, solid thin = holes and cutouts, dashed = pockets, open circle = tab (left uncut, remove after cutting).", { size: 7.5, color: GREY, gap: 4 });
+    const hasTabs = previews.some((p) => p.cuts.some((c) => c.kind === "tab"));
+    const hasPockets = previews.some((p) => p.cuts.some((c) => c.kind === "pocket"));
+    const hasBand = previews.some((p) => p.clampBand > 0);
+    const key = [
+      hasBand ? "hatched = clamp band (keep clamps here)" : null,
+      "solid thick = outside profile",
+      "solid thin = holes and cutouts",
+      hasPockets ? "dashed = pockets" : null,
+      hasTabs ? "open circle = tab (left uncut, remove after cutting)" : null,
+    ].filter((k): k is string => k !== null);
+    const faces = previews.length > 1 ? " One drawing per face, in the order the programs run." : "";
+    sheet.para(`Toolpath key: ${key.join(", ")}.${faces}`, { size: 7.5, color: GREY, gap: 4 });
   }
 
   // Findings
@@ -309,12 +344,15 @@ export async function buildSpecPdf(input: SpecInput): Promise<Uint8Array> {
     sheet.y -= 18;
     sheet.heading("Before you press start");
     const band = cam.programs.length > 0 && pv ? pv.clampBand : 0.375;
+    const isTube = cam.stock.kind === "tube";
     const checklist = [
-      `Sheet or tube is at least ${stockLabel}.`,
+      isTube ? `Grab a tube at least ${fmtIn(cam.stock.x)} in long.` : `Grab a sheet at least ${stockLabel}.`,
       cam.stock.kind === "sheet"
         ? `Clamp the sheet on the edge band only (the outer ${fmtIn(band)} in of every edge, hatched on the drawing). Clamps may bite at most 1/8 in. Keep clamps out of the part area.`
         : "The tube is side-clamped on the tube jig, fully supported along its length.",
-      "Zero: front-left corner, top of the stock, with the touch probe (work offset G54). Z zero is the top surface.",
+      isTube
+        ? "Zero (G54) for every tube program: X0 = the stop face (tube end pushed against the stop), Y0 = the fence edge, Z0 = the TOP OF THE TUBE BOARD, not the tube. Zero once per tube; flip the tube between programs without re-zeroing."
+        : "Zero: front-left corner, top of the stock, with the touch probe (work offset G54). Z zero is the top surface.",
       "Cold spindle? Run the spindle warm-up routine first.",
       "Vacuum (M7) and air blast (M8) are on. The program switches both on; check the hoses and that the air points at the bit.",
       "Eye and ear protection on. Nobody's hands near the machine while it runs.",
@@ -340,7 +378,7 @@ export async function buildSpecPdf(input: SpecInput): Promise<Uint8Array> {
       sheet.ensure(60);
       sheet.para(`${cam.programs.length > 1 ? `${i + 1}. ` : ""}${p.setup === "plate" ? "Plate" : `Face: ${p.setup}`}  -  file ${p.filename}`, { size: 11, font: bold });
       sheet.para(
-        `Run time about ${fmtMinutes(p.stats.minutes)}   |   cut length ${fmtIn(p.stats.cutLengthIn)} in   |   deepest Z ${fmtIn(p.stats.minZ)} in   |   top feed ${fmtIn(p.stats.maxFeedIpm)} ipm`,
+        `Run time ${runTimeText(p.stats.minutes)}   |   cut length ${fmtIn(p.stats.cutLengthIn)} in   |   deepest Z ${fmtIn(p.stats.minZ)} in   |   top feed ${fmtIn(p.stats.maxFeedIpm)} ipm`,
         { size: 9, font: mono, gap: 3 },
       );
       for (const note of p.setupNotes) {
@@ -358,12 +396,12 @@ export async function buildSpecPdf(input: SpecInput): Promise<Uint8Array> {
     sheet.para(`Spindle ${feed.rpm} rpm. Cutting feed ${feed.feedIpm} ipm, ramp and helix feed ${feed.rampIpm} ipm, depth per pass ${fmtIn(feed.docIn)} in.`, { size: 10, gap: 3 });
     if (feed.feedScale !== 1 || feed.docScale !== 1) {
       sheet.para(
-        `Speed scale: feed x${feed.feedScale}, depth x${feed.docScale}, set by the team after the scrap test. The numbers above already include it.`,
+        `Speed scale: feed x${feed.feedScale}, depth x${feed.docScale}, ${setBy(cam)}. The numbers above already include it.`,
         { size: 10, font: bold, gap: 3 },
       );
     }
     sheet.para("These are starting values, verify on scrap. Listen to the cut: if it squeals, chatters or packs chips, stop and slow down.", { size: 10, font: bold, gap: 3 });
-    sheet.para(`Sources: ${feed.source}.`, { size: 8.5, color: GREY });
+    sheet.para(`Sources: ${feed.source.replace(/\.$/, "")}.`, { size: 8.5, color: GREY });
     if (cam.fits.boltHole || cam.fits.bearingBore || cam.fits.hexBore || cam.fits.maxSpline) {
       sheet.para(
         `Fit offsets applied (from the test coupon): bolt holes ${cam.fits.boltHole >= 0 ? "+" : ""}${cam.fits.boltHole} in, bearing bores ${cam.fits.bearingBore >= 0 ? "+" : ""}${cam.fits.bearingBore} in, hex ${cam.fits.hexBore >= 0 ? "+" : ""}${cam.fits.hexBore} in, MAXSpline ${cam.fits.maxSpline >= 0 ? "+" : ""}${cam.fits.maxSpline} in.`,
@@ -383,6 +421,8 @@ export interface CouponSheetInput {
   filename: string;
   size: { x: number; y: number };
   bores: { label: number; kind: string; nominal: number; offset: number; x: number; y: number }[];
+  /** the part outline and every cut-out as closed loops in the coupon frame, inches */
+  outline: [number, number][][];
   notes: string[];
 }
 
@@ -407,13 +447,21 @@ export async function buildCouponPdf(c: CouponSheetInput): Promise<Uint8Array> {
   const s = Math.min((PAGE_W - 2 * M - 16) / c.size.x, (drawH - 16) / c.size.y);
   const ox = M + 8;
   const oy = by + 8;
-  sheet.page.drawRectangle({ x: ox, y: oy, width: c.size.x * s, height: c.size.y * s, borderColor: BLACK, borderWidth: 1.2 });
+  if (c.outline.length > 0) {
+    // The real shapes: the outer edge, round holes, hex bores and the slot as they are cut.
+    c.outline.forEach((loop, i) => {
+      for (let k = 1; k < loop.length; k++) {
+        const a = loop[k - 1] as [number, number];
+        const b = loop[k] as [number, number];
+        sheet.page.drawLine({ start: { x: ox + a[0] * s, y: oy + a[1] * s }, end: { x: ox + b[0] * s, y: oy + b[1] * s }, thickness: i === 0 ? 1.2 : 0.9, color: BLACK });
+      }
+    });
+  } else {
+    sheet.page.drawRectangle({ x: ox, y: oy, width: c.size.x * s, height: c.size.y * s, borderColor: BLACK, borderWidth: 1.2 });
+    for (const b of c.bores) sheet.page.drawCircle({ x: ox + b.x * s, y: oy + b.y * s, size: Math.max((b.nominal / 2) * s, 1.5), borderColor: BLACK, borderWidth: 0.9 });
+  }
   for (const b of c.bores) {
-    const cx = ox + b.x * s;
-    const cy = oy + b.y * s;
-    const r = Math.max((b.nominal / 2) * s, 1.5);
-    sheet.page.drawCircle({ x: cx, y: cy, size: r, borderColor: BLACK, borderWidth: 0.9 });
-    sheet.page.drawText(String(b.label), { x: cx - 2, y: cy - 3, size: 7, font: bold, color: BLACK });
+    sheet.page.drawText(String(b.label), { x: ox + b.x * s - 2, y: oy + b.y * s - 3, size: 7, font: bold, color: BLACK });
   }
   sheet.y = by - 6;
 

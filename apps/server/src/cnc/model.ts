@@ -73,6 +73,9 @@ export const camSummarySchema = z.object({
   fits: fitOffsetsSchema,
   /** the speed scales the job was cut with (older jobs have none) */
   speed: speedSchema.default({}),
+  /** when and by whom the speed scales were set (printed on the spec sheet; older jobs have none) */
+  speedSetAt: z.string().nullable().default(null),
+  speedSetBy: z.string().default(""),
 });
 export type CamSummary = z.infer<typeof camSummarySchema>;
 
@@ -81,6 +84,17 @@ export type JobStatus = z.infer<typeof jobStatusSchema>;
 
 export { materialIdSchema, DEFAULT_FIT_OFFSETS };
 export type { FitOffsets };
+
+/** Same fit offsets + speed scales = same key. Jobs are reused only when it matches, so a settings change never serves an old G-code. */
+export function settingsKey(fit: FitOffsets, speed: SpeedSettings): string {
+  const speedSorted = Object.fromEntries(Object.entries(speed).sort(([a], [b]) => a.localeCompare(b)));
+  const fitSorted = { boltHole: fit.boltHole, bearingBore: fit.bearingBore, hexBore: fit.hexBore, maxSpline: fit.maxSpline };
+  return new Bun.CryptoHasher("sha256").update(JSON.stringify({ fit: fitSorted, speed: speedSorted })).digest("hex").slice(0, 32);
+}
+
+export function materialLabel(id: string): string {
+  return id in MATERIAL_LABELS ? MATERIAL_LABELS[id as keyof typeof MATERIAL_LABELS] : "Material not recognised";
+}
 
 export const MATERIAL_LABELS: Record<z.infer<typeof materialIdSchema>, string> = {
   al6061: "6061 aluminum plate",

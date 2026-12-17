@@ -8,6 +8,7 @@ import { JobProgress, ResultView } from "../features/cnc/ResultView";
 import { RecentJobs } from "../features/cnc/RecentJobs";
 import { SettingsDrawer } from "../features/cnc/SettingsDrawer";
 import { FirstTimePanel } from "../features/cnc/FirstTimePanel";
+import { friendlyError, isNotFound } from "../features/cnc/errors";
 
 /** /cnc is dark by default, like the rest of the app, even on a light-mode device. */
 function useDarkTheme() {
@@ -30,15 +31,15 @@ function JobPanel({ id }: { id: string }) {
       const s = q.state.data?.status;
       return s === "queued" || s === "analyzing" || (!q.state.data && !q.state.error) ? 1500 : false;
     },
-    retry: (count, err) => !/not found/i.test(err.message) && count < 3,
+    retry: (count, err) => !isNotFound(err) && count < 3,
   });
   if (error) {
     return (
       <div className="card cnc-banner cnc-banner-fail" role="alert">
         <span className="cnc-banner-icon" aria-hidden="true">?</span>
         <div>
-          <h2 className="cnc-banner-word">{/not found/i.test(error.message) ? "We can't find that part" : "Couldn't load that part"}</h2>
-          <p>{/not found/i.test(error.message) ? "It may have been deleted (parts are cleaned up after a while). Upload it again." : error.message}</p>
+          <h2 className="cnc-banner-word">{isNotFound(error) ? "We can't find that part" : "Couldn't load that part"}</h2>
+          <p>{isNotFound(error) ? "It may have been deleted (parts are cleaned up after a while). Upload it again." : friendlyError(error)}</p>
         </div>
       </div>
     );
@@ -71,7 +72,7 @@ export function CncPage() {
           {id ? (
             <JobPanel key={id} id={id} />
           ) : (
-            <p className="muted">Pick a file above, or open one of the recent parts.</p>
+            <p className="muted">Pick a file above, or open one of your recent parts.</p>
           )}
         </div>
         <div className="cnc-side">

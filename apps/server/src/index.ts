@@ -5,11 +5,13 @@ import { appRouter } from "./trpc/router";
 import { createContext } from "./trpc/context";
 import { handleUpload, defaultUploadDeps } from "./cnc/upload";
 import { handleCoupon, handleJobFile } from "./cnc/files";
-import { cncHealth } from "./cnc/health";
-import { runSelftest, selftestLimiter } from "./cnc/selftest";
-import { installProcessHandlers } from "./cnc/glitchtip";
+import { basicHealth, cncHealth } from "./cnc/health";
+import { runSelftest, selftestLimiter, selftestTokenOk } from "./cnc/selftest";
+import { installProcessHandlers, reporter } from "./cnc/glitchtip";
+import { warmCoupons } from "./cnc/cam-runner";
+import { clientIp } from "./cnc/rate-limit";
 import { startRetentionTimer } from "./cnc/retention";
-import { jobQueue, startCnc } from "./cnc/service";
+import { jobQueue, startCnc, unfinishedByIp } from "./cnc/service";
 
 const logger = createLogger("server");
 
@@ -40,16 +42,38 @@ async function serveStatic(pathname: string): Promise<Response> {
 }
 
 installProcessHandlers();
-const uploadDeps = defaultUploadDeps(jobQueue);
+const uploadDeps = defaultUploadDeps(jobQueue, unfinishedByIp);
+
+let proxyChainLogged = false;
+/** Once, on the first API request: what the proxy chain looks like, so the real hop count can be checked (CNC_PROXY_HOPS). */
+function logProxyChainOnce(req: Request, socketIp: string | null): void {
+  if (proxyChainLogged) return;
+  proxyChainLogged = true;
+  logger.info("first API request: proxy chain", {
+    xForwardedFor: req.headers.get("x-forwarded-for") ?? "(none)",
+    xRealIp: req.headers.get("x-real-ip") ?? "(none)",
+    cfConnectingIp: req.headers.get("cf-connecting-ip") ?? "(none)",
+    socketIp: socketIp ?? "(none)",
+    proxyHops: env.CNC_PROXY_HOPS,
+    clientIpUsed: clientIp(req.headers.get("x-forwarded-for"), socketIp, env.CNC_PROXY_HOPS),
+  });
+}
 
 // /api/cnc/* is plain HTTP (files in, files out); everything else CNC goes through tRPC.
 async function handleCncApi(req: Request, pathname: string, socketIp: string | null): Promise<Response> {
   if (pathname === "/api/cnc/upload") return handleUpload(req, socketIp, uploadDeps);
   if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
   if (pathname === "/api/cnc/selftest") {
-    if (!selftestLimiter.allow("selftest")) return new Response(JSON.stringify({ ok: false, diff: ["rate limited: one self-test a minute"] }), { status: 429, headers: { "content-type": "application/json" } });
+    // Off unless CNC_SELFTEST_TOKEN is set, and then only for the monitor that knows it.
+    if (!env.CNC_SELFTEST_TOKEN) return new Response("Not found", { status: 404 });
+    if (!selftestTokenOk(req.headers.get("x-cnc-selftest-token"))) return new Response("Not found", { status: 404 });
+    if (!selftestLimiter.allow("selftest")) return new Response(JSON.stringify({ ok: false, error: "rate limited" }), { status: 429, headers: { "content-type": "application/json" } });
     const result = await runSelftest();
-    return new Response(JSON.stringify(result.ok ? { ok: true } : { ok: false, diff: result.diff }), { status: result.ok ? 200 : 500, headers: { "content-type": "application/json" } });
+    if (!result.ok) {
+      logger.error("self-test failed", { diff: result.diff });
+      void reporter.captureThrottled("selftest", 3_600_000, new Error(`CNC self-test failed: ${result.diff.join("; ").slice(0, 500)}`), { tags: { kind: "selftest" } });
+    }
+    return new Response(JSON.stringify(result.ok ? { ok: true } : { ok: false, error: "self-test failed" }), { status: result.ok ? 200 : 500, headers: { "content-type": "application/json" } });
   }
   const coupon = /^\/api\/cnc\/test-coupon\/([^/]+)$/.exec(pathname);
   if (coupon?.[1]) return handleCoupon(coupon[1]);
@@ -67,13 +91,15 @@ const server = Bun.serve({
     const url = new URL(req.url);
 
     if (url.pathname === "/health") {
-      return new Response("ok", { status: 200 });
+      return (await basicHealth()) ? new Response("ok", { status: 200 }) : new Response("database down", { status: 503 });
     }
 
     if (url.pathname === "/health/cnc") {
       const report = await cncHealth(jobQueue.length);
       return new Response(JSON.stringify(report), { status: report.ok ? 200 : 503, headers: { "content-type": "application/json" } });
     }
+
+    if (url.pathname.startsWith("/api/")) logProxyChainOnce(req, srv.requestIP(req)?.address ?? null);
 
     if (url.pathname.startsWith("/api/cnc/")) {
       return handleCncApi(req, url.pathname, srv.requestIP(req)?.address ?? null);
@@ -84,7 +110,13 @@ const server = Bun.serve({
         endpoint: "/api/trpc",
         req,
         router: appRouter,
-        createContext,
+        createContext: (opts) => createContext(opts, srv.requestIP(req)?.address ?? null),
+        onError({ error, path }) {
+          if (error.code !== "INTERNAL_SERVER_ERROR") return;
+          const real = error.cause instanceof Error ? error.cause : error;
+          logger.error("tRPC call failed", { path: path ?? "", error: real.message });
+          void reporter.capture(real, { tags: { kind: "trpc", path: path ?? "" } });
+        },
       });
     }
 
@@ -102,5 +134,6 @@ const server = Bun.serve({
 
 startCnc();
 startRetentionTimer();
+void warmCoupons();
 
 logger.info("server listening", { port: server.port, env: env.NODE_ENV });

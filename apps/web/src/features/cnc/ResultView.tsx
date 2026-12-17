@@ -1,21 +1,37 @@
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTRPC } from "../../lib/trpc";
 import { FindingsList } from "./FindingsList";
 import { ToolpathSvg } from "./ToolpathSvg";
-import { VERDICT_COPY, fmtIn, fmtMinutes, type CncJob } from "./types";
+import { friendlyError } from "./errors";
+import { VERDICT_COPY, fmtIn, runTimeText, type CncJob } from "./types";
+
+/** How long a job has been waiting, in minutes */
+function minutesSince(iso: string | Date): number {
+  return (Date.now() - new Date(iso).getTime()) / 60_000;
+}
+
+function waitingText(job: CncJob): string {
+  if (job.ahead === null || job.ahead === undefined) return "Your part is in line. You can leave this page open.";
+  if (job.ahead === 0) return "Yours is next. You can leave this page open.";
+  return `${job.ahead} ${job.ahead === 1 ? "part is" : "parts are"} ahead of yours (about 1 minute each). You can leave this page open.`;
+}
 
 export function JobProgress({ job }: { job: CncJob }) {
+  const slow = minutesSince(job.createdAt) > 3;
   return (
     <div className="card cnc-wait" role="status" aria-live="polite">
       <div className="cnc-spinner" aria-hidden="true" />
       <div>
         <h2 className="cnc-h2">{job.status === "queued" ? "Waiting in line…" : "Checking your part…"}</h2>
         <p className="muted">
-          {job.status === "queued"
-            ? "Someone else's part is being checked first. Yours is next. You can leave this page open."
-            : "Reading the STEP, checking the 5090 rules and writing the G-code. This usually takes under a minute."}
+          {job.status === "queued" ? waitingText(job) : "Reading the STEP, checking the 5090 rules and writing the G-code. This usually takes under a minute."}
         </p>
+        {slow && (
+          <p className="muted">
+            This is taking longer than usual. Big parts can take a few minutes. If it is still waiting after 10 minutes, tell a mentor.
+          </p>
+        )}
       </div>
     </div>
   );
@@ -48,27 +64,47 @@ function ShareLink({ path }: { path: string }) {
 function KeepForever({ job }: { job: CncJob }) {
   const trpc = useTRPC();
   const qc = useQueryClient();
+  const [pin, setPin] = useState("");
+  const { data: settings } = useQuery(trpc.cnc.settings.get.queryOptions());
   const m = useMutation(
     trpc.cnc.setKeepForever.mutationOptions({
       onSuccess: async () => {
+        setPin("");
         await qc.invalidateQueries({ queryKey: trpc.cnc.job.queryKey({ id: job.id }) });
-        await qc.invalidateQueries({ queryKey: trpc.cnc.recent.queryKey() });
+        await qc.invalidateQueries({ queryKey: trpc.cnc.mine.queryKey() });
       },
     }),
   );
   const expires = job.expiresAt ? new Date(job.expiresAt).toLocaleDateString() : null;
+  const locked = settings?.canChange === false;
   return (
     <div className="cnc-keep">
-      <label className="cnc-check">
-        <input type="checkbox" checked={job.keepForever} disabled={m.isPending} onChange={(e) => m.mutate({ id: job.id, keep: e.target.checked })} />
-        <span>Keep this part forever</span>
-      </label>
-      <p className="muted cnc-small">
-        {job.keepForever ? "It won't be deleted." : expires ? `Otherwise it is deleted on ${expires}.` : "Otherwise it is deleted automatically after a while."}
+      <p>
+        <strong>{job.keepForever ? "Kept forever." : "Keep this part forever?"}</strong>{" "}
+        <span className="muted cnc-small">
+          {job.keepForever ? "It won't be deleted." : expires ? `Otherwise it is deleted on ${expires}.` : "Otherwise it is deleted automatically after a while."}
+        </span>
       </p>
+      {locked ? (
+        <p className="muted cnc-small">Keeping parts is switched off until a mentor sets the PIN on the server.</p>
+      ) : (
+        <form
+          className="cnc-keep-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (pin) m.mutate({ id: job.id, keep: !job.keepForever, pin });
+          }}
+        >
+          <label htmlFor="cnc-keep-pin">Mentor PIN</label>
+          <input id="cnc-keep-pin" type="password" autoComplete="off" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value)} disabled={m.isPending} />
+          <button type="submit" disabled={!pin || m.isPending}>
+            {job.keepForever ? "Stop keeping it" : "Keep it forever"}
+          </button>
+        </form>
+      )}
       {m.error && (
         <p className="cnc-error" role="alert">
-          {m.error.message}
+          {friendlyError(m.error)}
         </p>
       )}
     </div>
@@ -117,7 +153,7 @@ export function ResultView({ job }: { job: CncJob }) {
               <dd>{stock.kind === "tube" ? `${fmtIn(stock.x)} in` : `${fmtIn(stock.x)} × ${fmtIn(stock.y)} × ${fmtIn(stock.z)} in`}</dd>
             </div>
           )}
-          {job.programs.length > 0 && <div><dt>Run time</dt><dd>about {fmtMinutes(totalMin)}</dd></div>}
+          {job.programs.length > 0 && <div><dt>Run time</dt><dd>{runTimeText(totalMin)}</dd></div>}
           {job.part && <div><dt>Part size</dt><dd>{job.part.size.map((v) => fmtIn(v, 2)).join(" × ")} in</dd></div>}
         </dl>
       </div>
@@ -127,17 +163,21 @@ export function ResultView({ job }: { job: CncJob }) {
         <FindingsList findings={job.findings} />
       </div>
 
-      {job.part && job.part.kind !== "unknown" && (
-      <div className="cnc-images">
-        <figure className="card cnc-fig">
-          <img src={job.urls.iso} alt="3D view of the part" onError={(e) => (e.currentTarget.style.display = "none")} />
-          <figcaption>3D view</figcaption>
-        </figure>
-        <figure className="card cnc-fig">
-          <img src={job.urls.top} alt="Top view of the part" onError={(e) => (e.currentTarget.style.display = "none")} />
-          <figcaption>Top view</figcaption>
-        </figure>
-      </div>
+      {(job.urls.iso || job.urls.top) && (
+        <div className="cnc-images">
+          {job.urls.iso && (
+            <figure className="card cnc-fig">
+              <img src={job.urls.iso} alt="3D view of the part" />
+              <figcaption>3D view</figcaption>
+            </figure>
+          )}
+          {job.urls.top && (
+            <figure className="card cnc-fig">
+              <img src={job.urls.top} alt="Top view of the part" />
+              <figcaption>Top view</figcaption>
+            </figure>
+          )}
+        </div>
       )}
 
       {preview && (
@@ -164,7 +204,7 @@ export function ResultView({ job }: { job: CncJob }) {
               <li key={p.filename}>
                 <div>
                   <strong>{p.setup === "plate" ? "G-code" : `G-code: ${p.setup} face`}</strong>
-                  <span className="muted cnc-small"> {p.filename}, about {fmtMinutes(p.stats.minutes)}, deepest Z {fmtIn(p.stats.minZ)} in</span>
+                  <span className="muted cnc-small"> {p.filename}, {runTimeText(p.stats.minutes)}, deepest Z {fmtIn(p.stats.minZ)} in</span>
                   {p.setupNotes.length > 0 && (
                     <ul className="cnc-notes">
                       {p.setupNotes.map((n, i) => (
@@ -186,9 +226,11 @@ export function ResultView({ job }: { job: CncJob }) {
         <a className="button primary" href={job.urls.spec} download>
           Spec sheet (PDF)
         </a>
-        <a className="button" href={job.urls.input} download>
-          Your STEP file
-        </a>
+        {job.urls.input && (
+          <a className="button" href={job.urls.input} download>
+            Your STEP file
+          </a>
+        )}
         <p className="muted cnc-small">Print the spec sheet and keep it at the machine. It has the setup and safety checklist.</p>
         <KeepForever job={job} />
         <ShareLink path={job.urls.share} />

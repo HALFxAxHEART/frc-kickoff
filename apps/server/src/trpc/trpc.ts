@@ -2,7 +2,21 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import type { Context } from "./context";
 import { NotFoundError, ValidationError } from "../lib/errors";
 
-const t = initTRPC.context<Context>().create();
+/** What a visitor sees for any server-side failure. The real error goes to the log and GlitchTip (see onError in index.ts). */
+export const SERVER_PROBLEM_TEXT = "The server had a problem. Try again in a minute.";
+
+const t = initTRPC.context<Context>().create({
+  // Never send raw database / SQL / file path text (or a stack) to a browser: anything that is not a
+  // client mistake (bad input, not found, forbidden, rate limit) becomes one fixed sentence.
+  errorFormatter({ shape, error }) {
+    const clientFault = error.code === "BAD_REQUEST" || error.code === "NOT_FOUND" || error.code === "FORBIDDEN" || error.code === "UNAUTHORIZED" || error.code === "TOO_MANY_REQUESTS" || error.code === "PARSE_ERROR";
+    return {
+      ...shape,
+      message: clientFault ? shape.message : SERVER_PROBLEM_TEXT,
+      data: { ...shape.data, stack: undefined },
+    };
+  },
+});
 
 export const router = t.router;
 
