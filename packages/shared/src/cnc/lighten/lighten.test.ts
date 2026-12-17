@@ -271,3 +271,19 @@ describe("tube generator", () => {
     }
   });
 });
+
+describe("vendor tube presets", () => {
+  test("every preset builds a valid tube on 2x1 without errors, and says what is unverified", async () => {
+    const { VENDOR_TUBES, vendorTubeFaces } = await import("./vendorTubes");
+    for (const v of VENDOR_TUBES) {
+      expect(v.sources.length).toBeGreaterThan(0);
+      expect(v.measured || v.unverified.length > 0).toBe(true);
+      const base = defaultTubeSpec("2x1", 30);
+      const spec = { ...base, faces: vendorTubeFaces(v.id, base) };
+      expect(tubeSpecSchema.safeParse(spec).success).toBe(true);
+      const res = buildTube(spec);
+      expect(errors(res)).toEqual([]);
+      expect(res.faces.length).toBe(4);
+    }
+  });
+});
