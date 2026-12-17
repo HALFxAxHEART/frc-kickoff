@@ -5,6 +5,7 @@ import { designMatricesRouter } from "./routers/design-matrices";
 import { conceptsRouter } from "./routers/concepts";
 import { kickoffRouter } from "./routers/kickoff";
 import { wiringRouter } from "./routers/wiring";
+import { cncRouter } from "../cnc/router";
 
 export const appRouter = router({
   game: gameRouter,
@@ -13,6 +14,7 @@ export const appRouter = router({
   concepts: conceptsRouter,
   kickoff: kickoffRouter,
   wiring: wiringRouter,
+  cnc: cncRouter,
 });
 
 export type AppRouter = typeof appRouter;
