@@ -4,7 +4,7 @@ import {
   DEFAULT_FIT_OFFSETS,
   type FitOffsets,
 } from "@frckickoff/shared";
-import { camSummarySchema, checkSchema, fitOffsetsSchema, type CamSummary, type JobStatus, type StoredCheck } from "./model";
+import { camSummarySchema, checkSchema, fitOffsetsSchema, speedSchema, type SpeedSettings, type CamSummary, type JobStatus, type StoredCheck } from "./model";
 import { parseJson } from "./json";
 
 export type JobRow = typeof schema.cncJobs.$inferSelect;
@@ -86,16 +86,16 @@ export function readCamSummary(row: JobRow): CamSummary | null {
   return row.camSummary == null ? null : camSummarySchema.parse(parseJson(row.camSummary));
 }
 
-export async function getSettings(): Promise<{ fitOffsets: FitOffsets; updatedAt: Date | null; updatedBy: string }> {
+export async function getSettings(): Promise<{ fitOffsets: FitOffsets; speed: SpeedSettings; updatedAt: Date | null; updatedBy: string }> {
   const [row] = await db.select().from(schema.cncSettings).where(eq(schema.cncSettings.id, 1));
-  if (!row) return { fitOffsets: DEFAULT_FIT_OFFSETS, updatedAt: null, updatedBy: "" };
-  return { fitOffsets: fitOffsetsSchema.parse(parseJson(row.fitOffsets)), updatedAt: row.updatedAt, updatedBy: row.updatedBy };
+  if (!row) return { fitOffsets: DEFAULT_FIT_OFFSETS, speed: {}, updatedAt: null, updatedBy: "" };
+  return { fitOffsets: fitOffsetsSchema.parse(parseJson(row.fitOffsets)), speed: speedSchema.parse(parseJson(row.speed)), updatedAt: row.updatedAt, updatedBy: row.updatedBy };
 }
 
-export async function saveSettings(fitOffsets: FitOffsets, updatedBy: string): Promise<void> {
+export async function saveSettings(fitOffsets: FitOffsets, speed: SpeedSettings, updatedBy: string): Promise<void> {
   const now = new Date();
   await db
     .insert(schema.cncSettings)
-    .values({ id: 1, fitOffsets, updatedAt: now, updatedBy })
-    .onConflictDoUpdate({ target: schema.cncSettings.id, set: { fitOffsets, updatedAt: now, updatedBy } });
+    .values({ id: 1, fitOffsets, speed, updatedAt: now, updatedBy })
+    .onConflictDoUpdate({ target: schema.cncSettings.id, set: { fitOffsets, speed, updatedAt: now, updatedBy } });
 }

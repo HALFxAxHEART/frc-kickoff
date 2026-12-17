@@ -1,0 +1,1 @@
+ALTER TABLE "cnc_settings" ADD COLUMN "speed" jsonb DEFAULT '{}'::jsonb NOT NULL;

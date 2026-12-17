@@ -6,3 +6,5 @@ export { checkPart, checkPartWith, verdictOf } from "./rules";
 export { generateCam, generateCamPlan, sheetSizeFor } from "./cam";
 export type { CamPlan } from "./cam";
 export type { ProgramSpec, ThroughRegion } from "./verify/spec";
+export { buildCoupons, couponJson, FIT_STEPS } from "./cam/testCoupon";
+export type { Coupon, CouponFeature } from "./cam/testCoupon";

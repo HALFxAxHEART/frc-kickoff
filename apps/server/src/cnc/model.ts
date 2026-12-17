@@ -3,6 +3,7 @@ import {
   DEFAULT_FIT_OFFSETS,
   materialIdSchema,
   point2Schema,
+  SPEED_SCALE_LIMITS,
   type FitOffsets,
 } from "@frckickoff/shared";
 
@@ -10,6 +11,14 @@ import {
 export const FIT_LIMIT = 0.02;
 const fit = z.number().min(-FIT_LIMIT).max(FIT_LIMIT);
 export const fitOffsetsSchema = z.object({ boltHole: fit, bearingBore: fit, hexBore: fit, maxSpline: fit });
+
+const scale = (range: readonly [number, number]) => z.number().min(range[0]).max(range[1]);
+/** Speed overrides per material, from the /cnc settings (after the scrap test). Missing material = 100 %. */
+export const speedSchema = z.partialRecord(
+  materialIdSchema,
+  z.object({ feedScale: scale(SPEED_SCALE_LIMITS.feed), docScale: scale(SPEED_SCALE_LIMITS.doc) }),
+);
+export type SpeedSettings = z.infer<typeof speedSchema>;
 
 export const findingSchema = z.object({
   code: z.string(),
@@ -62,6 +71,8 @@ export const camSummarySchema = z.object({
   programs: z.array(programSummarySchema),
   preview: z.array(previewSchema),
   fits: fitOffsetsSchema,
+  /** the speed scales the job was cut with (older jobs have none) */
+  speed: speedSchema.default({}),
 });
 export type CamSummary = z.infer<typeof camSummarySchema>;
 

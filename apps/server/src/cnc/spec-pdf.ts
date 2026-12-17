@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import type { GeometryReport, MaterialId, Point2, ToolpathPreview, Verdict } from "@frckickoff/shared";
-import { FEEDS } from "./feeds";
+import { feedRow } from "./feeds";
 import { MATERIAL_LABELS, type CamSummary, type StoredCheck } from "./model";
 
 /** Spec sheet PDF, pure JS (pdf-lib, standard fonts, no browser). Designed to read in black and white. */
@@ -329,7 +329,7 @@ export async function buildSpecPdf(input: SpecInput): Promise<Uint8Array> {
       sheet.para(item, { x: M + 16, size: 10, gap: 3 });
     }
 
-    const feed = FEEDS[input.material];
+    const feed = feedRow(input.material, cam.speed);
     if (feed.note) {
       sheet.y -= 2;
       sheet.para(`Material note: ${feed.note}`, { size: 10, font: bold });
@@ -356,6 +356,12 @@ export async function buildSpecPdf(input: SpecInput): Promise<Uint8Array> {
 
     sheet.heading("Feeds and speeds used");
     sheet.para(`Spindle ${feed.rpm} rpm. Cutting feed ${feed.feedIpm} ipm, ramp and helix feed ${feed.rampIpm} ipm, depth per pass ${fmtIn(feed.docIn)} in.`, { size: 10, gap: 3 });
+    if (feed.feedScale !== 1 || feed.docScale !== 1) {
+      sheet.para(
+        `Speed scale: feed x${feed.feedScale}, depth x${feed.docScale}, set by the team after the scrap test. The numbers above already include it.`,
+        { size: 10, font: bold, gap: 3 },
+      );
+    }
     sheet.para("These are starting values, verify on scrap. Listen to the cut: if it squeals, chatters or packs chips, stop and slow down.", { size: 10, font: bold, gap: 3 });
     sheet.para(`Sources: ${feed.source}.`, { size: 8.5, color: GREY });
     if (cam.fits.boltHole || cam.fits.bearingBore || cam.fits.hexBore || cam.fits.maxSpline) {

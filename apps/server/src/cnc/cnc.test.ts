@@ -10,7 +10,9 @@ import { dataRoot, isJobId, jobDir, jobFile, sanitizeDisplay, sanitizeJobName } 
 import { defaultUploadDeps, handleUpload, looksLikeStep, type UploadDeps } from "./upload";
 import { RateLimiter, clientIp } from "./rate-limit";
 import { JobQueue } from "./queue";
-import { processJob } from "./pipeline";
+import { processJob, verdictOf } from "./pipeline";
+import { feedRow } from "./feeds";
+import { DEFAULT_FIT_OFFSETS, speedSchema } from "./model";
 import { recoverJobs } from "./service";
 import { runRetention } from "./retention";
 import { expiryFor } from "./retention-policy";
@@ -195,6 +197,43 @@ describe("pipeline", () => {
     expect(repo.readCheck(row as repo.JobRow)?.findings.length).toBeGreaterThan(0);
     expect((await readdir(jobDir(id))).some((n) => n.endsWith(".ngc"))).toBe(false);
   });
+  test("the stored verdict always matches the listed findings (an error means can't machine)", async () => {
+    for (const marker of ["plate-simple", "plate-pocketed", "not-machinable-side-hole", "unreadable", "tube-2x1"]) {
+      const id = await newJob(marker);
+      await processJob(id, { geometry: { queueDir, pollMs: 20, timeoutMs: 5000 } });
+      const row = (await repo.getJob(id)) as repo.JobRow;
+      const check = repo.readCheck(row);
+      if (!check) throw new Error(`${marker}: no stored check`);
+      expect(row.verdict).toBe(verdictOf(check.findings));
+      expect(row.verdict).toBe(check.verdict);
+      if (check.findings.some((f) => f.severity === "error")) {
+        expect(row.verdict).toBe("cannot_machine");
+        expect((await readdir(jobDir(id))).some((n) => n.endsWith(".ngc"))).toBe(false);
+      }
+    }
+  }, 60_000);
+  test("speed settings: saved, used by the CAM, stored with the job, and printed on the sheet", async () => {
+    await repo.saveSettings(DEFAULT_FIT_OFFSETS, { al6061: { feedScale: 1.25, docScale: 1 } }, "test");
+    try {
+      expect((await repo.getSettings()).speed).toEqual({ al6061: { feedScale: 1.25, docScale: 1 } });
+      const id = await newJob("plate-simple");
+      await processJob(id, { geometry: { queueDir, pollMs: 20, timeoutMs: 5000 } });
+      const row = (await repo.getJob(id)) as repo.JobRow;
+      const cam = repo.readCamSummary(row);
+      expect(cam?.speed).toEqual({ al6061: { feedScale: 1.25, docScale: 1 } });
+      expect(feedRow("al6061", cam?.speed).feedIpm).toBe(30);
+      const ngc = (await readdir(jobDir(id))).find((n) => n.endsWith(".ngc"));
+      expect(ngc).toBeTruthy();
+      expect(await readFile(jobFile(id, ngc as string), "utf8")).toContain("F30");
+    } finally {
+      await repo.saveSettings(DEFAULT_FIT_OFFSETS, {}, "test");
+    }
+  }, 60_000);
+  test("speed settings outside the limits are refused", () => {
+    expect(speedSchema.safeParse({ al6061: { feedScale: 0.4, docScale: 1 } }).success).toBe(false);
+    expect(speedSchema.safeParse({ al6061: { feedScale: 1, docScale: 1.6 } }).success).toBe(false);
+    expect(speedSchema.safeParse({ al6061: { feedScale: 1.6, docScale: 0.5 } }).success).toBe(true);
+  });
   test("a part that can't be machined gets no G-code but still gets a sheet", async () => {
     const id = await newJob("not-machinable-side-hole");
     await processJob(id, { geometry: { queueDir, pollMs: 20, timeoutMs: 5000 } });
@@ -255,7 +294,7 @@ describe("pipeline", () => {
     expect(seen).not.toContain(finished);
     expect((await repo.getJob(stuck))?.status).toBe("done");
     expect((await repo.getJob(queued))?.status).toBe("done");
-  });
+  }, 60_000);
 });
 
 describe("retention", () => {

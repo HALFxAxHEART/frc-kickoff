@@ -73,13 +73,15 @@ async function runJob(id: string, opts: PipelineOptions, now: () => Date): Promi
   const check: CheckResult = checkPart(report, material);
   let cam: CamResult | null = null;
   let findings: Finding[] = check.findings;
-  let verdict: Verdict = check.verdict;
+  // The verdict is always derived from the findings that are listed, so a banner can never disagree with them.
+  let verdict: Verdict = verdictOf(findings);
   const settings = await repo.getSettings();
 
-  if (check.verdict !== "cannot_machine") {
+  if (verdict !== "cannot_machine") {
     const options: CamOptions = {
       material,
       fits: settings.fitOffsets,
+      speed: settings.speed,
       spotSmallHoles: true,
       jobName: sanitizeJobName(job.name, "part"),
     };
@@ -121,6 +123,7 @@ async function runJob(id: string, opts: PipelineOptions, now: () => Date): Promi
           programs: programs.map(({ gcode: _gcode, ...rest }) => rest),
           preview: cam.preview,
           fits: settings.fitOffsets,
+          speed: settings.speed,
         }
       : null;
 

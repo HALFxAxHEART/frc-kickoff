@@ -89,7 +89,9 @@ export function ResultView({ job }: { job: CncJob }) {
       </div>
     );
   }
-  const verdict = job.verdict === "pass" || job.verdict === "warnings" || job.verdict === "cannot_machine" ? job.verdict : "cannot_machine";
+  // Any listed error means "can't machine", whatever the stored verdict says: the banner must never disagree with the list.
+  const stored = job.verdict === "pass" || job.verdict === "warnings" || job.verdict === "cannot_machine" ? job.verdict : "cannot_machine";
+  const verdict = job.findings.some((f) => f.severity === "error") ? "cannot_machine" : stored;
   const copy = VERDICT_COPY[verdict];
   const stock = job.stock;
   const totalMin = job.programs.reduce((s, p) => s + p.stats.minutes, 0);

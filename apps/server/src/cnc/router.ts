@@ -1,13 +1,14 @@
 import { z } from "zod";
 import { publicProcedure, router } from "../trpc/trpc";
 import { NotFoundError } from "../lib/errors";
-import { MATERIAL_LABELS, fitOffsetsSchema, type CamSummary, type StoredCheck } from "./model";
+import { MATERIAL_LABELS, fitOffsetsSchema, speedSchema, type CamSummary, type StoredCheck } from "./model";
 import { testCoupons } from "./engine";
 import { isJobId } from "./paths";
 import * as repo from "./repo";
 import { jobQueue } from "./service";
 import { reportSchema } from "@frckickoff/shared";
 import { parseJson } from "./json";
+import { verdictOf } from "./pipeline";
 
 const jobId = z.string().refine(isJobId, "Not a job id");
 
@@ -36,7 +37,8 @@ function jobView(row: repo.JobRow) {
     material: row.material,
     materialLabel: MATERIAL_LABELS[row.material as keyof typeof MATERIAL_LABELS] ?? row.material,
     status: row.status,
-    verdict: row.verdict,
+    // derived from the stored findings, so an error always means "can't machine"
+    verdict: row.verdict == null || check == null ? row.verdict : verdictOf(check.findings),
     error: row.error,
     findings: check?.findings ?? [],
     part: row.report == null ? null : summarizeReport(row.report),
@@ -44,6 +46,7 @@ function jobView(row: repo.JobRow) {
     programs: (cam?.programs ?? []).map((p) => ({ ...p, url: `${base}/${p.filename}` })),
     preview: cam?.preview ?? [],
     fits: cam?.fits ?? null,
+    speed: cam?.speed ?? {},
     keepForever: row.keepForever,
     expiresAt: row.expiresAt,
     urls: {
@@ -85,12 +88,12 @@ export const cncRouter = router({
   settings: router({
     get: publicProcedure.query(async () => {
       const s = await repo.getSettings();
-      return { fitOffsets: s.fitOffsets, updatedAt: s.updatedAt, updatedBy: s.updatedBy };
+      return { fitOffsets: s.fitOffsets, speed: s.speed, updatedAt: s.updatedAt, updatedBy: s.updatedBy };
     }),
     set: publicProcedure
-      .input(z.object({ fitOffsets: fitOffsetsSchema, by: z.string().trim().max(40).default("") }))
+      .input(z.object({ fitOffsets: fitOffsetsSchema, speed: speedSchema.default({}), by: z.string().trim().max(40).default("") }))
       .mutation(async ({ input }) => {
-        await repo.saveSettings(input.fitOffsets, input.by);
+        await repo.saveSettings(input.fitOffsets, input.speed, input.by);
         return repo.getSettings();
       }),
   }),

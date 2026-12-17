@@ -1,6 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { MATERIALS, SPEED_SCALE_LIMITS, type MaterialId } from "@frckickoff/shared";
 import { useTRPC } from "../../lib/trpc";
+
+const MATERIAL_IDS = Object.keys(MATERIALS) as MaterialId[];
+const pct = (x: number): number => Math.round(x * 100);
+const FEED_PCT: readonly [number, number] = [pct(SPEED_SCALE_LIMITS.feed[0]), pct(SPEED_SCALE_LIMITS.feed[1])];
+const DOC_PCT: readonly [number, number] = [pct(SPEED_SCALE_LIMITS.doc[0]), pct(SPEED_SCALE_LIMITS.doc[1])];
+type SpeedText = Record<MaterialId, { feed: string; doc: string }>;
+const inRange = (raw: string, [lo, hi]: readonly [number, number]): boolean => {
+  const n = Number(raw);
+  return raw.trim() !== "" && Number.isFinite(n) && n >= lo && n <= hi;
+};
 
 const FIELDS = [
   { key: "boltHole", label: "Bolt holes (0.201 in etc.)" },
@@ -16,6 +27,7 @@ export function SettingsDrawer({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
   const { data } = useQuery(trpc.cnc.settings.get.queryOptions());
   const [values, setValues] = useState<Record<Key, string> | null>(null);
+  const [speed, setSpeed] = useState<SpeedText | null>(null);
   const [by, setBy] = useState("");
   const first = useRef<HTMLInputElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
@@ -30,6 +42,15 @@ export function SettingsDrawer({ onClose }: { onClose: () => void }) {
       });
     }
   }, [data, values]);
+  useEffect(() => {
+    if (data && !speed) {
+      setSpeed(
+        Object.fromEntries(
+          MATERIAL_IDS.map((id) => [id, { feed: String(pct(data.speed[id]?.feedScale ?? 1)), doc: String(pct(data.speed[id]?.docScale ?? 1)) }]),
+        ) as SpeedText,
+      );
+    }
+  }, [data, speed]);
   useEffect(() => {
     closeBtn.current?.focus();
     const onKey = (e: KeyboardEvent) => {
@@ -48,11 +69,16 @@ export function SettingsDrawer({ onClose }: { onClose: () => void }) {
   const parsed = values && FIELDS.map((f) => ({ key: f.key, n: Number(values[f.key]), raw: values[f.key] }));
   const invalid = parsed?.some((p) => p.raw.trim() === "" || !Number.isFinite(p.n) || Math.abs(p.n) > LIMIT);
 
+  const speedInvalid = speed ? MATERIAL_IDS.some((id) => !inRange(speed[id].feed, FEED_PCT) || !inRange(speed[id].doc, DOC_PCT)) : false;
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!parsed || invalid) return;
+    if (!parsed || !speed || invalid || speedInvalid) return;
     const fit = Object.fromEntries(parsed.map((p) => [p.key, p.n])) as Record<Key, number>;
-    save.mutate({ fitOffsets: fit, by });
+    const speedOut = Object.fromEntries(
+      MATERIAL_IDS.map((id) => [id, { feedScale: Number(speed[id].feed) / 100, docScale: Number(speed[id].doc) / 100 }]),
+    );
+    save.mutate({ fitOffsets: fit, speed: speedOut, by });
   }
 
   return (
@@ -84,14 +110,55 @@ export function SettingsDrawer({ onClose }: { onClose: () => void }) {
               />
             </div>
           ))}
+          <h3 className="cnc-h3">Speeds (after the scrap test)</h3>
+          <p className="muted">
+            The G-code starts slow on purpose. After the first scrap cut sounds good, you can speed up one material here. <strong>Feed</strong> is how fast the bit
+            moves, <strong>depth</strong> is how deep each pass cuts. 100% is the safe starting value. Go up in small steps (110%, 120%), cut scrap again, and
+            listen. The numbers are capped at the safe maximum for the bit, so a high setting may not change anything.
+            Allowed: feed {FEED_PCT[0]}-{FEED_PCT[1]}%, depth {DOC_PCT[0]}-{DOC_PCT[1]}%.
+          </p>
+          {MATERIAL_IDS.map((id) => (
+            <fieldset className="cnc-speed" key={id}>
+              <legend>{MATERIALS[id].label}</legend>
+              <div className="field">
+                <label htmlFor={`speed-feed-${id}`}>Feed %</label>
+                <input
+                  id={`speed-feed-${id}`}
+                  type="number"
+                  step="5"
+                  min={FEED_PCT[0]}
+                  max={FEED_PCT[1]}
+                  inputMode="numeric"
+                  value={speed?.[id].feed ?? ""}
+                  disabled={!speed}
+                  onChange={(e) => setSpeed((v) => (v ? { ...v, [id]: { ...v[id], feed: e.target.value } } : v))}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor={`speed-doc-${id}`}>Depth %</label>
+                <input
+                  id={`speed-doc-${id}`}
+                  type="number"
+                  step="5"
+                  min={DOC_PCT[0]}
+                  max={DOC_PCT[1]}
+                  inputMode="numeric"
+                  value={speed?.[id].doc ?? ""}
+                  disabled={!speed}
+                  onChange={(e) => setSpeed((v) => (v ? { ...v, [id]: { ...v[id], doc: e.target.value } } : v))}
+                />
+              </div>
+            </fieldset>
+          ))}
+          {speedInvalid && <p className="cnc-error" role="alert">Feed must be {FEED_PCT[0]}-{FEED_PCT[1]}% and depth {DOC_PCT[0]}-{DOC_PCT[1]}%.</p>}
           <div className="field">
             <label htmlFor="fit-by">Your name (so we know who changed it)</label>
             <input id="fit-by" type="text" maxLength={40} value={by} onChange={(e) => setBy(e.target.value)} />
           </div>
           {invalid && <p className="cnc-error" role="alert">Each offset must be a number between -{LIMIT} and {LIMIT}.</p>}
           {save.error && <p className="cnc-error" role="alert">{save.error.message}</p>}
-          {save.isSuccess && !save.isPending && <p className="cnc-ok" role="status">Saved. New jobs use these offsets.</p>}
-          <button type="submit" className="primary" disabled={!values || invalid || save.isPending}>{save.isPending ? "Saving…" : "Save offsets"}</button>
+          {save.isSuccess && !save.isPending && <p className="cnc-ok" role="status">Saved. New jobs use these settings.</p>}
+          <button type="submit" className="primary" disabled={!values || !speed || invalid || speedInvalid || save.isPending}>{save.isPending ? "Saving…" : "Save settings"}</button>
         </form>
         {data?.updatedAt && <p className="muted cnc-small">Last changed {new Date(data.updatedAt).toLocaleString()}{data.updatedBy ? ` by ${data.updatedBy}` : ""}.</p>}
       </aside>

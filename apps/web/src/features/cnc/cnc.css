@@ -158,3 +158,6 @@ a.button.primary { background: var(--series-1); border-color: var(--series-1); c
   .cnc-programs a.button { width: 100%; }
   .cnc-wait { flex-direction: column; text-align: center; }
 }
+.cnc-h3 { margin: 22px 0 6px; font-size: 1.05rem; }
+.cnc-speed { border: 1px solid var(--border); border-radius: 8px; margin: 10px 0; padding: 6px 12px 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.cnc-speed legend { padding: 0 6px; font-weight: 600; }

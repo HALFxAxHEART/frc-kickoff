@@ -36,6 +36,8 @@ export const cncJobs = pgTable(
 export const cncSettings = pgTable("cnc_settings", {
   id: integer("id").primaryKey().default(1),
   fitOffsets: jsonb("fit_offsets").notNull(),
+  // per material { feedScale, docScale }, set by the team after the scrap test
+  speed: jsonb("speed").notNull().default({}),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   updatedBy: text("updated_by").notNull().default(""),
 });
