@@ -76,6 +76,7 @@ async function handleCncApi(req: Request, pathname: string, socketIp: string | n
       logger.error("self-test failed", { diff: result.diff });
       void reporter.captureThrottled("selftest", 3_600_000, new Error(`CNC self-test failed: ${result.diff.join("; ").slice(0, 500)}`), { tags: { kind: "selftest" } });
     }
+    logger.info("self-test finished", { ok: result.ok, timingsMs: result.timings ?? {} });
     return new Response(JSON.stringify(result.ok ? { ok: true } : { ok: false, error: "self-test failed" }), { status: result.ok ? 200 : 500, headers: { "content-type": "application/json" } });
   }
   const coupon = /^\/api\/cnc\/test-coupon\/([^/]+)$/.exec(pathname);

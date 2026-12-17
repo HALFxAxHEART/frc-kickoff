@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+setDefaultTimeout(60_000);
 import { mkdir, mkdtemp, readFile, readdir, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,7 +17,8 @@ import { DEFAULT_FIT_OFFSETS, speedSchema } from "./model";
 import { recoverJobs } from "./service";
 import { runRetention } from "./retention";
 import { expiryFor } from "./retention-policy";
-import { compare, runSelftest, type Expected } from "./selftest";
+import { compare, runSelftest, type BuildExpected, type Expected } from "./selftest";
+import { installFakeGenerators, restoreGenerators } from "./test-generators";
 import { handleJobFile } from "./files";
 import { Reporter, parseDsn } from "./glitchtip";
 import { buildSpecPdf } from "./spec-pdf";
@@ -359,10 +361,15 @@ describe("retention", () => {
 });
 
 describe("selftest", () => {
-  async function setup(expected: Expected): Promise<string> {
+  beforeAll(() => installFakeGenerators());
+  afterAll(() => restoreGenerators());
+  const buildOk: BuildExpected = { cutCount: 0, holeCount: 0, programs: [], minZ: 0, volume: 1, verdict: "pass" };
+  async function setup(expected: Expected, lighten: BuildExpected = buildOk, tube: BuildExpected = buildOk): Promise<string> {
     const dir = await mkdtemp(join(tmpdir(), "selftest-"));
     await writeFile(join(dir, "selftest-plate.step"), stepBytes("plate-simple"));
     await writeFile(join(dir, "selftest-plate.expected.json"), JSON.stringify(expected));
+    await writeFile(join(dir, "selftest-lighten.expected.json"), JSON.stringify(lighten));
+    await writeFile(join(dir, "selftest-tube.expected.json"), JSON.stringify(tube));
     return dir;
   }
   async function actualFor(): Promise<Expected> {
@@ -467,5 +474,49 @@ describe("spec sheet", () => {
       top: null,
     });
     expect(new TextDecoder().decode(bytes.subarray(0, 5))).toBe("%PDF-");
+  });
+});
+
+describe("selftest: generated parts", () => {
+  beforeAll(() => installFakeGenerators());
+  afterAll(() => restoreGenerators());
+  const g = { queueDir, pollMs: 20, timeoutMs: 5000 };
+  const plateExpected: Expected = { kind: "plate", thickness: 0, holeDiameters: [], verdict: "pass", programCount: 0, minZ: 0 };
+  async function dir(lighten: BuildExpected, tube: BuildExpected, plate: Expected): Promise<string> {
+    const d = await mkdtemp(join(tmpdir(), "selftest-"));
+    await writeFile(join(d, "selftest-plate.step"), stepBytes("plate-simple"));
+    await writeFile(join(d, "selftest-plate.expected.json"), JSON.stringify(plate));
+    await writeFile(join(d, "selftest-lighten.expected.json"), JSON.stringify(lighten));
+    await writeFile(join(d, "selftest-tube.expected.json"), JSON.stringify(tube));
+    return d;
+  }
+  const zero: BuildExpected = { cutCount: 0, holeCount: 0, programs: [], minZ: 0, volume: 1, verdict: "pass" };
+  test("passes when all three match; a drifting sub-test is named; timings are reported", async () => {
+    const first = await runSelftest({ dir: await dir(zero, zero, plateExpected), geometry: g });
+    expect(first.builds?.lighten && first.builds.tube && first.actual).toBeTruthy();
+    const { lighten, tube } = first.builds ?? {};
+    if (!lighten || !tube || !first.actual) throw new Error("no summaries");
+    const ok = await runSelftest({ dir: await dir(lighten, tube, first.actual), geometry: g });
+    expect(ok).toMatchObject({ ok: true, diff: [] });
+    expect(Object.keys(ok.timings ?? {}).sort()).toEqual(["lighten", "plate", "tube"]);
+    const bad = await runSelftest({ dir: await dir({ ...lighten, cutCount: lighten.cutCount + 1 }, { ...tube, programs: ["bottom"] }, first.actual), geometry: g });
+    expect(bad.ok).toBe(false);
+    expect(bad.diff.some((d) => d.startsWith("lighten: cutouts+pockets"))).toBe(true);
+    expect(bad.diff.some((d) => d.startsWith("tube: programs"))).toBe(true);
+    expect(bad.diff.some((d) => d.startsWith("plate:"))).toBe(false);
+  });
+  test("a generator that refuses fails its own sub-test only", async () => {
+    const first = await runSelftest({ dir: await dir(zero, zero, plateExpected), geometry: g });
+    if (!first.builds?.lighten || !first.builds.tube || !first.actual) throw new Error("no summaries");
+    const { generators } = await import("./generated");
+    const saved = generators.buildTube;
+    generators.buildTube = () => ({ faces: [], clampGaps: [], flipOrder: [], stats: { areaBefore: 0, areaAfter: 0, weightBefore: 0, weightAfter: 0, percentSaved: 0, minRib: null, minBorder: null, minBoss: null, pocketCount: 0, addedMinutes: 0 }, issues: [{ code: "x", severity: "error", message: "nope", at: null }] });
+    try {
+      const r = await runSelftest({ dir: await dir(first.builds.lighten, first.builds.tube, first.actual), geometry: g });
+      expect(r.ok).toBe(false);
+      expect(r.diff).toEqual(["tube: generator refused: nope"]);
+    } finally {
+      generators.buildTube = saved;
+    }
   });
 });

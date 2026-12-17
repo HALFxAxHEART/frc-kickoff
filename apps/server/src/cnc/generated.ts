@@ -13,7 +13,10 @@ import {
   buildPlatePockets,
   buildRequestSchema,
   buildRequestSegments,
+  autoLayout,
   buildTube,
+  defaultClampX,
+  defaultPlateParams,
   lightenSourceFromReport,
   plateBuildRequest,
   reportSchema,
@@ -30,6 +33,9 @@ import * as repo from "./repo";
 import { runRetentionSoon, storedBytes, quotaBytes } from "./retention";
 
 const logger = createLogger("cnc-generated");
+
+/** The generator functions (packages/shared). A table, so tests can swap them at this one boundary. */
+export const generators = { lightenSourceFromReport, defaultPlateParams, autoLayout, buildPlatePockets, plateBuildRequest, defaultClampX, buildTube, tubeBuildRequest };
 
 /** Plate / tube generation runs on the main thread; only a couple at a time so a flood can't stall the site. */
 const GENERATING_MAX = 2;
@@ -72,7 +78,7 @@ async function loadSource(id: string): Promise<{ row: repo.JobRow; source: Light
   const parsed = reportSchema.safeParse(row.report == null ? null : parseJson(row.report));
   if (!parsed.success) throw bad("That part has no readable result, so it can't be lightened. Upload it again.");
   const material = row.material as MaterialId;
-  const made = lightenSourceFromReport({ id: row.id, name: row.name, material }, parsed.data);
+  const made = generators.lightenSourceFromReport({ id: row.id, name: row.name, material }, parsed.data);
   if ("error" in made) throw bad(made.error);
   return { row, source: made, report: parsed.data };
 }
@@ -183,14 +189,14 @@ function firstError(issues: { severity: string; message: string }[]): string | n
 export async function submitLighten(ip: string, input: { spec: PlateLightenSpec; name?: string | undefined }, deps: AdmissionDeps = getAdmissionDeps()): Promise<{ id: string; reused?: true }> {
   return admitAndStore(ip, deps, async () => {
     const { row, source } = await loadSource(input.spec.sourceJobId);
-    const result = buildPlatePockets(source, input.spec.params, input.spec.layout);
+    const result = generators.buildPlatePockets(source, input.spec.params, input.spec.layout);
     const error = firstError(result.issues);
     if (error) throw bad(error);
     if (result.pockets.length === 0) throw bad("That pattern doesn't cut anything. Change the settings so some pockets appear.");
     return {
       name: sanitizeDisplay(input.name ?? "", 80) || sanitizeDisplay(`${row.name} lightened`, 80),
       material: row.material as MaterialId,
-      build: plateBuildRequest(result),
+      build: generators.plateBuildRequest(result),
       origin: { kind: "lighten", spec: input.spec, stats: result.stats },
       sourceJobId: row.id,
       base: row,
@@ -202,13 +208,13 @@ export async function submitLighten(ip: string, input: { spec: PlateLightenSpec;
 /** cnc.tube.submit */
 export async function submitTube(ip: string, input: { spec: TubeSpec }, deps: AdmissionDeps = getAdmissionDeps()): Promise<{ id: string; reused?: true }> {
   return admitAndStore(ip, deps, async () => {
-    const result = buildTube(input.spec);
+    const result = generators.buildTube(input.spec);
     const error = firstError(result.issues);
     if (error) throw bad(error);
     return {
       name: sanitizeDisplay(input.spec.name, 80) || "tube",
       material: "al6061_tube",
-      build: tubeBuildRequest(input.spec, result),
+      build: generators.tubeBuildRequest(input.spec, result),
       origin: { kind: "tube", spec: input.spec, stats: result.stats, flipOrder: result.flipOrder },
       sourceJobId: null,
       base: null,
