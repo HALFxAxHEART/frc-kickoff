@@ -3,6 +3,7 @@ import { createLogger } from "../lib/logger";
 import type { CamReply, CamRequest } from "./cam-protocol";
 import { GeometryError } from "./geometry";
 import { setCouponMemo, type TestCoupon } from "./coupon";
+import type { SpecInput } from "./spec-pdf";
 
 const logger = createLogger("cnc-cam");
 
@@ -40,6 +41,14 @@ export async function generateCamInWorker(report: GeometryReport, options: CamOp
   if (!reply.ok) throw new Error(`G-code generator failed: ${reply.error}`);
   if (!("cam" in reply)) throw new Error("CAM worker sent the wrong kind of answer");
   return reply.cam;
+}
+
+/** The spec sheet PDF in a worker thread with a time limit (a 300-hole part takes seconds of pure CPU in pdf-lib). */
+export async function buildSpecPdfInWorker(input: SpecInput, timeoutMs: number = CAM_TIMEOUT_MS): Promise<Uint8Array> {
+  const reply = await runOnce({ kind: "pdf", input }, timeoutMs);
+  if (!reply.ok) throw new Error(`Spec sheet failed: ${reply.error}`);
+  if (!("pdf" in reply)) throw new Error("CAM worker sent the wrong kind of answer");
+  return reply.pdf;
 }
 
 /** Build the test coupons once, off the main thread, so the first /cnc visit after boot doesn't stall the site. */

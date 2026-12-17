@@ -11,14 +11,13 @@ import {
 } from "@frckickoff/shared";
 import { createLogger } from "../lib/logger";
 import { checkPart } from "./engine";
-import { generateCamInWorker } from "./cam-runner";
+import { buildSpecPdfInWorker, generateCamInWorker } from "./cam-runner";
 import { analyzeStep, GeometryError, MAX_PNG_BYTES, type GeometryOptions } from "./geometry";
 import { reporter } from "./glitchtip";
 import { FIXED_FILES, jobDir, jobFile, sanitizeJobName } from "./paths";
 import { expiryFor } from "./retention-policy";
 import * as repo from "./repo";
 import { settingsKey, type CamSummary } from "./model";
-import { buildSpecPdf } from "./spec-pdf";
 
 const logger = createLogger("cnc-pipeline");
 
@@ -151,7 +150,7 @@ async function runJob(id: string, opts: PipelineOptions, now: () => Date): Promi
       : null;
 
   const stored = { verdict, findings };
-  const pdf = await buildSpecPdf({
+  const pdf = await buildSpecPdfInWorker({
     jobName: job.name,
     displayFilename: job.filename,
     material,
@@ -161,7 +160,7 @@ async function runJob(id: string, opts: PipelineOptions, now: () => Date): Promi
     cam: camSummary,
     iso,
     top,
-  });
+  }, opts.camTimeoutMs);
   await writeFile(jobFile(id, FIXED_FILES.spec, opts.root), pdf);
 
   await repo.finishJob(id, { verdict, report, check: stored, camSummary, expiresAt: expiryFor(verdict, now()), settingsKey: settingsKey(settings.fitOffsets, settings.speed) });
