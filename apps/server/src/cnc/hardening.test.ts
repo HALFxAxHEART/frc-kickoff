@@ -92,6 +92,27 @@ describe("H1: settings and keep-forever need the mentor PIN", () => {
     t = 601_000;
     await g.verify("right-pin", "2.2.2.2");
   });
+  test("parallel guesses can't skip the lockout: at most 1 check per IP runs, and only 5 are ever counted", async () => {
+    const hash = await Bun.password.hash("right-pin", { algorithm: "argon2id", memoryCost: 1024, timeCost: 1 });
+    const g = new PinGuard(hash);
+    const results = await Promise.allSettled(Array.from({ length: 200 }, () => g.verify("nope", "4.4.4.4")));
+    const codes = results.map((r) => (r.status === "rejected" ? (r.reason as { code?: string }).code : "OK"));
+    expect(codes.filter((c) => c === "FORBIDDEN").length).toBe(1);
+    expect(codes.filter((c) => c === "TOO_MANY_REQUESTS").length).toBe(199);
+    for (let i = 0; i < 4; i++) await expect(g.verify("nope", "4.4.4.4")).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(g.verify("right-pin", "4.4.4.4")).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+  });
+  test("many IPs together hit the site-wide wrong-PIN limit", async () => {
+    const hash = await Bun.password.hash("right-pin", { algorithm: "argon2id", memoryCost: 1024, timeCost: 1 });
+    const g = new PinGuard(hash);
+    for (let i = 0; i < 30; i++) await expect(g.verify("nope", `5.5.5.${i}`)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(g.verify("right-pin", "6.6.6.6")).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+  });
+  test("a right PIN does not use up the allowance", async () => {
+    const hash = await Bun.password.hash("right-pin", { algorithm: "argon2id", memoryCost: 1024, timeCost: 1 });
+    const g = new PinGuard(hash);
+    for (let i = 0; i < 10; i++) await g.verify("right-pin", "7.7.7.7");
+  });
   test("the real anonymous repro from the review is now refused and changes nothing", async () => {
     const before = await repo.getSettings();
     const attack = { fitOffsets: { boltHole: 0.02, bearingBore: -0.02, hexBore: 0.02, maxSpline: 0.02 }, speed: { al6061: { feedScale: 1.6, docScale: 1.5 } }, by: "anon" };

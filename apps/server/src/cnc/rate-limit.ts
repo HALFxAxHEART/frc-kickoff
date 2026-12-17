@@ -30,6 +30,12 @@ export class RateLimiter {
     if (this.hits.size > 5000) this.prune(t);
   }
 
+  /** Takes back the newest recorded attempt (used when a reserved attempt turned out fine). */
+  refund(key: string): void {
+    const list = this.hits.get(key);
+    if (list && list.length > 0) list.pop();
+  }
+
   /** Records an attempt and returns true when it is allowed. */
   allow(key: string): boolean {
     if (!this.peek(key)) return false;
