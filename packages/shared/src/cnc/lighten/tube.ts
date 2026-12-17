@@ -5,11 +5,11 @@
  * edge, seen from outside. faceWidth = width for top/bottom, height for front/back.
  *
  * Rules:
- *  - usable x = [max(startOffset, MACHINE.tubeKeepOutStart), length - max(endOffset, MACHINE.tubeKeepOutEnd)] minus the
- *    clamp gaps [cx - MACHINE.tubeClampReach, cx + MACHINE.tubeClampReach].
- *  - Round / slot / triangle features lie wholly inside a usable stretch; grid holes are judged by their centre (the
- *    same way the CAM judges a hole), strictly outside every gap (the CAM flags |x - cx| <= reach).
- *  - Within each stretch the pattern is centred so it looks deliberate. Grid holes sit exactly on x = k x 0.5, rows
+ *  - usable x = [max(startOffset, MACHINE.tubeKeepOutStart), length - max(endOffset, MACHINE.tubeKeepOutEnd)]. The side
+ *    clamps press on the tube's sides and nothing stands above the top face, so there are NO clamp no-cut gaps (phase 7);
+ *    clampX is a setup note only.
+ *  - Round / slot / triangle features lie wholly inside the usable range.
+ *  - The pattern is centred in the range so it looks deliberate. Grid holes sit exactly on x = k x 0.5, rows
  *    centred across the face on 0.5 spacing.
  *  - Nothing nearer than edgeMargin to a face edge (the tube's corners are rounded), webs >= LIGHTEN_MIN.rib.
  */
@@ -69,32 +69,27 @@ function usableRange(length: number, f: TubeFaceSpec): [number, number] {
 }
 
 /**
- * Clamp positions. Rules (the jig fixes the first two, the rest is the generator's choice):
+ * Clamp positions (a setup note only; the clamps press the tube's sides). Rules (the jig fixes the first two):
  *  - centres are ODD whole inches (clamp plates bolt to inserts at cx +- 2),
  *  - 2 clamps up to 24 in of tube, 3 beyond,
- *  - aim at the balanced spots (1/4 and 3/4 of the length; 1/6, 1/2, 5/6 for three), then slide each clamp (odd inch, within
- *    3 in of its aim, 1 in from the ends, 8 in from the previous clamp) to the place where its +-3 in gap covers the least
- *    usable pattern on the faces (summed over the faces), ties to the closest to the aim.
+ *  - at the balanced spots (1/4 and 3/4 of the length; 1/6, 1/2, 5/6 for three), moved to the nearest odd inch that is
+ *    1 in from the ends and CLAMP_GAP_MIN from the previous clamp.
  */
-export function defaultClampX(length: number, faces: TubeFaceSpec[]): number[] {
+export function defaultClampX(length: number, _faces?: TubeFaceSpec[]): number[] {
   const n = length <= 24 ? 2 : 3;
   const aims = n === 2 ? [length / 4, (3 * length) / 4] : [length / 6, length / 2, (5 * length) / 6];
-  const ranges = faces.length > 0 ? faces.map((f) => usableRange(length, f)) : [[MACHINE.tubeKeepOutStart, length - MACHINE.tubeKeepOutEnd] as [number, number]];
-  const loss = (cx: number): number => ranges.reduce((s, [a, b]) => s + Math.max(0, Math.min(b, cx + MACHINE.tubeClampReach) - Math.max(a, cx - MACHINE.tubeClampReach)), 0);
   const out: number[] = [];
   for (const aim of aims) {
     const prev = out[out.length - 1];
-    const lo = Math.max(1, Math.ceil(aim - 3), prev === undefined ? 1 : prev + CLAMP_GAP_MIN);
-    const hi = Math.min(Math.floor(length - 1), Math.floor(aim + 3));
-    let best: { cx: number; loss: number; d: number } | null = null;
+    const lo = Math.max(1, prev === undefined ? 1 : prev + CLAMP_GAP_MIN);
+    const hi = Math.max(1, Math.floor(length - 1));
+    let best: number | null = null;
     for (let cx = lo; cx <= hi; cx++) {
       if (cx % 2 === 0) continue;
-      const cand = { cx, loss: loss(cx), d: Math.abs(cx - aim) };
-      if (best === null || cand.loss < best.loss - 1e-9 || (Math.abs(cand.loss - best.loss) <= 1e-9 && cand.d < best.d)) best = cand;
+      if (best === null || Math.abs(cx - aim) < Math.abs(best - aim)) best = cx;
     }
-    if (best) out.push(best.cx);
+    if (best !== null) out.push(best);
     else {
-      // no odd inch in the window (very short tube): nearest odd inch after the previous clamp, inside the tube
       let cx = Math.max(1, Math.round(aim));
       if (cx % 2 === 0) cx += 1;
       out.push(Math.min(Math.max(1, Math.floor(length)), prev === undefined ? cx : Math.max(cx, prev + 2)));
@@ -116,23 +111,6 @@ interface FaceBuild {
   area: number;
 }
 
-/** Stretches of [a, b] left after removing the (closed) gaps. */
-function stretches(a: number, b: number, gaps: [number, number][]): [number, number][] {
-  let out: [number, number][] = b > a ? [[a, b]] : [];
-  for (const [g0, g1] of gaps) {
-    const next: [number, number][] = [];
-    for (const [s0, s1] of out) {
-      if (g1 <= s0 || g0 >= s1) next.push([s0, s1]);
-      else {
-        if (g0 > s0) next.push([s0, g0]);
-        if (g1 < s1) next.push([g1, s1]);
-      }
-    }
-    out = next;
-  }
-  return out;
-}
-
 /** How many features of extent `w` at `pitch` fit in a stretch of length `len`, and where the first one's centre is, centred. */
 function fitRun(s0: number, s1: number, w: number, pitch: number): { n: number; first: number } {
   const len = s1 - s0;
@@ -152,7 +130,7 @@ function trussHalfBase(h: number, p: number, rib: number): number | null {
   return u > 0 && u < p ? u : null;
 }
 
-function buildFace(spec: TubeSpec, f: TubeFaceSpec, faceWidth: number, gaps: [number, number][], issues: LightenIssue[]): FaceBuild {
+function buildFace(spec: TubeSpec, f: TubeFaceSpec, faceWidth: number, issues: LightenIssue[]): FaceBuild {
   const out: FaceBuild = { holes: [], loops: [], web: null, area: 0 };
   const face = f.face;
   const [a, b] = usableRange(spec.length, f);
@@ -192,20 +170,18 @@ function buildFace(spec: TubeSpec, f: TubeFaceSpec, faceWidth: number, gaps: [nu
     if (tooWide(`a row of holes (${pat.rows} row${pat.rows === 1 ? "" : "s"})`, (pat.rows - 1) * TUBE_GRID + d)) return out;
     if (webCheck("grid holes", step - d)) return out;
     if (pat.rows > 1 && webCheck("grid rows", TUBE_GRID - d)) return out;
-    const inGap = (x: number): boolean => gaps.some(([g0, g1]) => x > g0 - 1e-9 && x < g1 + 1e-9);
     const first = Math.ceil(a / TUBE_GRID - 1e-9) * TUBE_GRID;
     const count = Math.max(0, Math.floor((b - first) / step + 1e-9) + 1);
     if (!room_for(count * pat.rows)) return out;
     for (let k = 0; k < count; k++) {
       const x = first + k * step;
-      if (inGap(x)) continue;
       for (let r = 0; r < pat.rows; r++) out.holes.push({ center: [round6(x), round6(cy + (r - (pat.rows - 1) / 2) * TUBE_GRID)], diameter: d });
     }
     out.area = out.holes.length * Math.PI * d * d / 4;
     return out;
   }
 
-  const runs = stretches(a, b, gaps);
+  const runs: [number, number][] = b > a ? [[a, b]] : [];
   if (pat.kind === "circles") {
     const d = pat.diameter;
     if (tooWide("a round hole", d)) return out;
@@ -345,15 +321,6 @@ export const buildTube: BuildTube = (spec) => {
   if (s.wall + HEIGHTS.tubeOvercut + TOOL.radius > Math.min(s.width, s.height) / 2) {
     issues.push(issue("cavity_too_small", "error", `The wall is too thick for this tube: the bit goes ${HEIGHTS.tubeOvercut} in past the wall and would cut the far side. Use a bigger tube or a thinner wall.`));
   }
-  // clamp gaps, merged
-  const raw = [...s.clampX].sort((p, q) => p - q).map((cx): [number, number] => [Math.max(0, cx - MACHINE.tubeClampReach), Math.min(s.length, cx + MACHINE.tubeClampReach)]);
-  const clampGaps: [number, number][] = [];
-  for (const g of raw) {
-    const last = clampGaps[clampGaps.length - 1];
-    if (last && g[0] <= last[1]) last[1] = Math.max(last[1], g[1]);
-    else clampGaps.push([g[0], g[1]]);
-  }
-
   const faces: TubeFaceFeatures[] = [];
   const webs: number[] = [];
   const borders: number[] = [];
@@ -364,10 +331,10 @@ export const buildTube: BuildTube = (spec) => {
   const loopsAll: Loop[] = [];
   for (const f of sortTubeFaces(s.faces)) {
     const fw = faceWidthOf(s, f.face);
-    const built = buildFace(s, f, fw, clampGaps, issues);
+    const built = buildFace(s, f, fw, issues);
     if (built.holes.length + built.loops.length === 0) {
       if (!issues.some((i) => i.face === f.face && i.severity === "error")) {
-        issues.push(issue("no_features", "warning", `${f.face} face: no feature fits between the offsets and the clamp gaps, so this face is left uncut.`, null, f.face));
+        issues.push(issue("no_features", "warning", `${f.face} face: no feature fits between the offsets and the ends, so this face is left uncut.`, null, f.face));
       }
       continue;
     }
@@ -418,5 +385,5 @@ export const buildTube: BuildTube = (spec) => {
     pocketCount: count,
     addedMinutes: estimateMinutes(s.wall, holesAll, loopsAll),
   };
-  return { faces, clampGaps, flipOrder, stats, issues };
+  return { faces, clampGaps: [], flipOrder, stats, issues };
 };

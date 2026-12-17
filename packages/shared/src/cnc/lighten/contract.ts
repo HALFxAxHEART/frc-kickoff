@@ -251,8 +251,8 @@ export const tubeSpecSchema = z
     /** faces to pattern, each at most once */
     faces: z.array(tubeFaceSpecSchema).min(1).max(4),
     /**
-     * where the side clamps go, inches from the stop face. The pattern leaves a gap of +-MACHINE.tubeClampReach around
-     * each (the spindle boot can't reach next to a clamp). Default: chosen by the generator (defaultClampX).
+     * where the side clamps go, inches from the stop face. A setup note only: the clamps press the tube's sides and
+     * nothing stands above the top face, so the pattern ignores them. Default: chosen by the generator (defaultClampX).
      */
     clampX: z.array(z.number().min(0).max(47)).min(2).max(3),
   })

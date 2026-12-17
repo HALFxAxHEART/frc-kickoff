@@ -248,10 +248,10 @@ describe("generateCam", () => {
   test("tube: a spec's clamp positions are printed in the setup note, the defaults otherwise", () => {
     const withSpec = generateCamPlan(fixture("tube-2x1.json"), { ...opts("al6061_tube"), clampX: [3, 15, 27] }).result;
     const note = withSpec.programs[0]!.setupNotes.join(" ");
-    expect(note).toContain("Put the clamps at X = 3, 15, 27 in from the stop");
+    expect(note).toContain("put them at X = 3, 15, 27 in from the stop");
     expect(note).not.toContain("X = 11, 23, 43");
     const defaults = generateCamPlan(fixture("tube-2x1.json"), opts("al6061_tube")).result.programs[0]!.setupNotes.join(" ");
-    expect(defaults).toContain("The clamps start at X = 11, 23, 43 in from the stop");
+    expect(defaults).toContain("they start at X = 11, 23, 43 in from the stop");
   });
   test("tube feature in the jig keep-out is a finding", () => {
     const r = generateCamPlan(fixture("tube-2x1.json"), opts("al6061_tube")).result;

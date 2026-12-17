@@ -141,7 +141,7 @@ describe("tube generator", () => {
     faces: spec.faces.filter((f) => !faces || faces.includes(f.face)).map((f) => ({ ...f, pattern, startOffset: 1, endOffset: 1 })),
   });
 
-  test("default 2x1 x 30: grid holes on the 1/2 in grid, none in clamp gaps, odd clamps, schema valid", () => {
+  test("default 2x1 x 30: grid holes on the 1/2 in grid, clamps are only a note (holes may sit at a clamp), odd clamps, schema valid", () => {
     const spec = defaultTubeSpec("2x1", 30);
     expect(tubeSpecSchema.safeParse(spec).success).toBe(true);
     expect(spec.clampX.length).toBe(3);
@@ -157,9 +157,10 @@ describe("tube generator", () => {
       expect((h.center[0] / 0.5) % 1).toBe(0);
       expect(h.center[0]).toBeGreaterThanOrEqual(0.5);
       expect(h.center[0]).toBeLessThanOrEqual(30 - 1);
-      for (const [g0, g1] of res.clampGaps) expect(h.center[0] <= g0 || h.center[0] >= g1).toBe(true);
-      expect(h.center[0] <= spec.clampX[0]! - 3 || h.center[0] >= spec.clampX[0]! + 3).toBe(true);
     }
+    expect(res.clampGaps).toEqual([]);
+    // the whole usable range is cut: a hole sits at the first clamp
+    expect(top.holes.some((h) => Math.abs(h.center[0] - spec.clampX[0]!) < 0.01)).toBe(true);
     expect(buildRequestSchema.safeParse(tubeBuildRequest(spec, res)).success).toBe(true);
   });
 
@@ -173,7 +174,7 @@ describe("tube generator", () => {
     expect(three[2]! - three[1]!).toBeGreaterThanOrEqual(8);
   });
 
-  test("circles, slots, triangles on a 2 in face: webs hold, features avoid gaps, edge margin respected", () => {
+  test("circles, slots, triangles on a 2 in face: webs hold, edge margin respected", () => {
     const base = defaultTubeSpec("2x1", 30);
     for (const pattern of [
       { kind: "circles" as const, diameter: 1, pitch: 1.5 },
@@ -190,7 +191,6 @@ describe("tube generator", () => {
           expect(loopIsContinuous(l)).toBe(true);
           expect(l.bbox[1]).toBeGreaterThanOrEqual(0.125 - 1e-6);
           expect(l.bbox[3]).toBeLessThanOrEqual(f.faceWidth - 0.125 + 1e-6);
-          for (const [g0, g1] of res.clampGaps) expect(l.bbox[2] <= g0 + 1e-9 || l.bbox[0] >= g1 - 1e-9).toBe(true);
         }
       }
     }

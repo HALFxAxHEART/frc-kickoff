@@ -53,8 +53,6 @@ export const MACHINE = {
    * 0 = the tube-end stop face). The clamps can be moved: any of the 23 inserts along the board.
    */
   tubeClampX: [11, 23, 43],
-  /** Holes within this distance (along the tube) of a clamp can't be reached while it is on: 5.5 in boot (README section 3: "within ~3 in"). */
-  tubeClampReach: 3,
 } as const;
 
 /** Edge-clamp keep-out band. Lead's decision: clamps bite at most 1/8". */

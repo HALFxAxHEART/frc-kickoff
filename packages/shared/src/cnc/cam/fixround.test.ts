@@ -208,12 +208,12 @@ describe("M4: tube zero is the tube board", () => {
     const t = generateCamPlan(tubeReport(), opts("al6061_tube")).result.programs[0]!.gcode;
     expect(t).toContain("(X0 = STOP FACE = LEFT END OF TUBE, Y0 = FENCE EDGE)");
   });
-  test("the setup notes carry the clamp reach rule, the default clamp X and the hole X positions near a clamp", () => {
+  test("the setup notes carry the clamp note (side clamps, default X) and no clamp-reach rule", () => {
     const t = tubeReport({ faces: [{ face: "top", faceWidth: 2, features: { holes: [hole("a", 1.5, 1, 0.201, 0.0625), hole("b", 12, 1, 0.201, 0.0625)], cutouts: [], pockets: [], insideCorners: [], webs: [] } }], length: 20 });
     const notes = generateCamPlan(t, opts("al6061_tube")).result.programs[0]!.setupNotes.join("\n");
-    expect(notes).toContain("within about 3 in of a clamp");
+    expect(notes).toContain("press the tube's sides");
     expect(notes).toContain("X = 11, 23, 43");
-    expect(notes).toContain("X = 12.00");
+    expect(notes).not.toContain("Clamp reach");
   });
   test("a tube bigger than the 2 in the Z travel was checked for is refused", () => {
     const res = generateCamPlan(tubeReport({ width: 3, height: 1 }), opts("al6061_tube")).result;
