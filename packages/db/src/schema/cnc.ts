@@ -32,6 +32,10 @@ export const cncJobs = pgTable(
     settingsKey: text("settings_key"),
     /** input.step was deleted early (failed / unreadable jobs keep it only 7 days) */
     inputDeleted: boolean("input_deleted").notNull().default(false),
+    /** phase 6: where a generated job came from (JobOrigin JSON); null for uploads */
+    origin: jsonb("origin"),
+    /** phase 6: the job a lightened plate was made from (informational, no foreign key: the source may be deleted) */
+    sourceJobId: text("source_job_id"),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },

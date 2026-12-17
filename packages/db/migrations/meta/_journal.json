@@ -43,6 +43,13 @@
       "when": 1797497844294,
       "tag": "0005_cnc_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797524278716,
+      "tag": "0006_cnc_lighten",
+      "breakpoints": true
     }
   ]
 }

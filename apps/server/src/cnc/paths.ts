@@ -14,6 +14,10 @@ export const FIXED_FILES = {
   iso: "iso.png",
   top: "top.png",
   spec: "spec.pdf",
+  /** phase 6: the request for the worker (generated jobs), the copy of the source plate it cuts, and the DXF it makes */
+  build: "build.json",
+  base: "base.step",
+  dxf: "lightened.dxf",
 } as const;
 
 /** Program file names come from the CAM; accept only a plain name ending in .ngc. */
