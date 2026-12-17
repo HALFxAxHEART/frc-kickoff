@@ -77,6 +77,7 @@ def slot_ccw(ax, ay, bx, by, w):
     ]
     out = finish(segs)
     out["area"] = round(math.dist((ax, ay), (bx, by)) * w + math.pi * (w / 2) ** 2, R)
+    out["bbox"] = [round(min(ax, bx) - w / 2, R), round(min(ay, by) - w / 2, R), round(max(ax, bx) + w / 2, R), round(max(ay, by) + w / 2, R)]
     return out
 
 
@@ -84,6 +85,7 @@ def circle_cw(cx, cy, r):
     """Round pocket as two half arcs, clockwise."""
     a, b = p(cx - r, cy), p(cx + r, cy)
     out = finish([arc(a, b, p(cx, cy), False), arc(b, a, p(cx, cy), False)])
+    out["bbox"] = [round(cx - r, R), round(cy - r, R), round(cx + r, R), round(cy + r, R)]
     out["area"] = round(math.pi * r * r, R)
     return out
 
