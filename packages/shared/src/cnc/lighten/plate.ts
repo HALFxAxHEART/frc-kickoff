@@ -129,8 +129,8 @@ export const defaultPlateParams: DefaultPlateParams = (_source, pattern = "truss
     chevrons: [0.75, 1.25],
     alt_triangles: [1.75, 1.25],
     double_triangles: [1.75, 1.25],
-    nested_triangles: [3, 0],
-    stagger_circles: [0.75, 1.25],
+    nested_triangles: [4, 0],
+    stagger_circles: [0.75, 1.5],
   };
   const [cellSize, cellSize2] = cells[pattern];
   return {
@@ -305,7 +305,7 @@ function latticeBounds(params: PlateLightenParams, region: Poly[]): [number, num
 interface TriOpts {
   /** row height (default equilateral: s * sqrt 3 / 2) */
   h?: number;
-  /** vertical ribs from each node to the node two rows up (right-triangle pairs) */
+  /** vertical ribs from each even-row node to the node two rows up (right-triangle pairs) */
   verticals?: boolean;
   /** an inner triangle (half size) in every triangle, tied to the outer corners */
   nested?: boolean;
@@ -345,7 +345,7 @@ function isogridGraph(r: Regions, params: PlateLightenParams, o: TriOpts = {}): 
       addClipped(g, p, at(x + s, j * h), r.ribRegionTol);
       addClipped(g, p, at(x + s / 2, (j + 1) * h), r.ribRegionTol);
       addClipped(g, p, at(x - s / 2, (j + 1) * h), r.ribRegionTol);
-      if (o.verticals) addClipped(g, p, at(x, (j + 2) * h), r.ribRegionTol);
+      if (o.verticals && ((j % 2) + 2) % 2 === 0) addClipped(g, p, at(x, (j + 2) * h), r.ribRegionTol);
       if (o.nested) {
         nest([x, j * h], [x + s, j * h], [x + s / 2, (j + 1) * h]);
         const t0 = k * s + shiftOf(j + 1);

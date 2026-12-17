@@ -149,3 +149,38 @@ def test_tube_text_too_deep_is_refused() -> None:
     faces = [{"face": "top", "holes": [], "loops": [], "texts": [{"loop": F.rounded_rect_cw(2.0, 0.4, 3.4, 1.6, 0.0625), "depth": 0.0625}]}]
     with pytest.raises(B.BuildError):
         B.build_tube(tube_req(2.0, 1.0, faces, wall=0.0625))
+
+
+def _poly_loop(segs: list[dict]) -> dict:
+    xs = [p for s in segs for p in (s["a"][0], s["b"][0])]
+    ys = [p for s in segs for p in (s["a"][1], s["b"][1])]
+    return {"segments": segs, "area": 1.0, "bbox": [min(xs), min(ys), max(xs), max(ys)]}
+
+
+def test_diagonal_and_reflex_round_cuts_through_a_wall_are_machinable(tmp_path: Path) -> None:
+    """Phase 7: triangle / diagonal rib patterns and text have slanted side walls and rounded reflex corners (convex
+    material round) inside a cut straight through the wall. The tube reader must accept those (it refused them before)."""
+    tri = F.triangle_cw(2.0, 0.4, 3.4, 0.4, 2.7, 1.6)
+    line = lambda a, b: {"kind": "line", "a": list(a), "b": list(b)}  # noqa: E731
+    ell = _poly_loop([
+        line((6.0, 0.4), (8.0, 0.4)), line((8.0, 0.4), (8.0, 1.6)), line((8.0, 1.6), (7.4, 1.6)), line((7.4, 1.6), (7.4, 1.0)),
+        {"kind": "arc", "a": [7.4, 1.0], "b": [7.3, 0.9], "center": [7.3, 1.0], "ccw": False},
+        line((7.3, 0.9), (6.0, 0.9)), line((6.0, 0.9), (6.0, 0.4)),
+    ])
+    faces = [{"face": "top", "holes": [], "loops": [tri, ell]}]
+    built = B.build_tube(tube_req(2.0, 1.0, faces, wall=0.0625, length=12.0, r=0.125))
+    B.write_step(built.shape, tmp_path / "t.step", built.unit)
+    rep = report_of(tmp_path / "t.step", tube_axes=TUBE_AXES)
+    assert rep.status == "ok" and rep.kind == "tube", (rep.status, rep.kind, [b.detail for b in rep.blockers])
+    assert len(next(f for f in rep.tube.faces if f.face == "top").features.cutouts) == 2
+
+
+def test_a_grid_drilled_tube_is_read_even_when_every_round_station_hits_a_hole(tmp_path: Path) -> None:
+    """Holes on the 1/2 in grid along the whole face (phase 7: no clamp gaps): the cross-section stations at round
+    fractions of the length all cut through holes; the off-round stations find a clean section."""
+    holes = [{"center": [0.5 * k, 1.0], "diameter": 0.201} for k in range(2, 59)]
+    built = B.build_tube(tube_req(2.0, 1.0, [{"face": "top", "holes": holes, "loops": []}], wall=0.125, length=30.0, r=0.125))
+    B.write_step(built.shape, tmp_path / "t.step", built.unit)
+    rep = report_of(tmp_path / "t.step", tube_axes=TUBE_AXES)
+    assert rep.status == "ok" and rep.kind == "tube", (rep.status, rep.kind, [b.detail for b in rep.blockers])
+    assert len(next(f for f in rep.tube.faces if f.face == "top").features.holes) == len(holes)

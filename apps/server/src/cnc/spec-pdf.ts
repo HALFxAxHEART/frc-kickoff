@@ -68,12 +68,19 @@ function lb(v: number): string {
   return (Math.round(v * 100) / 100).toFixed(2);
 }
 
+type TextSpec = { text: string; mode: "engraved" | "through"; height: number; depth: number };
+
+/** "text "FRC 254" engraved 0.02 in deep, 0.6 in tall" for the spec sheet (phase 7). */
+export function textLine(t: TextSpec): string {
+  return `text "${t.text}", ${t.mode === "engraved" ? `engraved ${fmtIn(t.depth)} in deep` : "cut through"}, ${fmtIn(t.height)} in tall`;
+}
+
 /** The one-sentence summary printed on a lightened plate's spec sheet. */
 export function lightenSummary(origin: Extract<JobOrigin, { kind: "lighten" }>, sourceName: string | null): string {
   const { params } = origin.spec;
   const st = origin.stats;
   const pattern = PLATE_PATTERN_NAMES[params.pattern] ?? params.pattern;
-  return `Lightened from ${sourceName ?? "the original part"}: ${pattern}, rib ${fmtIn(params.ribWidth)}, fillet ${fmtIn(params.fillet)}, border ${fmtIn(params.border)}; weight ${lb(st.weightBefore)} -> ${lb(st.weightAfter)} lb (-${(Math.round(st.percentSaved * 10) / 10).toFixed(1)} %). No FEA: re-check stress spots.`;
+  return `Lightened from ${sourceName ?? "the original part"}: ${pattern}, rib ${fmtIn(params.ribWidth)}, fillet ${fmtIn(params.fillet)}, border ${fmtIn(params.border)}${(params.texts ?? []).map((t) => `; ${textLine(t)}`).join("")}; weight ${lb(st.weightBefore)} -> ${lb(st.weightAfter)} lb (-${(Math.round(st.percentSaved * 10) / 10).toFixed(1)} %). No FEA: re-check stress spots.`;
 }
 
 type TubeOrigin = Extract<JobOrigin, { kind: "tube" }>;
@@ -107,7 +114,7 @@ function tubePatternText(f: TubeOrigin["spec"]["faces"][number]): string {
 /** One line per patterned face of a generated tube. */
 export function tubePatternLines(origin: TubeOrigin): string[] {
   return origin.spec.faces.map(
-    (f) => `${f.face}: ${tubePatternText(f)}; starts ${fmtIn(f.startOffset)} in from the stop end, ends ${fmtIn(f.endOffset)} in from the far end, ${fmtIn(f.edgeMargin)} in clear of the face edges.`,
+    (f) => `${f.face}: ${tubePatternText(f)}; starts ${fmtIn(f.startOffset)} in from the stop end, ends ${fmtIn(f.endOffset)} in from the far end, ${fmtIn(f.edgeMargin)} in clear of the face edges${(f.texts ?? []).map((t) => `; ${textLine(t)}`).join("")}.`,
   );
 }
 

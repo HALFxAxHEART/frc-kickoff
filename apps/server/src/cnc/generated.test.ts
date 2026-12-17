@@ -489,6 +489,15 @@ describe("spec sheet words", () => {
     expect(lines[0]).toContain("top: dia 0.201 in holes on the 1/2 in grid, 1 row, every 2 grid steps");
     expect(lines[1]).toContain("front: round holes, dia 0.4 in, every 2 in");
   });
+  test("text is named on the sheet (phase 7)", () => {
+    const stats = { areaBefore: 24, areaAfter: 18, weightBefore: 0.6, weightAfter: 0.45, percentSaved: 25, minRib: 0.2, minBorder: 0.2, minBoss: 0.3, pocketCount: 3, addedMinutes: 2 };
+    const texts = [{ text: "FRC 254", mode: "engraved" as const, height: 0.6, at: [4, 3] as [number, number], angleDeg: 0, depth: 0.02 }, { text: "7", mode: "through" as const, height: 1, at: [2, 2] as [number, number], angleDeg: 0, depth: 0.02 }];
+    const s = lightenSummary({ kind: "lighten", spec: fakePlateSpec("x", { texts }), stats }, "P");
+    expect(s).toContain('text "FRC 254", engraved 0.02 in deep, 0.6 in tall; text "7", cut through, 1 in tall');
+    const base = fakeTubeSpec();
+    const lines = tubePatternLines({ kind: "tube", spec: { ...base, faces: base.faces.map((f, i) => (i === 0 ? { ...f, texts: [texts[1]!] } : f)) }, stats, flipOrder: [] });
+    expect(lines[0]).toContain('text "7", cut through, 1 in tall');
+  });
   test("a lightened-plate sheet and a tube sheet build, with the extra blocks", async () => {
     const report = (await fixtureResponse("plate-pocketed")).report;
     const base = { jobName: "p", displayFilename: "p.step", material: "al6061" as const, createdAt: new Date(), report, check: { verdict: "pass" as const, findings: [] }, cam: null, iso: null, top: null };

@@ -17,7 +17,10 @@ from .occ import MM, FaceInfo, bbox_mm, face_info, faces_of, frame_trsf, section
 from .report import Blocker, Features, Tube, TubeFace
 from .shapes import Sliced, reframe, ring_polys, webs_for
 
-STATIONS = (0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9, 0.03, 0.97)
+# Cross-section stations (fractions of the length), best first. The last ten are deliberately not on any round number: a
+# tube drilled on a 1/2 in grid (every FRC pre-drilled tube, and the generator's grid holes over the whole face since the
+# clamp gaps went away in phase 7) has holes at every round x, and a plane through a hole is not a clean 2-ring section.
+STATIONS = (0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9, 0.03, 0.97, 0.4137, 0.5863, 0.3141, 0.6859, 0.2318, 0.7682, 0.1523, 0.8477, 0.0711, 0.9289)
 WALL_TOL = 0.004  # inches
 
 
@@ -96,7 +99,7 @@ def try_tube(shape: TopoDS_Shape, infos: list[FaceInfo], axes: tuple[np.ndarray,
     bx0, by0, bz0, bx1, by1, bz1 = bbox_mm(t)
     tube_shape = transform(t, _translate(-bx0, -by0, -bz0))
     tube_infos = [face_info(f) for f in faces_of(tube_shape)]
-    blockers = classify_tube_faces(tube_infos, (bx1 - bx0))
+    blockers = classify_tube_faces(tube_infos, (bx1 - bx0), wall * MM, (by1 - by0), (bz1 - bz0))
     if blockers:
         return None, blockers
     tx = (bx1 - bx0) / MM
@@ -165,9 +168,12 @@ def _same_holes(wall_shape: TopoDS_Shape, wall: float, geo: Geo, mid) -> bool:
     return True
 
 
-def classify_tube_faces(infos: list[FaceInfo], length_mm: float) -> list[Blocker]:
-    """2.5D rules for a tube in its own frame (X along the tube): flat faces square to the axes (end faces may
-    be angled), cylinders along the tube (corner rounds, end holes) or straight through a wall (concave)."""
+def classify_tube_faces(infos: list[FaceInfo], length_mm: float, wall_mm: float = 0.0, width_mm: float = 0.0, height_mm: float = 0.0) -> list[Blocker]:
+    """2.5D rules for a tube in its own frame (X along the tube, Y across the width, Z across the height): flat faces
+    square to the axes (end faces may be angled), cylinders along the tube (corner rounds, end holes) or straight
+    through a wall (concave). A flat face at ANY angle is fine when it is the side of a cut straight through a wall: its
+    normal lies in the wall's plane (top/bottom wall: no Z part; front/back wall: no Y part) and it sits inside the wall
+    (a triangle or diagonal rib pattern, text). A chamfer or a cut tilted through the wall still fails."""
     found: dict[str, list[str]] = {}
     tol = 0.05
 
@@ -182,12 +188,16 @@ def classify_tube_faces(infos: list[FaceInfo], length_mm: float) -> list[Blocker
             if aligned(fi.normal):
                 continue
             at_end = fi.bbox[0] < tol or fi.bbox[3] > length_mm - tol
+            if not at_end and wall_mm > 0 and _wall_cut_side(fi, wall_mm, width_mm, height_mm, tol):
+                continue
             if not at_end:
                 add("angled_face", "a flat face at an angle in the tube wall (chamfer or cut)")
         elif fi.kind == "cylinder" and fi.axis is not None:
             if not aligned(fi.axis):
                 add("angled_face", "a hole drilled at an angle through the tube wall")
             elif abs(float(fi.axis[0])) < 0.5 and not fi.concave:
+                if wall_mm > 0 and _wall_round_side(fi, wall_mm, width_mm, height_mm, tol):
+                    continue  # the rounded corner of a rib / island inside a cut straight through a wall
                 add("non_planar_face", "a rounded edge across the tube wall")
         elif fi.kind == "cone":
             add("non_planar_face", "a countersink or conical surface in the tube wall")
@@ -198,6 +208,28 @@ def classify_tube_faces(infos: list[FaceInfo], length_mm: float) -> list[Blocker
         extra = f" (and {len(details) - 1} more like it)" if len(details) > 1 else ""
         out.append(Blocker(code=code, detail=details[0] + extra, at=None))  # type: ignore[arg-type]
     return out
+
+
+def _wall_cut_side(fi: FaceInfo, wall_mm: float, width_mm: float, height_mm: float, tol: float) -> bool:
+    """A flat face standing straight through a wall (see classify_tube_faces)."""
+    n = fi.normal
+    x0, y0, z0, x1, y1, z1 = fi.bbox
+    if abs(float(n[2])) < 1e-5 and (z1 <= wall_mm + tol or z0 >= height_mm - wall_mm - tol):
+        return True  # top or bottom wall
+    if abs(float(n[1])) < 1e-5 and (y1 <= wall_mm + tol or y0 >= width_mm - wall_mm - tol):
+        return True  # front or back wall
+    return False
+
+
+def _wall_round_side(fi: FaceInfo, wall_mm: float, width_mm: float, height_mm: float, tol: float) -> bool:
+    """A convex cylinder standing straight through a wall: its axis is across the wall and it lies inside the wall."""
+    a = fi.axis
+    x0, y0, z0, x1, y1, z1 = fi.bbox
+    if abs(float(a[2])) > 0.99999 and (z1 <= wall_mm + tol or z0 >= height_mm - wall_mm - tol):
+        return True
+    if abs(float(a[1])) > 0.99999 and (y1 <= wall_mm + tol or y0 >= width_mm - wall_mm - tol):
+        return True
+    return False
 
 
 def _translate(dx: float, dy: float, dz: float):

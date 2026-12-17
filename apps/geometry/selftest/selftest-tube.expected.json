@@ -1,11 +1,11 @@
 {
  "cutCount": 0,
- "holeCount": 17,
+ "holeCount": 34,
  "programs": [
   "top",
   "front"
  ],
  "minZ": 0.845,
- "volume": 16.0402,
+ "volume": 15.9141,
  "verdict": "pass"
 }
