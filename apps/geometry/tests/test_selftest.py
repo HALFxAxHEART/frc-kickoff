@@ -11,7 +11,7 @@ def test_selftest_matches_expected() -> None:
     got = json.loads(analyze_file(step, "selftest-plate.step", render=False).response.report.model_dump_json())
     got["elapsed"] = 0
     got["analyzerVersion"] = "selftest"
-    want = json.loads((SELFTEST / "selftest-plate.expected.json").read_text())
+    want = json.loads((SELFTEST / "selftest-plate.report.json").read_text())
     assert got == want
 
 

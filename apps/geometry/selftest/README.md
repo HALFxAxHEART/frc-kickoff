@@ -5,8 +5,8 @@
 a 0.5 in across-flats hex cutout, a 0.125 in deep R0.125 pocket with a 0.6 x 0.5 island and one 0.201 hole in
 its floor.
 
-`selftest-plate.expected.json` is the report the analyzer must produce for it (elapsed and analyzerVersion
+`selftest-plate.report.json` is the report the analyzer must produce for it (elapsed and analyzerVersion
 are normalised). Numbers hand-checked against the design: hole centres, diameters, web widths
 (0.4 - 0.201/2 = 0.2995 between a corner hole and the edge), pocket and island boxes, hex size 0.5.
 The kickoff server's self-test endpoint runs this file through the whole chain; `tests/test_selftest.py`
-checks it here. Regenerate both files with `python tools/make_selftest.py` only when behaviour is meant to change.
+checks it here. `selftest-plate.expected.json` is the short summary the server self-test compares (kind, thickness, hole diameters, verdict, program count, minZ), produced from the real pipeline. Regenerate the step and report files with `python tools/make_selftest.py` only when behaviour is meant to change.

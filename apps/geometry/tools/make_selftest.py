@@ -1,4 +1,4 @@
-"""Regenerate selftest/selftest-plate.step and selftest/selftest-plate.expected.json.
+"""Regenerate selftest/selftest-plate.step and selftest/selftest-plate.report.json.
 Run only when the analyzer's behaviour is meant to change, and read the diff: the expected file is the
 hand-checked answer for the self-test plate (see selftest/README.md)."""
 from __future__ import annotations
@@ -28,7 +28,7 @@ def main() -> None:
     step = d / "selftest-plate.step"
     make_test_parts.export(make_test_parts.selftest_plate(), step)
     r = analyze_file(step, "selftest-plate.step", render=False).response.report
-    (d / "selftest-plate.expected.json").write_text(json.dumps(normalise(json.loads(r.model_dump_json())), indent=1) + "\n")
+    (d / "selftest-plate.report.json").write_text(json.dumps(normalise(json.loads(r.model_dump_json())), indent=1) + "\n")
     print("wrote", step, "and expected json")
 
 
