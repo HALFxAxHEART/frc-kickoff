@@ -191,3 +191,18 @@ def test_tube_angled_end(made: Path) -> None:
 def test_tube_end_feature(made: Path) -> None:
     r = run(made / "tube-end-hole.step")
     assert r.tube is not None and r.tube.endFeatures >= 1
+
+
+def test_sphere_is_not_plate_or_tube(made: Path) -> None:
+    r = run(made / "sphere.step")
+    assert r.kind == "not_machinable" and "not_plate_or_tube" in codes(r)
+
+
+def test_faceted_fillets_are_one_corner_each(made: Path) -> None:
+    r = run(made / "faceted-fillet.step")
+    assert r.plate is not None
+    corners = r.plate.features.insideCorners
+    rounded = [c for c in corners if c.radius > 0]
+    sharp = [c for c in corners if c.radius == 0]
+    assert len(rounded) == 4 and all(abs(c.radius - 0.25) < 0.03 and abs(c.angleDeg - 90) < 8 for c in rounded)
+    assert len(sharp) == 4 and all(abs(c.angleDeg - 90) < 0.5 for c in sharp)  # the square cutout

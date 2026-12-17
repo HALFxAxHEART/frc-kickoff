@@ -45,6 +45,8 @@ DESIGN = {
     "many-holes-300": "300 holes 0.201 on a 0.75 grid, must finish in seconds",
     "units-inch": "selftest plate exported in inch units (same result as mm)",
     "units-mm": "selftest plate exported in mm units",
+    "sphere": "a 2 in sphere -> not_plate_or_tube",
+    "faceted-fillet": "cutout with R0.25 corners as 8-line polylines (-> 4 corners radius ~0.25) + sharp 0.5 square (4 corners radius 0)",
     "garbage": "text that is not STEP -> unreadable",
     "empty": "zero-byte file -> unreadable",
     "truncated": "STEP cut off after 1500 bytes -> unreadable",

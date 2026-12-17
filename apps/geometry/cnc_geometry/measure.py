@@ -15,9 +15,9 @@ from .report import ArcSegment, InsideCorner, LineSegment, Web
 
 Pt = tuple[float, float]
 LIST_BELOW = 0.5  # inches: corners with radius < this and webs thinner than this are listed
-FACET_MAX_LEN = 0.1  # inches: a run of lines shorter than this with a steady turn is a faceted arc
+FACET_MAX_LEN = 0.15  # inches: a run of lines shorter than this with a steady turn is a faceted arc
 FACET_MAX_TURN = 32.0  # degrees per vertex
-SHARP_MIN_TURN = 20.0  # degrees: a single vertex turning at least this much is a sharp corner
+MIN_CORNER_TURN = 10.0  # degrees: right turns below this are tessellation noise (void angle >= 170)
 
 Seg = LineSegment | ArcSegment
 
@@ -85,50 +85,38 @@ def inside_corners(owner: str, segs: list[Seg]) -> list[InsideCorner]:
         turns.append(math.degrees(_wrap(cur_entry - prev_exit)))
 
     def seg_len(i: int) -> float:
-        s = segs[i]
+        s = segs[i % n]
         if isinstance(s, LineSegment):
             return math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1])
         return math.inf  # arcs are handled exactly above; never part of a facet run
 
-    i = 0
-    visited = [False] * n
-    while i < n:
-        if visited[i] or turns[i] >= -0.5 or not isinstance(segs[i], LineSegment) and not isinstance(segs[i - 1], LineSegment):
-            i += 1
-            continue
-        # grow a run of right turns joined by short line segments
-        run = [i]
-        j = i
-        while len(run) < n:
-            nxt = (j + 1) % n
-            if (
-                turns[nxt] < -0.5
-                and abs(turns[j]) <= FACET_MAX_TURN
-                and abs(turns[nxt]) <= FACET_MAX_TURN
-                and seg_len(j) <= FACET_MAX_LEN
-                and isinstance(segs[j], LineSegment)
-                and nxt not in run
-            ):
-                run.append(nxt)
-                j = nxt
-            else:
-                break
-        for k in run:
-            visited[k] = True
-        total = sum(-turns[k] for k in run)
+    # vertex i sits between segment i-1 and segment i. A vertex touching a short line segment belongs to a
+    # "faceted" run; consecutive such vertices are ONE corner (a tessellated arc or a stair-stepped curve).
+    in_run = [seg_len(i - 1) < FACET_MAX_LEN or seg_len(i) < FACET_MAX_LEN for i in range(n)]
+    def joined(i: int) -> bool:  # vertex i and vertex i+1 are joined through a short segment
+        return seg_len(i) < FACET_MAX_LEN and in_run[(i + 1) % n]
+
+    starts = [i for i in range(n) if in_run[i] and not joined(i - 1)]
+    if in_run and all(in_run) and all(joined(i) for i in range(n)):
+        starts = [0]  # the whole loop is one faceted curve
+    for st in starts:
+        run = [st]
+        while joined(run[-1]) and len(run) < n and (run[-1] + 1) % n != st:
+            run.append((run[-1] + 1) % n)
+        net_right = -sum(turns[k] for k in run)  # right turns positive
+        if net_right < MIN_CORNER_TURN:
+            continue  # noise, or a left (outside) turn
         pts = np.array([segs[k].a for k in run], dtype=float)
-        if len(run) == 1:
-            if total >= SHARP_MIN_TURN:
-                out.append(InsideCorner(featureId=owner, at=_r4(segs[run[0]].a), radius=0.0, angleDeg=round(180 - min(total, 179.9), 2)))
-        elif total >= SHARP_MIN_TURN:
-            if len(run) >= 3:
-                _, r = _circle_fit(pts)
-            else:
-                r = 0.0
-            if r < LIST_BELOW:
-                mid = pts[len(pts) // 2]
-                out.append(InsideCorner(featureId=owner, at=_r4((float(mid[0]), float(mid[1]))), radius=round(r, 4), angleDeg=round(max(180 - total, 0.1), 2)))
-        i += 1
+        r = _circle_fit(pts)[1] if len(run) >= 3 else 0.0
+        if r >= LIST_BELOW:
+            continue
+        mid = pts[len(pts) // 2]
+        out.append(InsideCorner(featureId=owner, at=_r4((float(mid[0]), float(mid[1]))), radius=round(r, 4), angleDeg=round(max(180 - min(net_right, 179.9), 0.1), 2)))
+    # single vertices between two long segments: sharp corners with their true void angle
+    for i in range(n):
+        if in_run[i] or turns[i] >= -MIN_CORNER_TURN:
+            continue
+        out.append(InsideCorner(featureId=owner, at=_r4(segs[i].a), radius=0.0, angleDeg=round(180 - min(-turns[i], 179.9), 2)))
     # a turn between a line and an arc that isn't tangent is a sharp corner too (handled above when both
     # are lines; arc/line junctions use the tangent difference, same code path).
     return out

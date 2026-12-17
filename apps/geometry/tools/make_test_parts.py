@@ -212,6 +212,26 @@ def slot_plate() -> cq.Workplane:
     return w.cut(slot)
 
 
+def faceted_fillet() -> cq.Workplane:
+    """A cutout whose R0.25 corners are polylines of 8 short lines (like tessellated CAD exports), plus a sharp
+    0.5 in square cutout."""
+    import math
+
+    x0, y0, x1, y1, r = 1.0, 0.8, 4.0, 2.2, 0.25
+    pts: list[tuple[float, float]] = []
+    for cx, cy, a0 in ((x1 - r, y0 + r, -90), (x1 - r, y1 - r, 0), (x0 + r, y1 - r, 90), (x0 + r, y0 + r, 180)):
+        for k in range(9):
+            a = math.radians(a0 + 90 * k / 8)
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    cut = cq.Workplane("XY").workplane(offset=0.25 * I).polyline([(x * I, y * I) for x, y in pts]).close().extrude(-1 * I)
+    w = box(5, 3, 0.25).cut(cut)
+    return cut_rect(w, 4.3, 0.3, 4.8, 0.8, None, 0.0)
+
+
+def sphere() -> cq.Workplane:
+    return cq.Workplane("XY").sphere(1.0 * I)
+
+
 def many_holes() -> cq.Workplane:
     w = box(24, 12, 0.25)
     pts = [(0.75 + 0.75 * i, 0.75 + 0.75 * j) for i in range(30) for j in range(15)][:300]
@@ -252,6 +272,8 @@ PARTS = {
     "vertical-plate": vertical_plate,
     "slot": slot_plate,
     "many-holes-300": many_holes,
+    "sphere": sphere,
+    "faceted-fillet": faceted_fillet,
 }
 
 
