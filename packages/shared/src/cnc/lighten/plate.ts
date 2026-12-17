@@ -90,9 +90,11 @@ const MIN_EDGE = 0.05;
 /** Rib region grown by this so anchors lying on its boundary count as inside. */
 const REGION_TOL = 0.02;
 const STEP_STRIDE = 0.5;
+/** Smallest circle the stagger pattern puts in a gap (the circles pattern minimum). */
+const STAGGER_MIN_SMALL = 0.5;
 
-type RibPattern = Exclude<PlatePattern, "circles" | "slots">;
-const isRibPattern = (p: PlatePattern): p is RibPattern => p !== "circles" && p !== "slots";
+type RibPattern = Exclude<PlatePattern, "circles" | "slots" | "stagger_circles">;
+const isRibPattern = (p: PlatePattern): p is RibPattern => p !== "circles" && p !== "slots" && p !== "stagger_circles";
 
 /* ------------------------------------------------------------------------------------------------------------------
  * Defaults
@@ -119,6 +121,14 @@ export const defaultPlateParams: DefaultPlateParams = (_source, pattern = "truss
     radial: [1.5, 6],
     circles: [0.625, 0.875],
     slots: [0.375, 1.5],
+    // the new patterns (phase 7); cellSize2 = 0 means "default" where noted
+    diamonds: [1.25, 0],
+    x_truss: [2, 0],
+    chevrons: [0.75, 1.25],
+    alt_triangles: [1.75, 1.25],
+    double_triangles: [1.75, 1.25],
+    nested_triangles: [3, 0],
+    stagger_circles: [0.75, 1.25],
   };
   const [cellSize, cellSize2] = cells[pattern];
   return {
@@ -278,27 +288,109 @@ function latticeBounds(params: PlateLightenParams, region: Poly[]): [number, num
   return [u0, v0, u1, v1];
 }
 
-function isogridGraph(r: Regions, params: PlateLightenParams): RibGraph {
+interface TriOpts {
+  /** row height (default equilateral: s * sqrt 3 / 2) */
+  h?: number;
+  /** vertical ribs from each node to the node two rows up (right-triangle pairs) */
+  verticals?: boolean;
+  /** an inner triangle (half size) in every triangle, tied to the outer corners */
+  nested?: boolean;
+}
+
+function isogridGraph(r: Regions, params: PlateLightenParams, o: TriOpts = {}): RibGraph {
   const s = params.cellSize;
-  const h = (s * Math.sqrt(3)) / 2;
+  const h = o.h ?? (s * Math.sqrt(3)) / 2;
   const at = lattice(params);
   const [u0, v0, u1, v1] = latticeBounds(params, r.ribRegion);
   const g = new GraphBuilder();
   const rows0 = Math.floor(v0 / h) - 1;
   const rows1 = Math.ceil(v1 / h) + 1;
-  // estimate before generating: three edge families, each ~ area / (s * h)
-  const est = (3 * (u1 - u0) * (v1 - v0)) / (s * h);
+  // estimate before generating: three edge families (plus the extras), each ~ area / (s * h)
+  const est = ((3 + (o.verticals ? 1 : 0) + (o.nested ? 12 : 0)) * (u1 - u0) * (v1 - v0)) / (s * h);
   if (est > MAX_EDGES * 1.5) return { nodes: [], ribs: [] };
+  const shiftOf = (j: number): number => (((j % 2) + 2) % 2 === 0 ? 0 : s / 2);
+  const nest = (a: [number, number], b: [number, number], c: [number, number]): void => {
+    const m: [number, number] = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3];
+    const inner = ([a, b, c] as [number, number][]).map((p): [number, number] => [m[0] + (p[0] - m[0]) / 2, m[1] + (p[1] - m[1]) / 2]);
+    for (let i = 0; i < 3; i++) {
+      const p = inner[i] as [number, number];
+      const q = inner[(i + 1) % 3] as [number, number];
+      addClipped(g, at(p[0], p[1]), at(q[0], q[1]), r.ribRegionTol);
+      const corner = ([a, b, c] as [number, number][])[i] as [number, number];
+      addClipped(g, at(corner[0], corner[1]), at(p[0], p[1]), r.ribRegionTol);
+    }
+  };
   for (let j = rows0; j <= rows1; j++) {
-    const shift = j % 2 === 0 ? 0 : s / 2;
+    const shift = shiftOf(j);
     const k0 = Math.floor((u0 - shift) / s) - 1;
     const k1 = Math.ceil((u1 - shift) / s) + 1;
     for (let k = k0; k <= k1; k++) {
-      const p = at(k * s + shift, j * h);
+      const x = k * s + shift;
+      const p = at(x, j * h);
       // horizontal edge to the right, and the two edges up
-      addClipped(g, p, at((k + 1) * s + shift, j * h), r.ribRegionTol);
-      addClipped(g, p, at(k * s + shift + s / 2, (j + 1) * h), r.ribRegionTol);
-      addClipped(g, p, at(k * s + shift - s / 2, (j + 1) * h), r.ribRegionTol);
+      addClipped(g, p, at(x + s, j * h), r.ribRegionTol);
+      addClipped(g, p, at(x + s / 2, (j + 1) * h), r.ribRegionTol);
+      addClipped(g, p, at(x - s / 2, (j + 1) * h), r.ribRegionTol);
+      if (o.verticals) addClipped(g, p, at(x, (j + 2) * h), r.ribRegionTol);
+      if (o.nested) {
+        nest([x, j * h], [x + s, j * h], [x + s / 2, (j + 1) * h]);
+        const t0 = k * s + shiftOf(j + 1);
+        nest([t0, (j + 1) * h], [t0 + s, (j + 1) * h], [t0 + s / 2, j * h]);
+      }
+      if (g.full) return g.graph();
+    }
+  }
+  return g.graph();
+}
+
+/** Square lattice of side s turned by `turn` degrees on top of the pattern angle; optional diagonals through each cell. */
+function squareGraph(r: Regions, params: PlateLightenParams, turn: number, crossed: boolean): RibGraph {
+  const s = params.cellSize;
+  const a = (turn * Math.PI) / 180;
+  const ca = Math.cos(a);
+  const sa = Math.sin(a);
+  const at = lattice(params);
+  const pt = (i: number, j: number): Pt => at(ca * i * s - sa * j * s, sa * i * s + ca * j * s);
+  const [u0, v0, u1, v1] = latticeBounds(params, r.ribRegion);
+  const cx = (u0 + u1) / 2;
+  const cy = (v0 + v1) / 2;
+  const radius = Math.hypot(u1 - u0, v1 - v0) / 2 + s;
+  const est = ((crossed ? 4 : 2) * Math.PI * radius * radius) / (s * s) / (turn === 0 ? 1.5 : 1);
+  if (est > MAX_EDGES * 2.5) return { nodes: [], ribs: [] };
+  // lattice index range covering the box: the box centre in the turned frame +- radius
+  const ci = (cx * ca + cy * sa) / s;
+  const cj = (-cx * sa + cy * ca) / s;
+  const n = Math.ceil(radius / s);
+  const g = new GraphBuilder();
+  for (let i = Math.floor(ci) - n; i <= Math.ceil(ci) + n; i++) {
+    for (let j = Math.floor(cj) - n; j <= Math.ceil(cj) + n; j++) {
+      const p = pt(i, j);
+      addClipped(g, p, pt(i + 1, j), r.ribRegionTol);
+      addClipped(g, p, pt(i, j + 1), r.ribRegionTol);
+      if (crossed) {
+        const m = pt(i + 0.5, j + 0.5);
+        for (const c of [pt(i, j), pt(i + 1, j), pt(i, j + 1), pt(i + 1, j + 1)]) addClipped(g, c, m, r.ribRegionTol);
+      }
+      if (g.full) return g.graph();
+    }
+  }
+  return g.graph();
+}
+
+/** Zigzag bands: lines through points (k * cellSize, j * cellSize2 + (k odd ? cellSize : 0)). */
+function chevronGraph(r: Regions, params: PlateLightenParams): RibGraph {
+  const s = params.cellSize;
+  const pitch = Math.max(params.cellSize2, 0.25);
+  const rise = s;
+  const at = lattice(params);
+  const [u0, v0, u1, v1] = latticeBounds(params, r.ribRegion);
+  const est = (((u1 - u0) / s) * ((v1 - v0 + rise) / pitch));
+  if (est > MAX_EDGES * 1.5) return { nodes: [], ribs: [] };
+  const g = new GraphBuilder();
+  const y = (j: number, k: number): number => j * pitch + (Math.abs(k) % 2 === 1 ? rise : 0);
+  for (let j = Math.floor((v0 - rise) / pitch) - 1; j <= Math.ceil(v1 / pitch) + 1; j++) {
+    for (let k = Math.floor(u0 / s) - 1; k <= Math.ceil(u1 / s) + 1; k++) {
+      addClipped(g, at(k * s, y(j, k)), at((k + 1) * s, y(j, k + 1)), r.ribRegionTol);
       if (g.full) return g.graph();
     }
   }
@@ -525,6 +617,34 @@ function shapesFor(r: Regions, params: PlateLightenParams): CutShape[] {
     }
     return out;
   }
+  if (params.pattern === "stagger_circles") {
+    // big circles on a hex lattice (diameter cellSize, pitch cellSize2) and a small circle in every gap between three
+    const d = params.cellSize;
+    const pitch = Math.max(params.cellSize2, d + 0.05);
+    const rowH = (pitch * Math.sqrt(3)) / 2;
+    // centre of a gap triangle is pitch / sqrt 3 from each big centre
+    const small = 2 * (pitch / Math.sqrt(3) - d / 2 - params.ribWidth);
+    if (((u1 - u0) * (v1 - v0)) / (pitch * rowH) > LIGHTEN_LIMITS.maxShapes * 2) return [];
+    const eroded = offset(r.allowed, -d / 2);
+    const erodedSmall = small >= STAGGER_MIN_SMALL ? offset(r.allowed, -small / 2) : [];
+    const put = (c: Pt, dia: number, region: Poly[]): void => {
+      if (out.length >= LIGHTEN_LIMITS.maxShapes || !pointInPolys(c, region)) return;
+      out.push({ kind: "circle", id: `s${out.length + 1}`, center: [round6(c[0]), round6(c[1])], diameter: dia });
+    };
+    for (let j = Math.floor(v0 / rowH) - 2; j <= Math.ceil(v1 / rowH) + 1; j++) {
+      const shift = (((j % 2) + 2) % 2) === 0 ? 0 : pitch / 2;
+      for (let k = Math.floor((u0 - shift) / pitch) - 1; k <= Math.ceil((u1 - shift) / pitch) + 1; k++) {
+        const x = k * pitch + shift;
+        put(at(x, j * rowH), d, eroded);
+        if (erodedSmall.length > 0) {
+          // the up triangle (x, x + pitch, apex) and the down triangle of this lattice point
+          put(at(x + pitch / 2, j * rowH + rowH / 3), small, erodedSmall);
+          put(at(x, j * rowH + (2 * rowH) / 3), small, erodedSmall);
+        }
+      }
+    }
+    return out;
+  }
   // slots: rows along the lattice u axis, brick pattern
   const w = params.cellSize;
   const len = Math.max(params.cellSize2, w);
@@ -566,6 +686,18 @@ export const autoLayout: AutoLayout = (source, params) => {
       return { kind: "ribs", graph: hexGraph(r, params) };
     case "radial":
       return { kind: "ribs", graph: radialGraph(source, r, params) };
+    case "diamonds":
+      return { kind: "ribs", graph: squareGraph(r, params, 45, false) };
+    case "x_truss":
+      return { kind: "ribs", graph: squareGraph(r, params, 0, true) };
+    case "chevrons":
+      return { kind: "ribs", graph: chevronGraph(r, params) };
+    case "alt_triangles":
+      return { kind: "ribs", graph: isogridGraph(r, params, { h: params.cellSize2 > 0 ? params.cellSize2 : undefined }) };
+    case "double_triangles":
+      return { kind: "ribs", graph: isogridGraph(r, params, { h: params.cellSize2 > 0 ? params.cellSize2 : undefined, verticals: true }) };
+    case "nested_triangles":
+      return { kind: "ribs", graph: isogridGraph(r, params, { nested: true }) };
   }
 };
 

@@ -17,7 +17,9 @@ import { CLEAR_CUTOUT_MAX_AREA, HEIGHTS, MACHINE, TOOL } from "../machine";
 import { MATERIALS } from "../materials";
 import type { Loop, Point2, TubeFaceName } from "../report";
 import { sortTubeFaces, tubeFlipInstruction } from "../tubeSetup";
-import { roundedTriangleLoop, slotLoop } from "./arcs";
+import { polyToLoop, roundedTriangleLoop, slotLoop } from "./arcs";
+import { difference, offset, rectPoly, signedArea, strokes } from "./geo";
+import type { Poly, Pt } from "./geo";
 import { CLAMP_GAP_MIN, DENSITY_LB_PER_IN3, LIGHTEN_LIMITS, LIGHTEN_MIN, tubeSpecSchema } from "./contract";
 import type { BuildTube, DefaultTubeSpec, LightenIssue, LightenStats, TubeFaceFeatures, TubeFaceSpec, TubeSpec } from "./contract";
 
@@ -130,6 +132,71 @@ function trussHalfBase(h: number, p: number, rib: number): number | null {
   return u > 0 && u < p ? u : null;
 }
 
+/**
+ * Rib centre lines of the rib-and-pocket patterns, in the usable box [a, b] x [y0, y1]. null = the pitch is too big for
+ * the length. Bays are `pitch` long, centred in the box.
+ */
+type RibKind = "diamonds" | "x_truss" | "chevrons" | "double_triangles" | "nested_triangles";
+function ribPaths(kind: RibKind, a: number, b: number, y0: number, y1: number, pitch: number): Pt[][] | null {
+  const bays = Math.floor((b - a) / pitch + 1e-9);
+  if (bays < 1) return null;
+  const xs = (b - a - bays * pitch) / 2 + a;
+  const ym = (y0 + y1) / 2;
+  const p: Pt[][] = [];
+  const x = (k: number): number => xs + k * pitch;
+  if (kind === "chevrons") {
+    // arrow heads: each rib goes bottom -> middle -> top, bent by half the face height
+    const sh = (y1 - y0) / 2;
+    for (let k = 0; k <= bays; k++) p.push([[x(k), y0], [x(k) + sh, ym], [x(k), y1]]);
+    return p;
+  }
+  if (kind === "x_truss") {
+    for (let k = 0; k <= bays; k++) p.push([[x(k), y0], [x(k), y1]]);
+    for (let k = 0; k < bays; k++) p.push([[x(k), y0], [x(k + 1), y1]], [[x(k), y1], [x(k + 1), y0]]);
+    return p;
+  }
+  if (kind === "diamonds") {
+    // both diagonal families run the whole box; they cross every half pitch
+    for (let k = 0; k < bays; k++) {
+      p.push([[x(k), y0], [x(k) + pitch / 2, y1]], [[x(k) + pitch / 2, y0], [x(k + 1), y1]]);
+      p.push([[x(k), y1], [x(k) + pitch / 2, y0]], [[x(k) + pitch / 2, y1], [x(k + 1), y0]]);
+    }
+    return p;
+  }
+  // double_triangles / nested_triangles: Warren zigzag, lows on y0 at even k, highs on y1 at odd k
+  const zig: Pt[] = [];
+  for (let k = 0; k <= bays; k++) zig.push([x(k), k % 2 === 0 ? y0 : y1]);
+  p.push(zig);
+  if (kind === "double_triangles") {
+    for (let k = 0; k <= bays; k++) p.push([[x(k), y0], [x(k), y1]]);
+    return p;
+  }
+  for (let k = 0; k + 2 <= bays; k++) {
+    const t: Pt[] = [zig[k] as Pt, zig[k + 2] as Pt, zig[k + 1] as Pt];
+    const m: Pt = [(t[0]![0] + t[1]![0] + t[2]![0]) / 3, (t[0]![1] + t[1]![1] + t[2]![1]) / 3];
+    const inner = t.map((v): Pt => [m[0] + (v[0] - m[0]) / 2, m[1] + (v[1] - m[1]) / 2]);
+    for (let i = 0; i < 3; i++) {
+      p.push([inner[i] as Pt, inner[(i + 1) % 3] as Pt]);
+      p.push([t[i] as Pt, inner[i] as Pt]);
+    }
+  }
+  return p;
+}
+
+/** Pockets = region minus ribs of width `rib`, corners rounded to `fillet` (opening), then fitted to arcs. */
+function ribPockets(region: Poly[], paths: Pt[][], rib: number, fillet: number): Loop[] {
+  const pockets = difference(region, strokes(paths, rib / 2));
+  const eroded = offset(pockets, -fillet);
+  const opened = eroded.length > 0 ? offset(eroded, fillet) : [];
+  const out: Loop[] = [];
+  for (const ring of opened) {
+    if (signedArea(ring) < 0.05) continue;
+    const loop = polyToLoop(ring, { radii: [fillet] });
+    if (loop) out.push(loop);
+  }
+  return out;
+}
+
 function buildFace(spec: TubeSpec, f: TubeFaceSpec, faceWidth: number, issues: LightenIssue[]): FaceBuild {
   const out: FaceBuild = { holes: [], loops: [], web: null, area: 0 };
   const face = f.face;
@@ -212,6 +279,68 @@ function buildFace(spec: TubeSpec, f: TubeFaceSpec, faceWidth: number, issues: L
         out.loops.push(loop);
         out.area += loop.area;
       }
+    }
+    return out;
+  }
+  if (pat.kind === "stagger_circles") {
+    const d = pat.diameter;
+    const off = (room - d) / 2;
+    if (tooWide("a round hole", d)) return out;
+    if (webCheck("staggered holes", Math.min(Math.hypot(pat.pitch, 2 * off) - d, 2 * pat.pitch - d))) return out;
+    for (const [s0, s1] of runs) {
+      const { n, first } = fitRun(s0, s1, d, pat.pitch);
+      if (!room_for(n)) return out;
+      for (let k = 0; k < n; k++) out.holes.push({ center: [round6(first + k * pat.pitch), round6(cy + (k % 2 === 0 ? -off : off))], diameter: d });
+    }
+    out.area = out.holes.length * Math.PI * d * d / 4;
+    return out;
+  }
+  if (pat.kind === "bore_grid") {
+    // bores on the centreline, grid holes (rows across the face) in the solid between them
+    const bd = pat.boreDiameter;
+    const hd = pat.holeDiameter;
+    if (tooWide("a bearing bore", bd)) return out;
+    if (webCheck("bores", pat.borePitch - bd)) return out;
+    const { n, first } = fitRun(a, b, bd, pat.borePitch);
+    if (!room_for(n)) return out;
+    const bores: number[] = [];
+    for (let k = 0; k < n; k++) bores.push(round6(first + k * pat.borePitch));
+    for (const x of bores) out.holes.push({ center: [x, cy], diameter: bd });
+    // small holes: on the 1/2 in grid, centred rows on 1/2 in spacing, every grid step that keeps a web off every bore
+    const rowsY: number[] = [];
+    for (let r = 0; r < pat.rows; r++) rowsY.push(round6(cy + (r - (pat.rows - 1) / 2) * TUBE_GRID));
+    const fits = (y: number): boolean => y - hd / 2 >= f.edgeMargin - 1e-9 && y + hd / 2 <= faceWidth - f.edgeMargin + 1e-9;
+    for (let x = Math.ceil(a / TUBE_GRID - 1e-9) * TUBE_GRID; x <= b + 1e-9; x += TUBE_GRID) {
+      for (const y of rowsY) {
+        if (!fits(y)) continue;
+        const clear = bores.every((bx) => Math.hypot(x - bx, y - cy) - bd / 2 - hd / 2 >= LIGHTEN_MIN.rib - 1e-9);
+        if (!clear) continue;
+        if (!room_for(1)) return out;
+        out.holes.push({ center: [round6(x), y], diameter: hd });
+      }
+    }
+    out.web = out.web === null ? LIGHTEN_MIN.rib : Math.min(out.web, LIGHTEN_MIN.rib);
+    out.area = out.holes.reduce((sum, h) => sum + Math.PI * h.diameter * h.diameter / 4, 0);
+    return out;
+  }
+  if (pat.kind === "diamonds" || pat.kind === "x_truss" || pat.kind === "chevrons" || pat.kind === "double_triangles" || pat.kind === "nested_triangles") {
+    const y0 = f.edgeMargin;
+    const y1 = faceWidth - f.edgeMargin;
+    const paths = ribPaths(pat.kind, a, b, y0, y1, pat.pitch);
+    if (paths === null) {
+      issues.push(issue("pattern_fit", "error", `${face} face: this pattern does not fit the length at a ${pat.pitch} in pitch. Use a smaller pitch or fewer offsets.`, null, face));
+      return out;
+    }
+    const built = ribPockets([rectPoly(a, y0, b, y1)], paths, pat.rib, pat.fillet);
+    if (built.length === 0) {
+      issues.push(issue("pattern_fit", "error", `${face} face: no pocket is left with ${pat.rib} in ribs and ${pat.fillet} in corners. Use a bigger pitch or thinner ribs.`, null, face));
+      return out;
+    }
+    if (!room_for(built.length)) return out;
+    out.web = out.web === null ? pat.rib : Math.min(out.web, pat.rib);
+    for (const loop of built) {
+      out.loops.push(loop);
+      out.area += loop.area;
     }
     return out;
   }

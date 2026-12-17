@@ -18,6 +18,13 @@ const PATTERN_LABEL: Record<TubePattern["kind"], string> = {
   circles: "Round lightening holes",
   slots: "Slots",
   triangles: "Triangles (truss)",
+  diamonds: "Diamonds",
+  x_truss: "X-truss",
+  chevrons: "Chevrons",
+  double_triangles: "Double triangles",
+  nested_triangles: "Nested triangles",
+  stagger_circles: "Staggered round holes",
+  bore_grid: "Bearing bores + grid holes",
 };
 
 function defaultPattern(kind: TubePattern["kind"]): TubePattern {
@@ -26,6 +33,10 @@ function defaultPattern(kind: TubePattern["kind"]): TubePattern {
     case "circles": return { kind, diameter: 0.75, pitch: 1.5 };
     case "slots": return { kind, width: 0.5, length: 1.5, pitch: 2.5 };
     case "triangles": return { kind, rib: 0.2, fillet: 0.125, pitch: 1.5 };
+    case "diamonds": case "x_truss": case "chevrons": case "double_triangles": return { kind, rib: 0.2, fillet: 0.125, pitch: 1.5 };
+    case "nested_triangles": return { kind, rib: 0.2, fillet: 0.125, pitch: 3 };
+    case "stagger_circles": return { kind, diameter: 0.5, pitch: 1 };
+    case "bore_grid": return { kind, boreDiameter: 1.125, borePitch: 2, holeDiameter: 0.201, rows: 3 };
   }
 }
 

@@ -11,7 +11,7 @@ import { mkPlate } from "./testPlates";
 import { plateReport, tubeReport } from "../testFactory";
 import { MACHINE } from "../machine";
 
-const PATTERNS: PlatePattern[] = ["truss", "isogrid", "hex", "radial", "circles", "slots"];
+const PATTERNS: PlatePattern[] = ["truss", "isogrid", "hex", "radial", "circles", "slots", "diamonds", "x_truss", "chevrons", "alt_triangles", "double_triangles", "nested_triangles", "stagger_circles"];
 const errors = (r: { issues: { severity: string; code: string }[] }): string[] => r.issues.filter((i) => i.severity === "error").map((i) => i.code);
 
 describe("plate generator", () => {
@@ -34,7 +34,7 @@ describe("plate generator", () => {
           for (const s of l.segments) if (s.kind === "arc") expect(Math.hypot(s.a[0] - s.b[0], s.a[1] - s.b[1])).toBeGreaterThan(1e-6);
           for (const r of loopArcRadii(l)) expect(r).toBeGreaterThan(0.05);
         }
-        if (pat !== "circles" && pat !== "slots") {
+        if (pat !== "circles" && pat !== "slots" && pat !== "stagger_circles") {
           // arc fit: polyline vs arc loop closer than 0.0005, convex corners at least the fillet
           expect(lastRings.rings.length).toBe(res.pockets.length);
           lastRings.rings.forEach((ring, i) => expect(polyLoopDeviation(ring, res.pockets[i]!)).toBeLessThan(0.0005));
@@ -194,6 +194,52 @@ describe("tube generator", () => {
         }
       }
     }
+  });
+
+  test("phase 7 patterns on a 2 in face and a 1 in face: webs hold, loops continuous, inside the margins, spec schema valid", () => {
+    const base = defaultTubeSpec("2x1", 30);
+    const patterns = [
+      ...(["diamonds", "x_truss", "chevrons", "double_triangles", "nested_triangles"] as const).map((kind) => ({ kind, rib: 0.2, fillet: 0.125, pitch: kind === "nested_triangles" ? 3 : 1.5 })),
+      { kind: "stagger_circles" as const, diameter: 0.5, pitch: 1 },
+      { kind: "bore_grid" as const, boreDiameter: 1.125, borePitch: 2, holeDiameter: 0.201, rows: 3 },
+    ];
+    for (const pattern of patterns) {
+      const spec = withPattern(base, pattern, ["top", "front"]);
+      expect(tubeSpecSchema.safeParse(spec).success).toBe(true);
+      const res = buildTube(spec);
+      const top = res.faces.find((f) => f.face === "top")!;
+      expect(top.holes.length + top.loops.length).toBeGreaterThan(3);
+      if (pattern.kind === "stagger_circles" || pattern.kind === "bore_grid") {
+        // nothing but circles: checked against the margins below
+        expect(top.loops).toEqual([]);
+      }
+      for (const f of res.faces) {
+        for (const h of f.holes) {
+          expect(h.center[1] - h.diameter / 2).toBeGreaterThanOrEqual(0.125 - 1e-9);
+          expect(h.center[1] + h.diameter / 2).toBeLessThanOrEqual(f.faceWidth - 0.125 + 1e-9);
+        }
+        for (const l of f.loops) {
+          expect(loopIsContinuous(l)).toBe(true);
+          expect(l.bbox[1]).toBeGreaterThanOrEqual(0.125 - 1e-6);
+          expect(l.bbox[3]).toBeLessThanOrEqual(f.faceWidth - 0.125 + 1e-6);
+        }
+      }
+      if (pattern.kind !== "bore_grid") expect(res.stats.minRib ?? 1).toBeGreaterThanOrEqual(LIGHTEN_MIN.rib - 0.001);
+      expect(buildRequestSchema.safeParse(tubeBuildRequest(spec, res)).success).toBe(true);
+    }
+  });
+
+  test("bore_grid: bores on the centreline, small holes keep a rib off every bore", () => {
+    const spec = withPattern(defaultTubeSpec("2x1", 30), { kind: "bore_grid", boreDiameter: 1.125, borePitch: 2, holeDiameter: 0.201, rows: 3 }, ["top"]);
+    const res = buildTube(spec);
+    expect(errors(res)).toEqual([]);
+    const holes = res.faces[0]!.holes;
+    const bores = holes.filter((h) => h.diameter === 1.125);
+    const small = holes.filter((h) => h.diameter !== 1.125);
+    expect(bores.length).toBeGreaterThan(5);
+    expect(small.length).toBeGreaterThan(5);
+    for (const b of bores) expect(b.center[1]).toBe(1);
+    for (const h of small) for (const b of bores) expect(Math.hypot(h.center[0] - b.center[0], h.center[1] - b.center[1]) - 0.5625 - h.diameter / 2).toBeGreaterThanOrEqual(LIGHTEN_MIN.rib - 1e-6);
   });
 
   test("errors: too wide, thin web, too long; warnings: 1/16 wall, 1 in faces", () => {

@@ -315,11 +315,13 @@ function arcSegments(run: readonly Pt[], circle: Circle, ccw: boolean, radii: re
     let nearest = Infinity;
     let pick = r;
     for (const k of radii) if (Math.abs(k - r) < nearest) { nearest = Math.abs(k - r); pick = k; }
-    if (nearest <= 8e-3) {
+    // (a tip arc only a few hundredths of an inch long, from a very acute corner, gets up to 2e-2 and 4.5e-4)
+    const tip = Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.06;
+    if (nearest <= (tip ? 2e-2 : 8e-3)) {
       const c2 = centerThrough(a, b, pick, circle.c);
       let worst = 0;
       for (const q of run) worst = Math.max(worst, Math.abs(Math.hypot(q[0] - c2[0], q[1] - c2[1]) - pick));
-      if (worst <= 3.5e-4) r = pick;
+      if (worst <= (tip ? 4.5e-4 : 3.5e-4)) r = pick;
     }
   }
   // total sweep from the run's own points (monotone)

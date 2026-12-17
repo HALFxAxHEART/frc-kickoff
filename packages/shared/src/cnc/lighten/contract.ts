@@ -75,9 +75,9 @@ export const DENSITY_LB_PER_IN3: Record<MaterialId, number> = {
  *   circles  round lightening holes (the standards call this "swiss cheese": allowed, with a note)
  *   slots    obround slots
  */
-export const platePatternSchema = z.enum(["truss", "isogrid", "hex", "radial", "circles", "slots"]);
+export const platePatternSchema = z.enum(["truss", "isogrid", "hex", "radial", "circles", "slots", "diamonds", "x_truss", "chevrons", "alt_triangles", "double_triangles", "nested_triangles", "stagger_circles"]);
 export type PlatePattern = z.infer<typeof platePatternSchema>;
-export const RIB_PATTERNS: readonly PlatePattern[] = ["truss", "isogrid", "hex", "radial"];
+export const RIB_PATTERNS: readonly PlatePattern[] = ["truss", "isogrid", "hex", "radial", "diamonds", "x_truss", "chevrons", "alt_triangles", "double_triangles", "nested_triangles"];
 
 export const plateLightenParamsSchema = z.object({
   pattern: platePatternSchema,
@@ -214,6 +214,9 @@ export type BuildPlatePockets = (source: LightenSource, params: PlateLightenPara
  * 6b  Tube pattern spec
  * ---------------------------------------------------------------------------------------------------------------- */
 
+const ribTube = <K extends string>(kind: K) =>
+  z.object({ kind: z.literal(kind), rib: z.number().min(LIGHTEN_MIN.rib).max(1), fillet: z.number().min(LIGHTEN_MIN.fillet).max(1), pitch: z.number().min(0.5).max(24) });
+
 export const tubePatternSchema = z.discriminatedUnion("kind", [
   /** round lightening holes on the face centerline */
   z.object({ kind: z.literal("circles"), diameter: z.number().min(0.14).max(4), pitch: z.number().min(0.25).max(24) }),
@@ -221,6 +224,16 @@ export const tubePatternSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("slots"), width: z.number().min(0.2).max(4), length: z.number().min(0.25).max(24), pitch: z.number().min(0.5).max(36) }),
   /** alternating up/down triangles (truss look), filleted corners, `rib` between neighbours */
   z.object({ kind: z.literal("triangles"), rib: z.number().min(LIGHTEN_MIN.rib).max(1), fillet: z.number().min(LIGHTEN_MIN.fillet).max(1), pitch: z.number().min(0.5).max(24) }),
+  /** rib-and-pocket patterns (phase 7), drawn as ribs of width `rib` with filleted pockets between: diamond lattice, X braces, chevron bands, triangles with verticals, nested triangles */
+  ribTube("diamonds"),
+  ribTube("x_truss"),
+  ribTube("chevrons"),
+  ribTube("double_triangles"),
+  ribTube("nested_triangles"),
+  /** two staggered rows of round holes (diameter `diameter`, centres `pitch` apart along the tube, alternating sides of the centreline) */
+  z.object({ kind: z.literal("stagger_circles"), diameter: z.number().min(0.14).max(2), pitch: z.number().min(0.25).max(24) }),
+  /** vendor bearing tube: round bores of `boreDiameter` on the centreline every `borePitch`, grid holes between them */
+  z.object({ kind: z.literal("bore_grid"), boreDiameter: z.number().min(0.5).max(1.5), borePitch: z.number().min(0.5).max(12), holeDiameter: z.number().min(0.14).max(0.3), rows: z.number().int().min(1).max(3) }),
   /** bolt holes on the 1/2 in grid (pre-drilled tube look): `rows` across the face, every `every` grid steps */
   z.object({ kind: z.literal("grid_holes"), diameter: z.number().min(0.14).max(0.3), rows: z.number().int().min(1).max(3), every: z.number().int().min(1).max(8) }),
 ]);

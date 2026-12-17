@@ -62,7 +62,7 @@ export function runTimeText(min: number): string {
   return min < 1 ? "under 1 min" : `about ${fmtMinutes(min)}`;
 }
 
-const PLATE_PATTERN_NAMES: Record<string, string> = { truss: "truss", isogrid: "isogrid", hex: "honeycomb", radial: "radial spokes", circles: "round holes", slots: "slots" };
+const PLATE_PATTERN_NAMES: Record<string, string> = { truss: "truss", isogrid: "isogrid", hex: "honeycomb", radial: "radial spokes", circles: "round holes", slots: "slots", diamonds: "diamond lattice", x_truss: "X-truss", chevrons: "chevron bands", alt_triangles: "alternating triangles", double_triangles: "double triangles", nested_triangles: "nested triangles", stagger_circles: "staggered round holes" };
 
 function lb(v: number): string {
   return (Math.round(v * 100) / 100).toFixed(2);
@@ -78,6 +78,8 @@ export function lightenSummary(origin: Extract<JobOrigin, { kind: "lighten" }>, 
 
 type TubeOrigin = Extract<JobOrigin, { kind: "tube" }>;
 
+const TUBE_RIB_NAMES = { diamonds: "diamond lattice", x_truss: "X-truss", chevrons: "chevron bands", double_triangles: "double triangles", nested_triangles: "nested triangles" } as const;
+
 function tubePatternText(f: TubeOrigin["spec"]["faces"][number]): string {
   const p = f.pattern;
   switch (p.kind) {
@@ -89,6 +91,16 @@ function tubePatternText(f: TubeOrigin["spec"]["faces"][number]): string {
       return `triangles, rib ${fmtIn(p.rib)} in, fillet ${fmtIn(p.fillet)} in, pitch ${fmtIn(p.pitch)} in`;
     case "grid_holes":
       return `dia ${fmtIn(p.diameter)} in holes on the 1/2 in grid, ${p.rows} row${p.rows === 1 ? "" : "s"}, every ${p.every} grid step${p.every === 1 ? "" : "s"}`;
+    case "stagger_circles":
+      return `staggered round holes, dia ${fmtIn(p.diameter)} in, every ${fmtIn(p.pitch)} in`;
+    case "bore_grid":
+      return `bearing bores dia ${fmtIn(p.boreDiameter)} in every ${fmtIn(p.borePitch)} in, dia ${fmtIn(p.holeDiameter)} in grid holes, ${p.rows} row${p.rows === 1 ? "" : "s"}`;
+    case "diamonds":
+    case "x_truss":
+    case "chevrons":
+    case "double_triangles":
+    case "nested_triangles":
+      return `${TUBE_RIB_NAMES[p.kind]}, rib ${fmtIn(p.rib)} in, fillet ${fmtIn(p.fillet)} in, pitch ${fmtIn(p.pitch)} in`;
   }
 }
 
