@@ -3,3 +3,9 @@ dist
 .env
 *.log
 .DS_Store
+
+# CNC build workspace (local notes, reviews, proof artifacts)
+.cnc-build/
+.venv/
+__pycache__/
+.pytest_cache/

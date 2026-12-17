@@ -1,0 +1,288 @@
+{
+ "schemaVersion": 1,
+ "status": "ok",
+ "error": null,
+ "source": {
+  "filename": "plate-simple.step",
+  "sha256": "c886c402086cfd900d79676aa8c8a3e9e1dc3fdc509a2df1c56e5c7662dcff1b",
+  "bytes": 12345,
+  "solids": 1
+ },
+ "kind": "plate",
+ "size": [
+  4,
+  2,
+  0.25
+ ],
+ "volume": 1.7064,
+ "blockers": [],
+ "plate": {
+  "thickness": 0.25,
+  "topNormal": [
+   0,
+   0,
+   1
+  ],
+  "outline": {
+   "segments": [
+    {
+     "kind": "line",
+     "a": [
+      0.25,
+      0
+     ],
+     "b": [
+      3.75,
+      0
+     ]
+    },
+    {
+     "kind": "arc",
+     "a": [
+      3.75,
+      0
+     ],
+     "b": [
+      4,
+      0.25
+     ],
+     "center": [
+      3.75,
+      0.25
+     ],
+     "ccw": true
+    },
+    {
+     "kind": "line",
+     "a": [
+      4,
+      0.25
+     ],
+     "b": [
+      4,
+      1.75
+     ]
+    },
+    {
+     "kind": "arc",
+     "a": [
+      4,
+      1.75
+     ],
+     "b": [
+      3.75,
+      2
+     ],
+     "center": [
+      3.75,
+      1.75
+     ],
+     "ccw": true
+    },
+    {
+     "kind": "line",
+     "a": [
+      3.75,
+      2
+     ],
+     "b": [
+      0.25,
+      2
+     ]
+    },
+    {
+     "kind": "arc",
+     "a": [
+      0.25,
+      2
+     ],
+     "b": [
+      0,
+      1.75
+     ],
+     "center": [
+      0.25,
+      1.75
+     ],
+     "ccw": true
+    },
+    {
+     "kind": "line",
+     "a": [
+      0,
+      1.75
+     ],
+     "b": [
+      0,
+      0.25
+     ]
+    },
+    {
+     "kind": "arc",
+     "a": [
+      0,
+      0.25
+     ],
+     "b": [
+      0.25,
+      0
+     ],
+     "center": [
+      0.25,
+      0.25
+     ],
+     "ccw": true
+    }
+   ],
+   "area": 7.9463,
+   "bbox": [
+    0,
+    0,
+    4,
+    2
+   ]
+  },
+  "features": {
+   "holes": [
+    {
+     "id": "h1",
+     "center": [
+      0.5,
+      0.5
+     ],
+     "diameter": 0.201,
+     "topDepth": 0.0,
+     "bottomDepth": 0.25,
+     "through": true
+    },
+    {
+     "id": "h2",
+     "center": [
+      3.5,
+      0.5
+     ],
+     "diameter": 0.201,
+     "topDepth": 0.0,
+     "bottomDepth": 0.25,
+     "through": true
+    },
+    {
+     "id": "h3",
+     "center": [
+      0.5,
+      1.5
+     ],
+     "diameter": 0.201,
+     "topDepth": 0.0,
+     "bottomDepth": 0.25,
+     "through": true
+    },
+    {
+     "id": "h4",
+     "center": [
+      3.5,
+      1.5
+     ],
+     "diameter": 0.201,
+     "topDepth": 0.0,
+     "bottomDepth": 0.25,
+     "through": true
+    },
+    {
+     "id": "h5",
+     "center": [
+      2,
+      1
+     ],
+     "diameter": 1.125,
+     "topDepth": 0.0,
+     "bottomDepth": 0.25,
+     "through": true
+    }
+   ],
+   "cutouts": [],
+   "pockets": [],
+   "insideCorners": [],
+   "webs": [
+    {
+     "between": [
+      "outline",
+      "h1"
+     ],
+     "width": 0.3995,
+     "a": [
+      0.5,
+      0
+     ],
+     "b": [
+      0.5,
+      0.3995
+     ]
+    },
+    {
+     "between": [
+      "outline",
+      "h2"
+     ],
+     "width": 0.3995,
+     "a": [
+      3.5,
+      0
+     ],
+     "b": [
+      3.5,
+      0.3995
+     ]
+    },
+    {
+     "between": [
+      "outline",
+      "h3"
+     ],
+     "width": 0.3995,
+     "a": [
+      0.5,
+      2
+     ],
+     "b": [
+      0.5,
+      1.6005
+     ]
+    },
+    {
+     "between": [
+      "outline",
+      "h4"
+     ],
+     "width": 0.3995,
+     "a": [
+      3.5,
+      2
+     ],
+     "b": [
+      3.5,
+      1.6005
+     ]
+    },
+    {
+     "between": [
+      "outline",
+      "h5"
+     ],
+     "width": 0.4375,
+     "a": [
+      2,
+      0
+     ],
+     "b": [
+      2,
+      0.4375
+     ]
+    }
+   ]
+  }
+ },
+ "tube": null,
+ "elapsed": 1.2,
+ "analyzerVersion": "fixture"
+}

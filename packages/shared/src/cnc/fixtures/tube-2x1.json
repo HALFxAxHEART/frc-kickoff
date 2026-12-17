@@ -1,0 +1,100 @@
+{
+ "schemaVersion": 1,
+ "status": "ok",
+ "error": null,
+ "source": {
+  "filename": "tube-2x1.step",
+  "sha256": "3999b9220ccfca0a8a0a9a114126375ef18097a3c86909f241c542e9f585b2c8",
+  "bytes": 12345,
+  "solids": 1
+ },
+ "kind": "tube",
+ "size": [
+  12,
+  2,
+  1
+ ],
+ "volume": 4.3125,
+ "blockers": [],
+ "plate": null,
+ "tube": {
+  "width": 2,
+  "height": 1,
+  "wall": 0.0625,
+  "length": 12,
+  "ends": "square",
+  "endFeatures": 0,
+  "faces": [
+   {
+    "face": "top",
+    "faceWidth": 2,
+    "features": {
+     "holes": [
+      {
+       "id": "t1",
+       "center": [
+        0.5,
+        1.0
+       ],
+       "diameter": 0.201,
+       "topDepth": 0.0,
+       "bottomDepth": 0.0625,
+       "through": true
+      },
+      {
+       "id": "t2",
+       "center": [
+        6.0,
+        1.0
+       ],
+       "diameter": 0.201,
+       "topDepth": 0.0,
+       "bottomDepth": 0.0625,
+       "through": true
+      },
+      {
+       "id": "t3",
+       "center": [
+        11.5,
+        1.0
+       ],
+       "diameter": 0.201,
+       "topDepth": 0.0,
+       "bottomDepth": 0.0625,
+       "through": true
+      }
+     ],
+     "cutouts": [],
+     "pockets": [],
+     "insideCorners": [],
+     "webs": []
+    }
+   },
+   {
+    "face": "front",
+    "faceWidth": 1,
+    "features": {
+     "holes": [
+      {
+       "id": "f1",
+       "center": [
+        6.0,
+        0.5
+       ],
+       "diameter": 0.266,
+       "topDepth": 0.0,
+       "bottomDepth": 0.0625,
+       "through": true
+      }
+     ],
+     "cutouts": [],
+     "pockets": [],
+     "insideCorners": [],
+     "webs": []
+    }
+   }
+  ]
+ },
+ "elapsed": 1.2,
+ "analyzerVersion": "fixture"
+}

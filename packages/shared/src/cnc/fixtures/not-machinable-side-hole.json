@@ -1,0 +1,33 @@
+{
+ "schemaVersion": 1,
+ "status": "ok",
+ "error": null,
+ "source": {
+  "filename": "side-hole.step",
+  "sha256": "d091aae4b3f2a893b38e047b8ab890ebb7c3b56b0a2912a84a56eccf8cd8f578",
+  "bytes": 12345,
+  "solids": 1
+ },
+ "kind": "not_machinable",
+ "size": [
+  4,
+  2,
+  0.5
+ ],
+ "volume": 3.9,
+ "blockers": [
+  {
+   "code": "side_feature",
+   "detail": "hole \u00d80.201 in going in from the 4.000 x 0.500 in side face",
+   "at": [
+    2.0,
+    0.0,
+    0.25
+   ]
+  }
+ ],
+ "plate": null,
+ "tube": null,
+ "elapsed": 1.2,
+ "analyzerVersion": "fixture"
+}

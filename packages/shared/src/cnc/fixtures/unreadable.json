@@ -1,0 +1,23 @@
+{
+ "schemaVersion": 1,
+ "status": "unreadable",
+ "error": "This file isn't a STEP file the reader understands (no solid found).",
+ "source": {
+  "filename": "garbage.step",
+  "sha256": "d03aa2a5a4a42605b92808ff2f3dec960f4898f34efc0afbc9cf055bdab18246",
+  "bytes": 12345,
+  "solids": 0
+ },
+ "kind": "unknown",
+ "size": [
+  0,
+  0,
+  0
+ ],
+ "volume": 0,
+ "blockers": [],
+ "plate": null,
+ "tube": null,
+ "elapsed": 1.2,
+ "analyzerVersion": "fixture"
+}
