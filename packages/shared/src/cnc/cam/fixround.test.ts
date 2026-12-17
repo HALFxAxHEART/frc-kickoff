@@ -206,7 +206,7 @@ describe("M4: tube zero is the tube board", () => {
       for (const l of head) expect(l.length).toBeLessThanOrEqual(80);
     }
     const t = generateCamPlan(tubeReport(), opts("al6061_tube")).result.programs[0]!.gcode;
-    expect(t).toContain("(X0 = STOP FACE = LEFT END OF TUBE, Y0 = FENCE EDGE = FRONT OF TUBE)");
+    expect(t).toContain("(X0 = STOP FACE = LEFT END OF TUBE, Y0 = FENCE EDGE)");
   });
   test("the setup notes carry the clamp reach rule, the default clamp X and the hole X positions near a clamp", () => {
     const t = tubeReport({ faces: [{ face: "top", faceWidth: 2, features: { holes: [hole("a", 1.5, 1, 0.201, 0.0625), hole("b", 12, 1, 0.201, 0.0625)], cutouts: [], pockets: [], insideCorners: [], webs: [] } }], length: 20 });
