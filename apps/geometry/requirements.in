@@ -1,0 +1,8 @@
+# Runtime: what the worker imports. (cadquery itself is only a dev dependency, see requirements-dev.in;
+# the analyzer talks to the CAD kernel through OCP directly.)
+cadquery-ocp==7.9.3.1.1
+pydantic==2.12.5
+shapely>=2.0,<3
+numpy
+scipy
+matplotlib
