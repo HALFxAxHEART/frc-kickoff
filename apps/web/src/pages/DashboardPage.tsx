@@ -12,6 +12,7 @@ const TILES = [
   { to: "/design-matrix", emoji: "📐", title: "Robot Design Matrix", desc: "Weigh robot concepts against your own criteria and let the numbers rank them." },
   { to: "/mechanisms", emoji: "⚙️", title: "Mechanism Library", desc: "Intakes, shooters, indexers, climbers — variants, tradeoffs, and real examples." },
   { to: "/wiring/", emoji: "🔌", title: "5090 Wiring", desc: "Draw the robot's wiring (power, CAN, network) with real device icons and ports, check it for mistakes, and save it for the whole team. Starts from the 5090 standard robot. Built on Team 2102's Paradox Diagram." },
+  { to: "/cnc", emoji: "🪚", title: "CNC Part Checker", desc: "Upload a STEP file of a plate or tube: get a pass / warnings verdict against the 5090 CAD Standards, the sheet size to grab, a printable spec sheet and G-code for the Onefinity." },
   { to: "/concepts", emoji: "🗂️", title: "Concepts", desc: "Save named robot concepts that bundle a design-matrix result and cycle-time scenarios." },
 ];
 
