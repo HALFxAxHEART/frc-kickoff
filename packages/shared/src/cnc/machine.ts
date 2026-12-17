@@ -42,6 +42,19 @@ export const MACHINE = {
   /** Tube jig: keep features 0.5 in from the stop end and 1 in from the far end. Lead's brief; README section 3. */
   tubeKeepOutStart: 0.5,
   tubeKeepOutEnd: 1,
+  /**
+   * Biggest tube size (either dimension) the Z travel was checked for: "fine for 1/4" plate and 2" tube" with the
+   * table raised 1/2" (/workspace/onefinity-frc/README.md section 2). Z0 for tube jobs is the tube BOARD, so a 2 in tube
+   * puts the face at Z = 2 and the safe height at Z = 2.25.
+   */
+  maxTubeSize: 2,
+  /**
+   * Default side-clamp positions along the tube, inches from the stop face (cad/build_jig.py CLAMP_XS = 11, 23, 43; jig X
+   * 0 = the tube-end stop face). The clamps can be moved: any of the 23 inserts along the board.
+   */
+  tubeClampX: [11, 23, 43],
+  /** Holes within this distance (along the tube) of a clamp can't be reached while it is on: 5.5 in boot (README section 3: "within ~3 in"). */
+  tubeClampReach: 3,
 } as const;
 
 /** Edge-clamp keep-out band. Lead's decision: clamps bite at most 1/8". */
@@ -60,12 +73,17 @@ export const CLAMPS = {
 export const HEIGHTS = {
   /** safe Z for rapids between features. Lead's decision. */
   safeZ: 0.25,
-  /** the controller-side G0 stops here, above the stock; below it everything is G1. DERIVED: lead's "final approach to +0.02". */
-  approachZ: 0.02,
+  /** the controller-side G0 stops here, above the stock; below it everything is G1. Review M3: a 1/16 sheet clamped on its edges can bow more than 0.02 in, and zero is probed at one corner, so rapid only to +0.10. */
+  approachZ: 0.1,
   /** a ramp or helix starts here (above the stock, so the tiny straight drop is in air). DERIVED: brief allows <= 0.005 entry. */
   entryZ: 0.005,
   /** how far a through cut goes into the spoilboard (spec 0.010-0.015). Lead's decision. */
   overcut: 0.012,
+  /**
+   * Through-wall overshoot on box tube. More than a plate: the tube size has tolerance (Z0 is the tube BOARD, so the
+   * face height is only known to about +-0.01) and below the wall is air. Lead's decision (review M4).
+   */
+  tubeOvercut: 0.03,
 } as const;
 
 /** Geometry tolerances for the CAM. */
@@ -85,6 +103,9 @@ export const CAM_TOL = {
 
 /** Holes smaller than this can't be cut by the 1/8 bit. Lead's brief (rules: "< 0.140 -> error"). */
 export const MIN_HOLE_DIAMETER = 0.14;
+/** The 8-32 tap drill (#29), ±0.003: smaller than the bit, always drilled by hand on purpose (a normal request, not an error). */
+export const TAP_8_32_DIAMETER = 0.136;
+export const TAP_8_32_TOLERANCE = 0.003;
 /** Round holes up to here are bored with a single helix (core left is <= 0.005 in radius). Lead's brief. */
 export const HELIX_ONLY_MAX_DIAMETER = 0.26;
 /** Round holes above this are profiled with tabs instead of cleared. Lead's brief. */
@@ -98,8 +119,11 @@ export const TABS = {
   minCount: 4,
   /** one tab per this many inches of perimeter (at least minCount). */
   perimeterPerTab: 6,
-  /** length of the G1 ramp up and down on each side of a tab. DERIVED: 0.1 in climbs 0.04 in = 22 degrees, gentle for 1/8 bit. */
+  /**
+   * Length of the G1 ramp UP onto a tab (the bit rises, so it only has to clear the tab). DERIVED: 0.1 in climbs 0.04 in.
+   * The way DOWN off a tab runs at `downAngleDeg` at the material ramp feed (ops.ts tabShapeFor).
+   */
   rampLength: 0.1,
-  /** keep tabs out of the first this-many inches of a profile (the ramp-in zone) beyond the ramp itself. DERIVED. */
-  entryMargin: 0.15,
+  /** Angle of the way down off a tab, every material (lead's decision): about 12 ipm * sin 10 deg = 2 ipm vertical in aluminium. */
+  downAngleDeg: 10,
 } as const;

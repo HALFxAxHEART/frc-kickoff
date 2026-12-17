@@ -61,7 +61,7 @@ function runOne(part: string, report: GeometryReport, material: MaterialId): voi
   const row: Row = { part: tag, material, verdict: check.verdict, findings: `${errs}E ${warns}W ${check.findings.length - errs - warns}I`, stock: "-", programs: "-", minutes: "-", minZ: "-", checker: "n/a (no CAM)" };
   rows.push(row);
   if (check.verdict === "cannot_machine") return;
-  const plan = generateCamPlan(report, { material, fits: DEFAULT_FIT_OFFSETS, spotSmallHoles: false, jobName: tag.replace(/[^A-Za-z0-9_-]/g, "_") });
+  const plan = generateCamPlan(report, { material, fits: DEFAULT_FIT_OFFSETS, spotSmallHoles: true, jobName: tag.replace(/[^A-Za-z0-9_-]/g, "_") });
   const res = plan.result;
   const camErrs = res.findings.filter((x) => x.severity === "error");
   row.findings += ` | CAM ${camErrs.length}E ${res.findings.filter((x) => x.severity === "warning").length}W`;
@@ -78,7 +78,7 @@ function runOne(part: string, report: GeometryReport, material: MaterialId): voi
   const parts: string[] = [];
   let allPass = true;
   let minutes = 0;
-  let minZ = 0;
+  let minZ = Number.POSITIVE_INFINITY; // program frame: tube programs are zeroed on the tube board, so their Z is above 0
   res.programs.forEach((p, i) => {
     const spec = plan.specs[i] as ProgramSpec;
     writeFileSync(join(dir, p.filename), p.gcode);
@@ -146,9 +146,33 @@ for (const t of [0.25, 0.125]) {
   }
 }
 
+/** "before" table (an older results.md) -> part: [findings, minutes] */
+function parseBefore(path: string): Map<string, { findings: string; minutes: string }> {
+  const out = new Map<string, { findings: string; minutes: string }>();
+  if (!existsSync(path)) return out;
+  for (const line of readFileSync(path, "utf8").split("\n")) {
+    if (!line.startsWith("| ") || line.startsWith("| part") || line.startsWith("|---")) continue;
+    const c = line.split("|").slice(1, -1).map((x) => x.trim());
+    if (c.length < 9) continue;
+    const cam = (c[4] ?? "").startsWith("CAM") ? ` ${c[4]}` : "";
+    out.set(c[0] as string, { findings: `${c[3]}${cam}`, minutes: c[c.length - 3] as string });
+  }
+  return out;
+}
+const beforePath = flag("--before")[0];
+let compare = "";
+if (beforePath) {
+  const before = parseBefore(beforePath);
+  const lines = rows.map((r) => {
+    const b = before.get(r.part);
+    return `| ${r.part} | ${b?.minutes ?? "new"} | ${r.minutes} | ${(b?.findings ?? "new").replace(" | ", " / ")} | ${r.findings.replace(" | ", " / ")} |`;
+  });
+  compare = `\n## Before / after the fix round\n\nBefore = ${beforePath}. Minutes are the run-time estimate; findings are rules E/W/I then CAM E/W.\n\n| part | minutes before | minutes after | findings before | findings after |\n|---|---|---|---|---|\n${lines.join("\n")}\n`;
+}
+
 const header = "| part | material | verdict | findings | stock (in) | programs | minutes | minZ | checker |\n|---|---|---|---|---|---|---|---|---|";
 const body = rows.map((r) => `| ${r.part} | ${r.material} | ${r.verdict} | ${r.findings} | ${r.stock} | ${r.programs} | ${r.minutes} | ${r.minZ} | ${r.checker} |`).join("\n");
-writeFileSync(join(OUT, "results.md"), `# Phase 2 results\n\nGenerated ${new Date().toISOString().slice(0, 10)} by scripts/cnc/run-phase2.ts\n\n${header}\n${body}\n\n## Time breakdowns\n\n${breakdownTables.join("\n")}\n## Notes\n\n${notes.map((n) => `- ${n}`).join("\n")}\n`);
+writeFileSync(join(OUT, "results.md"), `# Phase 2 results\n\nGenerated ${new Date().toISOString().slice(0, 10)} by scripts/cnc/run-phase2.ts\n\n${header}\n${body}\n\n## Time breakdowns\n\n${breakdownTables.join("\n")}\n## Notes\n\n${notes.map((n) => `- ${n}`).join("\n")}\n${compare}`);
 console.log(`${header}\n${body}`);
 console.log(notes.join("\n"));
 const failed = rows.filter((r) => r.checker === "FAIL" || r.checker.startsWith("NO PROGRAM")).length;

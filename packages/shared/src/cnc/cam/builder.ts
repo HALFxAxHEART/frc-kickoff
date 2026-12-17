@@ -3,6 +3,7 @@
  * recorded items into text. Coordinates are the stock frame (zero = front-left, top of stock).
  */
 import { HEIGHTS } from "../machine";
+import { HeightMap } from "./heightmap";
 
 export type CutTag = "profile" | "hole" | "pocket" | "cutout" | "tab" | "spot";
 
@@ -37,6 +38,8 @@ export class PathBuilder {
   x = 0;
   y = 0;
   z = AT_TOP;
+  /** what the bit has removed so far (every cutting move is stamped); the operations read it before they descend */
+  readonly hm = new HeightMap();
 
   constructor(
     /** feed used when retracting out of a cut, ipm */
@@ -72,7 +75,7 @@ export class PathBuilder {
     this.rapidZ(HEIGHTS.safeZ);
   }
 
-  /** From safe Z: rapid down to the approach height (above the stock), then a tiny G1 to the entry height. */
+  /** From safe Z: rapid down to the approach height (0.10 in above the stock), then G1 to the entry height. */
   dropToEntry(): void {
     this.rapidZ(HEIGHTS.approachZ);
     this.line(this.x, this.y, HEIGHTS.entryZ, this.entryFeed);
@@ -80,6 +83,7 @@ export class PathBuilder {
 
   line(x: number, y: number, z: number, f: number, tag?: CutTag): void {
     if (Math.hypot(x - this.x, y - this.y) < 1e-9 && Math.abs(z - this.z) < 1e-9) return;
+    this.hm.stampLine(this.x, this.y, this.z === AT_TOP ? 1 : this.z, x, y, z);
     this.items.push({ type: "move", code: "G1", x, y, z, f, ...(tag ? { tag } : {}) });
     this.x = x;
     this.y = y;
@@ -88,6 +92,7 @@ export class PathBuilder {
 
   /** Arc around (cx, cy) to (x, y, z); cw = G2. A z change makes it a helix. */
   arc(x: number, y: number, z: number, cx: number, cy: number, cw: boolean, f: number, tag?: CutTag): void {
+    this.hm.stampArc(this.x, this.y, this.z === AT_TOP ? 1 : this.z, x, y, z, cx, cy, !cw);
     this.items.push({ type: "move", code: cw ? "G2" : "G3", x, y, z, i: cx - this.x, j: cy - this.y, f, ...(tag ? { tag } : {}) });
     this.x = x;
     this.y = y;

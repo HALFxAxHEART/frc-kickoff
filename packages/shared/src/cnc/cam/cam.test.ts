@@ -64,7 +64,7 @@ describe("helical holes", () => {
   });
   test("hole is bored with half-circle G3 blocks (climb), radius (D - 0.125)/2, one flat circle at depth, exit to centre", () => {
     const b = new PathBuilder(al.feed, al.rampFeed);
-    boreHole({ b, mat: al }, [2, 1], 0.201, 0, -0.262, 0.26, "hole");
+    boreHole({ b, mat: al }, [2, 1], 0.201, -0.262, 0.26, "hole");
     const arcs = b.items.filter((i) => i.type === "move" && i.code === "G3");
     expect(arcs.length).toBeGreaterThan(10);
     for (const a of arcs) {
@@ -234,11 +234,15 @@ describe("generateCam", () => {
     expect(r.ok).toBe(false);
     expect(r.findings.find((f) => f.code === "cam_narrower_than_bit")?.message).toContain("narrower than the 1/8");
   });
-  test("tube: one program per face, zero conventions, through = wall + 0.012", () => {
+  test("tube: one program per face, Z0 = tube board, through = wall + 0.03", () => {
     const r = generateCamPlan(fixture("tube-2x1.json"), opts("al6061_tube")).result;
     expect(r.programs.map((p) => p.setup)).toEqual(["top", "front"]);
-    expect(r.programs[0]!.stats.minZ).toBeCloseTo(-0.0745, 4);
-    expect(r.programs[0]!.setupNotes.join(" ")).toContain("re-zero Z");
+    // 2 x 1 tube: the top face lies 1.0 above the board, the front face (tube on its side) 2.0
+    expect(r.programs[0]!.stats.minZ).toBeCloseTo(1 - 0.0625 - 0.03, 4);
+    expect(r.programs[1]!.stats.minZ).toBeCloseTo(2 - 0.0625 - 0.03, 4);
+    expect(r.programs[0]!.setupNotes.join(" ")).toContain("TOP OF THE TUBE BOARD");
+    expect(r.programs[0]!.gcode).toContain("(Z0 = TOP OF THE TUBE BOARD, NOT THE TUBE. IF YOU ZEROED ON THE TUBE, STOP)");
+    expect(r.programs[0]!.gcode).toMatch(/^G0 Z1\.2500$/m);
     expect(r.stock.kind).toBe("tube");
   });
   test("tube feature in the jig keep-out is a finding", () => {
@@ -270,7 +274,7 @@ describe("climb milling (M3: material on the right of travel)", () => {
   test("conventional flips both", () => {
     const m = { ...MATERIALS.al6061, climb: false };
     const b = new PathBuilder(m.feed, m.rampFeed);
-    boreHole({ b, mat: m }, [2, 1], 0.201, 0, -0.262, 0.26, "hole");
+    boreHole({ b, mat: m }, [2, 1], 0.201, -0.262, 0.26, "hole");
     expect(b.items.some((i) => i.type === "move" && i.code === "G2")).toBe(true);
   });
   test("pocket wall rings run counter-clockwise inside the pocket", () => {
@@ -298,7 +302,7 @@ describe("checker catches bad programs", () => {
     expect(r.pass).toBe(false);
   });
   test("a cut that stops short of the spoilboard fails", () => {
-    expect(checkGcode(good.replace(/Z-0\.2620/g, "Z-0.2400"), spec).pass).toBe(false);
+    expect(checkGcode(good.replace(/Z-0\.26\d\d/g, "Z-0.2400"), spec).pass).toBe(false);
   });
   test("a straight plunge is caught", () => {
     const bad = good.replace("G1 Z0.0050 F24", "G1 Z0.0050 F24\nG1 Z-0.1000");
@@ -310,7 +314,7 @@ describe("checker catches bad programs", () => {
     expect(checkGcode(steep, spec).errors.some((e) => e.includes("into material") || e.includes("plunge"))).toBe(true);
   });
   test("a rapid below safe Z is caught", () => {
-    expect(checkGcode(good.replace("G0 Z0.0200", "G0 Z-0.0200"), spec).errors.some((e) => e.includes("rapid below safe Z"))).toBe(true);
+    expect(checkGcode(good.replace("G0 Z0.1000", "G0 Z-0.0200"), spec).errors.some((e) => e.includes("rapid below safe Z"))).toBe(true);
   });
   test("a bad arc radius is caught", () => {
     expect(checkGcode(good.replace("I-0.0380", "I-0.0480"), spec).errors.some((e) => e.includes("arc radii"))).toBe(true);
@@ -358,9 +362,18 @@ describe("cutout strategy and tab minimums", () => {
   const cutout = (w: number, h: number): Cutout => ({ id: "c1", loop: rectLoop(2, 2, 2 + w, 2 + h), topDepth: 0, hint: "other", size: null });
   test("a small cutout (<= 0.75 sq in) is cleared, a bigger one is profiled with tabs", () => {
     const small = generateCamPlan(plateReport({ w: 8, h: 6, cutouts: [cutout(0.8, 0.8)] }), opts());
-    const big = generateCamPlan(plateReport({ w: 8, h: 6, cutouts: [cutout(1.2, 1.2)] }), opts());
+    const big = generateCamPlan(plateReport({ w: 8, h: 6, cutouts: [cutout(2.5, 2.5)] }), opts());
     expect(small.specs[0]!.regions.find((r) => r.id === "c1")?.mode).toBe("clear");
     expect(big.specs[0]!.regions.find((r) => r.id === "c1")?.mode).toBe("tabs");
     for (const pl of [small, big]) expect(checkGcode(pl.result.programs[0]!.gcode, pl.specs[0]!).errors).toEqual([]);
+  });
+  test("a mid-size cutout (0.8 sq in) keeps its tabs now that the way down off a tab is 10 deg", () => {
+    const mid = generateCamPlan(plateReport({ w: 8, h: 6, cutouts: [cutout(0.85, 0.95)] }), opts());
+    expect(mid.specs[0]!.regions.find((r) => r.id === "c1")?.mode).toBe("tabs");
+    expect(checkGcode(mid.result.programs[0]!.gcode, mid.specs[0]!).errors).toEqual([]);
+  });
+  test("a long thin cutout has no slug to hold: cleared, not tabbed", () => {
+    const slot = generateCamPlan(plateReport({ w: 10, h: 6, cutouts: [cutout(6, 0.3)] }), opts());
+    expect(slot.specs[0]!.regions.find((r) => r.id === "c1")?.mode).toBe("clear");
   });
 });

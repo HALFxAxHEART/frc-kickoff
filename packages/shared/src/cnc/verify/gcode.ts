@@ -6,7 +6,7 @@
 import { differencePolys, intersectPolys, offsetPolys, perimeter, polysArea, signedArea, strokePolys, unionPolys } from "../cam/geom";
 import type { Poly, Pt } from "../cam/geom";
 import type { ProgramSpec } from "./spec";
-import { CAM_TOL } from "../machine";
+import { CAM_TOL, HEIGHTS } from "../machine";
 
 export type P3 = [number, number, number];
 
@@ -38,7 +38,7 @@ const SAFE_COMMENT = /^[A-Z0-9 .,=_:-]*$/;
 const TOP = Number.POSITIVE_INFINITY;
 const ARC_STEP = (2 * Math.PI) / 180;
 
-export function parseGcode(text: string): Parsed {
+export function parseGcode(text: string, zOffset = 0): Parsed {
   const errors: string[] = [];
   const comments: string[] = [];
   const codes: string[] = [];
@@ -127,7 +127,7 @@ export function parseGcode(text: string): Parsed {
       const m = motion as number;
       const nx = "X" in val ? (val.X as number) : x;
       const ny = "Y" in val ? (val.Y as number) : y;
-      const nz = "Z" in val ? (val.Z as number) : z;
+      const nz = "Z" in val ? (val.Z as number) - zOffset : z;
       if (!hasAxis) {
         errors.push(`line ${n}: motion with no axis words`);
         return;
@@ -237,8 +237,43 @@ function belowPolylines(p: Parsed, thr: number): Pt[][] {
   return out;
 }
 
+/** Most points the swath analysis will take after duplicate segments are dropped; beyond it the program is "too complex to check" (an error), never a hang. */
+export const MAX_SWATH_POINTS = 60000;
+
+/**
+ * Drop segments the bit has already travelled (same two endpoints to 0.0002 in, either direction): a helix 17 turns deep
+ * is the same circle 17 times, and stroking thousands of coincident pieces makes the polygon union crawl (review H4).
+ * The covered area is the same.
+ */
+export function dedupeSegments(paths: Pt[][]): Pt[][] {
+  const seen = new Set<string>();
+  const q = (p: Pt): string => `${Math.round(p[0] / 0.0002)},${Math.round(p[1] / 0.0002)}`;
+  const out: Pt[][] = [];
+  for (const path of paths) {
+    let cur: Pt[] = [];
+    for (let i = 0; i + 1 < path.length; i++) {
+      const a = path[i] as Pt;
+      const b = path[i + 1] as Pt;
+      const ka = q(a);
+      const kb = q(b);
+      if (ka === kb) continue;
+      const key = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+      if (seen.has(key)) {
+        if (cur.length >= 2) out.push(cur);
+        cur = [];
+        continue;
+      }
+      seen.add(key);
+      if (cur.length === 0) cur.push(a);
+      cur.push(b);
+    }
+    if (cur.length >= 2) out.push(cur);
+  }
+  return out;
+}
+
 export function checkGcode(text: string, spec: ProgramSpec): CheckReport {
-  const parsed = parseGcode(text);
+  const parsed = parseGcode(text, spec.zOffset);
   const errors = [...parsed.errors];
   const r = spec.toolRadius;
   let minZ = 0;
@@ -269,11 +304,10 @@ export function checkGcode(text: string, spec: ProgramSpec): CheckReport {
         if (!stockOk(b[0], b[1])) errors.push(`line ${s.line}: rapid leaves the stock`);
         if (spec.band !== null && (b[0] < spec.band - eps || b[1] < spec.band - eps || b[0] > spec.stock.x - spec.band + eps || b[1] > spec.stock.y - spec.band + eps)) errors.push(`line ${s.line}: rapid goes into the clamp band`);
         const bothAtSafe = a[2] >= spec.safeZ - 1e-9 && b[2] >= spec.safeZ - 1e-9;
-        const approach = vertical && Math.min(a[2], b[2]) >= 0.02 - 1e-9 && Math.max(a[2], b[2]) <= spec.safeZ + 1e-9;
+        const approach = vertical && Math.min(a[2], b[2]) >= HEIGHTS.approachZ - 1e-9 && Math.max(a[2], b[2]) <= spec.safeZ + 1e-9;
         if (!bothAtSafe && !approach) errors.push(`line ${s.line}: rapid below safe Z (z ${a[2].toFixed(4)} -> ${b[2].toFixed(4)})`);
       } else {
         // the park move at machine top: x/y inside the machine, no work-Z known
-        if (vertical && false) errors.push("unreachable");
       }
       continue;
     }
@@ -300,14 +334,21 @@ export function checkGcode(text: string, spec: ProgramSpec): CheckReport {
   }
   maxSlope = checkDescents(parsed, spec, errors);
   const through = -spec.thickness;
-  if (minZ < -(spec.thickness + 0.015) - 1e-9) errors.push(`minZ ${minZ.toFixed(4)} is deeper than -(thickness + 0.015)`);
+  if (minZ < -(spec.thickness + spec.overcut + 0.003) - 1e-9) errors.push(`minZ ${minZ.toFixed(4)} is deeper than -(thickness + ${spec.overcut + 0.003})`);
   if (minZ < spec.minAllowedZ - 0.0005) errors.push(`minZ ${minZ.toFixed(4)} below the allowed ${spec.minAllowedZ}`);
   const throughRegions = spec.regions.filter((g) => g.reach === undefined);
   if (throughRegions.length > 0 && minZ > spec.throughBottom + 0.0006) errors.push(`through depth not reached: minZ ${minZ.toFixed(4)} vs ${spec.throughBottom}`);
 
   // ---- through-level swath analysis ----
   const thr = through - 0.001;
-  const swath = strokePolys(belowPolylines(parsed, thr), r);
+  const below = dedupeSegments(belowPolylines(parsed, thr));
+  const belowPoints = below.reduce((a, p) => a + p.length, 0);
+  // A program that already cuts deeper than allowed is rejected above; do not spend time analysing its swath.
+  // And a swath too big to analyse is an error, not a wait.
+  const tooDeep = errors.some((e) => e.startsWith("minZ "));
+  const tooBig = belowPoints > MAX_SWATH_POINTS;
+  if (tooBig) errors.push(`the through-level toolpath has ${belowPoints} points, too many to check (limit ${MAX_SWATH_POINTS})`);
+  const swath = tooDeep || tooBig ? [] : strokePolys(below, r);
   // 1. released islands: enclosed uncut areas in the through swath (an untabbed profile makes one)
   let releasedIslands = 0;
   for (const ring of swath) {
@@ -436,10 +477,9 @@ export { intersectPolys };
 
 /**
  * Walk the cut with a tiny 2.5D material model (0.01 in cells, flat end mill) and check every descent
- * that engages material. A descent into material steeper than rampAngle + 0.5 deg is an error, except
- * inside an existing kerf (the middle of the tool footprint already cut) where the layer being removed
- * is at most one DOC thick (tab ramps and level-to-level moves). Returns the steepest angle seen
- * while engaged in virgin material.
+ * that engages material. A descent into material steeper than rampAngle + 0.5 deg is an error, with no
+ * exemption (the old "inside an existing kerf" exemption let 45 degree re-entries and 22 degree tab ramps through,
+ * review H1/M2). Returns the steepest angle seen while engaged in material.
  */
 export function checkDescents(parsed: Parsed, spec: ProgramSpec, errors: string[]): number {
   const CELL = 0.01;
@@ -447,14 +487,14 @@ export function checkDescents(parsed: Parsed, spec: ProgramSpec, errors: string[
   const ny = Math.ceil(spec.stock.y / CELL) + 2;
   const h = new Float32Array(nx * ny); // surface height, 0 = stock top
   const rc = Math.ceil(spec.toolRadius / CELL);
-  const offs: [number, number, boolean][] = [];
+  const offs: [number, number][] = [];
   // cells at the very rim of the footprint are ignored when judging engagement (0.01 in cell rounding at the walls)
   const checkR = spec.toolRadius - CELL;
   const stampOffs: [number, number][] = [];
   for (let i = -rc; i <= rc; i++) for (let j = -rc; j <= rc; j++) {
     const d = Math.hypot(i * CELL, j * CELL);
     if (d <= spec.toolRadius) stampOffs.push([i, j]);
-    if (d <= checkR) offs.push([i, j, d <= spec.toolRadius / 2]);
+    if (d <= checkR) offs.push([i, j]);
   }
   const limit = spec.rampAngleDeg + 0.5;
   let steepest = 0;
@@ -478,23 +518,20 @@ export function checkDescents(parsed: Parsed, spec: ProgramSpec, errors: string[
         const cj = Math.round(y / CELL);
         if (z < 0) {
           let surf = -Infinity;
-          let innerCut = true;
-          for (const [i, j, inner] of offs) {
+          for (const [i, j] of offs) {
             const ii = ci + i;
             const jj = cj + j;
             if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
             const v = h[jj * nx + ii] as number;
             if (v > surf) surf = v;
-            if (inner && v > -0.0005) innerCut = false;
           }
-          if (descending && surf > z + 0.0003 && slope > limit) {
-            const kerfOk = innerCut && surf - z <= spec.doc + 0.001;
-            if (!kerfOk) {
-              steepest = Math.max(steepest, slope);
-              if (!reported.has(s.line)) {
-                reported.add(s.line);
-                errors.push(`line ${s.line}: descends ${slope.toFixed(1)} deg into material at (${x.toFixed(3)}, ${y.toFixed(3)}); ramp limit is ${spec.rampAngleDeg} deg`);
-              }
+          // the way down off a tab: steeper allowed, but only through a wedge no deeper than the tab itself
+          const tabOk = spec.tabRampDeg !== undefined && spec.tabHeight !== undefined && slope <= spec.tabRampDeg + 0.5 && surf - z <= spec.tabHeight + 0.0005;
+          if (descending && surf > z + 0.0003 && slope > limit && !tabOk) {
+            steepest = Math.max(steepest, slope);
+            if (!reported.has(s.line)) {
+              reported.add(s.line);
+              errors.push(`line ${s.line}: descends ${slope.toFixed(1)} deg into material at (${x.toFixed(3)}, ${y.toFixed(3)}); ramp limit is ${spec.rampAngleDeg} deg`);
             }
           }
           for (const [i, j] of stampOffs) {
