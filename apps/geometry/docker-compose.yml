@@ -1,0 +1,27 @@
+# Coolify "docker compose" app. One service, no network, read-only, non-root. It talks to the kickoff server
+# only through the shared queue directory (see README.md). Set the build arg ANALYZER_BUILD to the git sha.
+services:
+  cnc-geometry:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    user: "10001:10001"
+    mem_limit: 1536m
+    pids_limit: 256
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-m", "cnc_geometry.healthcheck"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    volumes:
+      - /data/frc-kickoff-cnc/queue:/data/cnc/queue
