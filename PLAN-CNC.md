@@ -115,3 +115,15 @@ Two generators, both feeding the existing checker + CAM (same rules, same G-code
 Proof: research table of common FRC patterns with sources; generated parts checked by the existing rules engine
 and backplot checker; puppeteer drag/slider test; STEP re-imports cleanly (CadQuery reload + volume check);
 tube programs verified per face (correct face, offsets, flip order). Independent review before deploy.
+
+### Phase 6 build log
+- [x] Research (2026-12-17): common FRC patterns with sources, `.cnc-build/phase6/research-patterns.md` (not in git).
+      Most common: #10 holes on the 1/2" grid (tube, gussets), load-path truss/skeleton pockets (2471 Part Lighten
+      style), slots in tube, then isogrid, round holes, hex. Thinner stock beats pocketing, so the tools say so.
+- [x] Contracts: `packages/shared/src/cnc/lighten/contract.ts` (plate spec + rib graph layout, tube spec, BuildRequest
+      for the worker's new "build" op, job origin). Generated parts go worker build -> STEP -> the normal analyzer,
+      rules, CAM, G-code check and spec sheet, so they pass exactly the same checks as uploads.
+- [ ] 6 generators (shared TS) · [ ] worker build op · [ ] server routes/pipeline/self-test · [ ] web editor + tube page
+- [ ] independent review · [ ] security audit · [ ] deploy + live self-test (now incl. one lightened plate + one tube)
+- Decisions: bolt boss = 0.30" radial web from the hole edge (same as the rules engine). Tube patterns leave a gap of
+  +-3" around each side clamp (the spindle boot can't reach next to a clamp); clamps sit on odd whole inches.
