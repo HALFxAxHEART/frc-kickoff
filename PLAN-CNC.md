@@ -127,3 +127,11 @@ tube programs verified per face (correct face, offsets, flip order). Independent
 - [ ] independent review · [ ] security audit · [ ] deploy + live self-test (now incl. one lightened plate + one tube)
 - Decisions: bolt boss = 0.30" radial web from the hole edge (same as the rules engine). Tube patterns leave a gap of
   +-3" around each side clamp (the spindle boot can't reach next to a clamp); clamps sit on odd whole inches.
+
+### Phase 6 — LIVE 2026-12-17
+Plate lightening (/cnc/lighten/:jobId) and the tube generator (/cnc/tube) are deployed. They were merged from four builder
+branches and given one review plus a fix round: the generator runs in a worker thread with a 10 s limit and counts every
+try, the size limits agree end to end, the server checks the tube spec (clamps, sizes), and errors are written in words.
+Lightening defaults to through cuts with tabs, because clearing blind pockets with the 1/8 in bit took about 3-4x longer.
+Tube zero stays on the tube board, so there is no re-zero after a flip. The live self-test now also builds one lightened plate and one tube.
+Still open (Michel): phase 5 air/scrap cut, including a first lightened plate and a first tube.
