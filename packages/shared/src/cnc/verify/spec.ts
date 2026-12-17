@@ -14,6 +14,8 @@ export interface ThroughRegion {
   mode: "clear" | "tabs";
   /** z (negative) the bit must reach inside this region; defaults to the program's through depth */
   reach?: number;
+  /** the CAM reported part of this region as narrower than the bit: the coverage check skips it */
+  skipCoverage?: boolean;
 }
 
 export interface ProgramSpec {

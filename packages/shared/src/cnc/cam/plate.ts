@@ -98,8 +98,10 @@ export function camPlate(report: GeometryReport, options: CamOptions, tuning: Pl
   let cornersLeft = 0;
   let tabsWantedMsg: string | null = null;
 
+  const uncutIds = new Set<string>();
   const noteLeftover = (region: Poly[], label: string, id: string, at: Pt, changesFit: boolean): void => {
     const lo = leftover(region);
+    if (lo.unreachable || lo.bigLeftover > CAM_TOL.leftoverArea) uncutIds.add(id);
     if (lo.unreachable) {
       findings.push(mkFinding("cam_narrower_than_bit", "error", `Can't be machined: ${label} is narrower than the 1/8 in bit.`, "Make it wider than 0.14 in, or drill/cut it by hand.", at, id));
     } else if (lo.bigLeftover > CAM_TOL.leftoverArea) {
@@ -308,6 +310,7 @@ export function camPlate(report: GeometryReport, options: CamOptions, tuning: Pl
     allowFewTabs: findings.some((x) => x.code === "cam_few_tabs"),
   };
   void bboxOf;
+  for (const g of regions) if (uncutIds.has(g.id)) g.skipCoverage = true;
   const ok = !findings.some((x) => x.severity === "error");
   return {
     result: { ok, findings, stock: { kind: "sheet", x: sheet.x, y: sheet.y, z: t, partOffset: [offX, offY] }, programs: [program], preview: [preview] },

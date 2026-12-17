@@ -6,6 +6,7 @@
 import { differencePolys, intersectPolys, offsetPolys, perimeter, polysArea, signedArea, strokePolys, unionPolys } from "../cam/geom";
 import type { Poly, Pt } from "../cam/geom";
 import type { ProgramSpec } from "./spec";
+import { CAM_TOL } from "../machine";
 
 export type P3 = [number, number, number];
 
@@ -331,7 +332,8 @@ export function checkGcode(text: string, spec: ProgramSpec): CheckReport {
   if (spec.form === "plate") {
     const stray = differencePolys(swath, allowedAll);
     // tessellation slivers (1e-5 sq in each, hundreds of them around bores) are not stray cuts: count real pieces only
-    const pieces = stray.filter((q) => signedArea(q) > 0.0005);
+    // (erode by 0.0015 so hairline rims around bores vanish and only real stray cuts remain)
+    const pieces = offsetPolys(stray, -0.0015);
     const strayArea = polysArea(pieces);
     if (strayArea > 0.005) {
       const big = [...pieces].sort((p, q) => Math.abs(signedArea(q)) - Math.abs(signedArea(p)))[0] as Poly;
@@ -341,14 +343,14 @@ export function checkGcode(text: string, spec: ProgramSpec): CheckReport {
   // 3. coverage of 'clear' regions
   let uncutRegions = 0;
   for (const g of spec.regions) {
-    if (g.mode !== "clear") continue;
+    if (g.mode !== "clear" || g.skipCoverage) continue;
     const reach = g.reach ?? through - 0.002;
     const sw = g.reach === undefined ? swath : strokePolys(belowPolylines(parsed, reach + 0.0006), r);
     const poly: Poly[] = [g.polygon as Poly, ...(g.holes ?? []).map((h) => [...(h as Poly)].reverse())];
     const left = differencePolys(poly.map((p, i) => (i === 0 && signedArea(p) < 0 ? [...p].reverse() : p)), sw);
     for (const piece of left) {
       const a = signedArea(piece);
-      if (a > 0.0011) {
+      if (a > CAM_TOL.cornerLeftoverArea) {
         uncutRegions++;
         errors.push(`region ${g.id} has ${a.toFixed(4)} sq in not reached by the bit near (${(piece[0] as Pt)[0].toFixed(2)}, ${(piece[0] as Pt)[1].toFixed(2)})`);
       }

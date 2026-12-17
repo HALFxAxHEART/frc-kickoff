@@ -72,8 +72,11 @@ export const CAM_TOL = {
   chord: 0.0005,
   /** uncut-area leftover above this (in^2) becomes a finding. Lead's brief. */
   leftoverArea: 0.0005,
-  /** a sharp inside corner leaves (1 - pi/4) r^2 = 0.00084 in^2; leftover pieces below this are "corners". DERIVED. */
-  cornerLeftoverArea: 0.0011,
+  /**
+   * A sharp inside corner of void angle a leaves r^2 (1/tan(a/2) - (pi - a)/2) in^2: 0.00084 at 90 deg, 0.0027 at 60,
+   * 0.0048 at 45. Leftover pieces below this are "corners", not a feature too narrow for the bit. DERIVED.
+   */
+  cornerLeftoverArea: 0.006,
   /** clipper works on integers; coordinates are scaled by 10^precision. DERIVED: 0.00001 in resolution. */
   clipperPrecision: 5,
 } as const;
