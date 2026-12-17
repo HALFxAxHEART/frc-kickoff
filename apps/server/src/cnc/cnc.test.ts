@@ -46,7 +46,7 @@ function multipart(file: { name: string; bytes: Uint8Array<ArrayBuffer> } | null
 
 function deps(over: Partial<UploadDeps> = {}): UploadDeps & { queued: string[] } {
   const queued: string[] = [];
-  return { ...defaultUploadDeps({ enqueue: (id) => void queued.push(id) }), diskUsed: async () => 10, ...over, queued };
+  return { ...defaultUploadDeps({ enqueue: (id) => void queued.push(id) }, { add: () => undefined, count: () => 0 }), diskUsed: async () => 10, afterStore: async () => undefined, ...over, queued };
 }
 
 function post(fd: FormData, headers: Record<string, string> = {}): Request {
@@ -247,8 +247,17 @@ describe("pipeline", () => {
     await processJob(id, { geometry: { queueDir: dead, pollMs: 20, timeoutMs: 200 } });
     const row = await repo.getJob(id);
     expect(row?.status).toBe("failed");
-    expect(row?.error).toContain("didn't answer");
+    expect(row?.error).toContain("isn't running");
     expect(row?.expiresAt).toBeTruthy();
+  });
+  test("a worker that is alive but never answers -> failed after the timeout", async () => {
+    const quiet = await mkdtemp(join(tmpdir(), "quiet-queue-"));
+    await writeFile(join(quiet, ".heartbeat.json"), JSON.stringify({ at: new Date().toISOString() }));
+    const id = await newJob("plate-simple");
+    await processJob(id, { geometry: { queueDir: quiet, pollMs: 20, timeoutMs: 300 } });
+    const row = await repo.getJob(id);
+    expect(row?.status).toBe("failed");
+    expect(row?.error).toContain("didn't answer");
   });
   test("bad worker answer -> failed", async () => {
     const q = await mkdtemp(join(tmpdir(), "bad-queue-"));
@@ -331,7 +340,7 @@ describe("retention", () => {
     // idempotent: a second pass deletes nothing more
     expect((await runRetention()).deleted).toEqual([]);
     // deleted jobs are gone from the list and downloads
-    expect((await repo.recentJobs(1000)).some((j) => j.id === failedOld)).toBe(false);
+    expect((await repo.jobsByIds([failedOld])).length).toBe(0);
     expect((await handleJobFile(failedOld, "input.step")).status).toBe(404);
   });
   test("policy: 60 days for failures and can't-machine, 365 for pass/warnings", () => {
@@ -383,7 +392,7 @@ describe("selftest", () => {
     const dir = await setup(actual);
     const r = await runSelftest({ dir, geometry: { queueDir: await mkdtemp(join(tmpdir(), "nq-")), pollMs: 20, timeoutMs: 150 } });
     expect(r.ok).toBe(false);
-    expect(r.diff.join()).toContain("didn't answer");
+    expect(r.diff.join()).toContain("isn't running");
   });
   test("compare tolerates tiny float noise", () => {
     const e: Expected = { kind: "plate", thickness: 0.25, holeDiameters: [0.201, 0.266], verdict: "pass", programCount: 1, minZ: -0.262 };
@@ -399,9 +408,10 @@ describe("geometry queue + health", () => {
   });
   test("request files get open modes for the worker's uid", async () => {
     const q = await mkdtemp(join(tmpdir(), "mode-queue-"));
+    await writeFile(join(q, ".heartbeat.json"), JSON.stringify({ at: new Date().toISOString() }));
     const p = analyzeStep(stepBytes(), "a.step", { queueDir: q, pollMs: 20, timeoutMs: 400 }).catch((e: unknown) => e);
     await Bun.sleep(150);
-    const [dirName] = await readdir(q);
+    const [dirName] = (await readdir(q)).filter((n) => !n.startsWith("."));
     expect(dirName).toBeTruthy();
     const dir = join(q, dirName ?? "");
     expect((await stat(dir)).mode & 0o777).toBe(0o777);

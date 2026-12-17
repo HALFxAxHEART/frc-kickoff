@@ -105,7 +105,7 @@ async function pathExists(path: string): Promise<boolean> {
 }
 
 /** The answer file, or null while it isn't there yet. Refuses symlinks and anything that isn't a plain file under 20 MB. */
-async function readResponse(path: string): Promise<string | null> {
+export async function readResponse(path: string): Promise<string | null> {
   let info;
   try {
     info = await lstat(path);
