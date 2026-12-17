@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
+import numpy as np
 from OCP.TopAbs import TopAbs_FACE, TopAbs_SHELL
 from OCP.TopoDS import TopoDS_Shape
 
@@ -28,12 +29,19 @@ class Outcome:
     shape: TopoDS_Shape | None = None
 
 
-def analyze_file(path: Path, filename: str, render: bool = True, on_report: Callable[[AnalyzeResponse], None] | None = None) -> Outcome:
+def analyze_file(
+    path: Path,
+    filename: str,
+    render: bool = True,
+    on_report: Callable[[AnalyzeResponse], None] | None = None,
+    tube_axes: tuple[np.ndarray, np.ndarray] | None = None,
+) -> Outcome:
     """`on_report` is called with the finished report (renders null) BEFORE rendering starts, so a caller can
-    save it: a render that runs out of memory must not lose the analysis."""
+    save it: a render that runs out of memory must not lose the analysis.
+    `tube_axes` is for the build child only (see try_tube): it reads a tube we generated in its design frame."""
     started = time.monotonic()
     try:
-        return _analyze(path, filename, started, render, on_report)
+        return _analyze(path, filename, started, render, on_report, tube_axes)
     except AnalysisError as e:
         return Outcome(unreadable(path, filename, str(e), started))
     except MemoryError:
@@ -43,7 +51,7 @@ def analyze_file(path: Path, filename: str, render: bool = True, on_report: Call
         return Outcome(unreadable(path, filename, f"The analyzer could not make sense of this file ({type(e).__name__}).", started))
 
 
-def _analyze(path: Path, filename: str, started: float, render: bool, on_report: Callable[[AnalyzeResponse], None] | None) -> Outcome:
+def _analyze(path: Path, filename: str, started: float, render: bool, on_report: Callable[[AnalyzeResponse], None] | None, tube_axes: tuple[np.ndarray, np.ndarray] | None = None) -> Outcome:
     shape = read_step(path)
     solids = solids_of(shape)
     n_solids = len(solids)
@@ -100,7 +108,7 @@ def _analyze(path: Path, filename: str, started: float, render: bool, on_report:
     solid = solids[0]
     volume = volume_in3(solid)
     infos = [face_info(f) for f in faces_of(solid)]
-    tube, tube_blockers = try_tube(solid, infos)
+    tube, tube_blockers = try_tube(solid, infos, tube_axes)
     if tube is not None:
         return finish("tube", [], tube=tube.tube, size=tube.size, volume=volume, tr=tube)
     if tube_blockers:
