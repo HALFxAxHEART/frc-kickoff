@@ -164,9 +164,6 @@ def face_info(face: TopoDS_Face) -> FaceInfo:
     return FaceInfo(face, kind, area, center, normal, axis, axis_point, radius, concave, com_pt, bbox_mm(face))
 
 
-def plane_origin_offset(fi: FaceInfo, axis: np.ndarray) -> float:
-    """Coordinate of a planar face along `axis` (only meaningful for planes ⟂ axis)."""
-    return float(np.dot(fi.center, axis))
 
 
 def interior_point(face: TopoDS_Face) -> np.ndarray | None:

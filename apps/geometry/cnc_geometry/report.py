@@ -37,11 +37,21 @@ class ArcSegment(_Model):
     center: Point2
     ccw: bool
 
+    @model_validator(mode="after")
+    def _not_a_full_circle(self) -> "ArcSegment":
+        # report.ts: a full circle is never a single arc (two half arcs, or a Hole)
+        if self.a == self.b:
+            raise ValueError("an arc must not start and end at the same point (use two half arcs)")
+        return self
+
 
 Segment = Annotated[Union[LineSegment, ArcSegment], Field(discriminator="kind")]
 
 
 class Loop(_Model):
+    """Closed chain of segments with the material always on the LEFT of travel: the outline runs CCW, voids
+    (cutouts, pocket boundaries) run CW, and pocket islands (material inside a void) run CCW."""
+
     segments: Annotated[list[Segment], Field(min_length=1)]
     area: NonNeg
     bbox: BBox

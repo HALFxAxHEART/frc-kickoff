@@ -7,8 +7,10 @@ import time
 import traceback
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 from OCP.TopAbs import TopAbs_FACE, TopAbs_SHELL
+from OCP.TopoDS import TopoDS_Shape
 
 from . import analyzer_version
 from .errors import AnalysisError
@@ -23,13 +25,15 @@ class Outcome:
     response: AnalyzeResponse
     plate: PlateResult | None = None
     tube: TubeResult | None = None
-    shape: object | None = None
+    shape: TopoDS_Shape | None = None
 
 
-def analyze_file(path: Path, filename: str, render: bool = True) -> Outcome:
+def analyze_file(path: Path, filename: str, render: bool = True, on_report: Callable[[AnalyzeResponse], None] | None = None) -> Outcome:
+    """`on_report` is called with the finished report (renders null) BEFORE rendering starts, so a caller can
+    save it: a render that runs out of memory must not lose the analysis."""
     started = time.monotonic()
     try:
-        return _analyze(path, filename, started, render)
+        return _analyze(path, filename, started, render, on_report)
     except AnalysisError as e:
         return Outcome(unreadable(path, filename, str(e), started))
     except MemoryError:
@@ -39,7 +43,7 @@ def analyze_file(path: Path, filename: str, render: bool = True) -> Outcome:
         return Outcome(unreadable(path, filename, f"The analyzer could not make sense of this file ({type(e).__name__}).", started))
 
 
-def _analyze(path: Path, filename: str, started: float, render: bool) -> Outcome:
+def _analyze(path: Path, filename: str, started: float, render: bool, on_report: Callable[[AnalyzeResponse], None] | None) -> Outcome:
     shape = read_step(path)
     solids = solids_of(shape)
     n_solids = len(solids)
@@ -64,6 +68,14 @@ def _analyze(path: Path, filename: str, started: float, render: bool) -> Outcome
         )
         renders = Renders(iso=None, top=None)
         out = Outcome(AnalyzeResponse(report=report, renders=renders), pr, tr, shape)
+
+        def stamp() -> None:
+            rep = out.response.report.model_copy(update={"elapsed": round(time.monotonic() - started, 3)})
+            out.response = out.response.model_copy(update={"report": rep})
+
+        stamp()
+        if on_report is not None:
+            on_report(out.response)
         if render:
             from .render import render_outcome
 
@@ -71,8 +83,7 @@ def _analyze(path: Path, filename: str, started: float, render: bool) -> Outcome
                 out.response = out.response.model_copy(update={"renders": render_outcome(out)})
             except Exception:  # a render failure must not lose the report
                 traceback.print_exc()
-        report2 = out.response.report.model_copy(update={"elapsed": round(time.monotonic() - started, 3)})
-        out.response = out.response.model_copy(update={"report": report2})
+            stamp()
         return out
 
     if n_solids == 0:
@@ -89,9 +100,11 @@ def _analyze(path: Path, filename: str, started: float, render: bool) -> Outcome
     solid = solids[0]
     volume = volume_in3(solid)
     infos = [face_info(f) for f in faces_of(solid)]
-    tube = try_tube(solid, infos)
+    tube, tube_blockers = try_tube(solid, infos)
     if tube is not None:
         return finish("tube", [], tube=tube.tube, size=tube.size, volume=volume, tr=tube)
+    if tube_blockers:
+        return finish("not_machinable", tube_blockers, volume=volume)
     plate, blockers = analyze_plate(solid, infos)
     if plate is not None:
         return finish("plate", [], plate=plate.plate, size=plate.size, volume=volume, pr=plate)

@@ -1,14 +1,16 @@
 # Coolify "docker compose" app. One service, no network, read-only, non-root. It talks to the kickoff server
-# only through the shared queue directory (see README.md). Set the build arg ANALYZER_BUILD to the git sha.
+# only through the shared queue directory (see README.md). ANALYZER_BUILD comes from Coolify's SOURCE_COMMIT.
 services:
   cnc-geometry:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        ANALYZER_BUILD: ${SOURCE_COMMIT:-dev}
     network_mode: none
     read_only: true
     tmpfs:
-      - /tmp
+      - /tmp:size=512m,mode=1777
     cap_drop:
       - ALL
     security_opt:

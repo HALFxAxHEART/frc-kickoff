@@ -151,7 +151,13 @@ def check_plate(step: Path, rep: dict, frame: dict) -> list[tuple[bool, str]]:
         add(sharp == rep_sharp, f"sharp inside corners (concave vertical edges) CAD {sharp} vs report {rep_sharp}")
     # rounded inside corners: concave partial cylinders, axis along n, radius < 0.5
     concave = []
-    for r_in, f in partial:
+    seen_circles: set[tuple[float, float, float, float]] = set()
+    for key, members in groups.items():
+        if sum(m[0] for m in members) > 2 * math.pi - 1e-3:
+            continue
+        # one rounded corner per physical circle: an arc split across several faces still counts once
+        r_in = key[3] / MM
+        f = members[0][1]
         adaptor = BRepAdaptor_Surface(f.wrapped, True)
         u = (adaptor.FirstUParameter() + adaptor.LastUParameter()) / 2
         v = (adaptor.FirstVParameter() + adaptor.LastVParameter()) / 2
@@ -163,7 +169,13 @@ def check_plate(step: Path, rep: dict, frame: dict) -> list[tuple[bool, str]]:
         # concave cylinder surface (normal toward the axis) = a void wall = an inside corner for the bit
         if np.dot(vec(nrm), radial) < 0 and r_in < 0.5:
             concave.append(round(r_in, 3))
+    # a corner arc that is part of a round hole's circle (hole straddling a pocket wall) is not a separate corner
+    hole_r = Counter(round(d / 2, 3) for d in full)
     rep_round = sorted(round(c["radius"], 3) for c in pl["features"]["insideCorners"] if 0 < c["radius"] < 0.5)
+    for rr, cnt in hole_r.items():  # tolerate hole-wall arcs listed on a pocket boundary
+        extra = Counter(rep_round)[rr] - Counter(concave)[rr]
+        for _ in range(min(extra, cnt)):
+            rep_round.remove(rr)
     if faceted_part:
         add(not concave, f"rounded inside corners: exact concave cylinders in CAD {dict(Counter(concave))}; report's {len(rep_round)} rounded corners come from fitting faceted fillets (not hand-checkable)")
     else:

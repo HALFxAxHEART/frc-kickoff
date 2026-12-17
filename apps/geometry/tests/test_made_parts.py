@@ -206,3 +206,118 @@ def test_faceted_fillets_are_one_corner_each(made: Path) -> None:
     sharp = [c for c in corners if c.radius == 0]
     assert len(rounded) == 4 and all(abs(c.radius - 0.25) < 0.03 and abs(c.angleDeg - 90) < 8 for c in rounded)
     assert len(sharp) == 4 and all(abs(c.angleDeg - 90) < 0.5 for c in sharp)  # the square cutout
+
+
+# ---------------------------------------------------------------- review fixes (phase 1 review)
+
+def test_tube_countersink_is_blocked(made: Path) -> None:
+    r = run(made / "tube-countersunk.step")
+    assert r.kind == "not_machinable" and "non_planar_face" in codes(r) and r.tube is None
+
+
+def test_tube_angled_hole_is_blocked(made: Path) -> None:
+    r = run(made / "tube-angled-hole.step")
+    assert r.kind == "not_machinable" and "angled_face" in codes(r)
+
+
+def test_tube_blind_hole_is_blocked(made: Path) -> None:
+    r = run(made / "tube-blind-hole.step")
+    assert r.kind == "not_machinable" and codes(r) & {"non_planar_face", "undercut"}
+
+
+def test_short_tube_is_still_a_tube(made: Path) -> None:
+    r = run(made / "tube-short-L3.step")
+    assert r.kind == "tube" and r.tube is not None and r.tube.length == 3.0
+    assert [(h.center, h.diameter) for h in r.tube.faces[0].features.holes] == [((1.5, 1.0), 0.201)]
+
+
+def test_block_with_bore_is_a_plate_not_a_side_hole(made: Path) -> None:
+    r = run(made / "block-bore-0p9.step")
+    assert r.kind == "plate" and r.plate is not None
+    assert r.plate.thickness == 0.5 and [(h.diameter, h.center) for h in r.plate.features.holes] == [(0.9, (0.5, 0.5))]
+
+
+def test_side_hole_still_blocked_despite_other_directions(made: Path) -> None:
+    assert "side_feature" in codes(run(made / "side-hole.step"))
+
+
+def test_dodecagon_is_not_a_round_hole(made: Path) -> None:
+    r = run(made / "dodecagon.step")
+    assert r.plate is not None and r.plate.features.holes == [] and len(r.plate.features.cutouts) == 1
+
+
+def test_dogbone_corners_are_not_split(made: Path) -> None:
+    r = run(made / "dogbone.step")
+    assert r.plate is not None
+    radii = [c.radius for c in r.plate.features.insideCorners]
+    assert radii == [0.07] * 4
+    assert r.plate.features.cutouts[0].hint == "rect"
+
+
+def test_hole_straddling_a_pocket_wall_is_exact(made: Path) -> None:
+    r = run(made / "pocket-straddle-island.step")
+    assert r.plate is not None
+    (h,) = r.plate.features.holes
+    assert h.diameter == 0.3 and h.center == (3.5, 2.0)
+
+
+def all_loops(r: Report):
+    if r.plate:
+        yield "outline", r.plate.outline, True
+        feats = [r.plate.features]
+    else:
+        feats = [f.features for f in r.tube.faces] if r.tube else []
+    for f in feats:
+        for c in f.cutouts:
+            yield c.id, c.loop, False
+        for p in f.pockets:
+            yield p.id, p.boundary, False
+            for i, isl in enumerate(p.islands):
+                yield f"{p.id}/island{i}", isl, True
+
+
+def signed_area(loop) -> float:
+    import math
+
+    total = 0.0
+    for s in loop.segments:
+        (ax, ay), (bx, by) = s.a, s.b
+        total += (ax * by - bx * ay) / 2
+        if s.kind == "arc":
+            cx, cy = s.center
+            r = math.hypot(ax - cx, ay - cy)
+            sweep = (math.atan2(by - cy, bx - cx) - math.atan2(ay - cy, ax - cx)) % (2 * math.pi)
+            sweep = sweep if s.ccw else -((2 * math.pi - sweep) % (2 * math.pi))
+            total += r * r * (sweep - math.sin(sweep)) / 2
+    return total
+
+
+def test_loop_invariants_on_every_part(made: Path) -> None:
+    """Closure, no single full-circle arc, and the material-on-the-left orientation, on every generated part."""
+    checked = 0
+    for step in sorted(made.glob("*.step")):
+        r = run(step)
+        for name, loop, ccw in all_loops(r):
+            checked += 1
+            segs = loop.segments
+            for i, s in enumerate(segs):
+                assert s.b == segs[(i + 1) % len(segs)].a, f"{step.name} {name}: gap after segment {i}"
+                assert s.a != s.b, f"{step.name} {name}: full-circle or zero-length segment"
+            area = signed_area(loop)
+            assert (area > 0) == ccw, f"{step.name} {name}: wrong orientation"
+            assert abs(abs(area) - loop.area) < max(2e-3, 2e-3 * loop.area), f"{step.name} {name}: area {abs(area)} vs {loop.area}"
+    assert checked > 40
+
+
+def test_round_island_is_two_half_arcs(made: Path) -> None:
+    r = run(made / "pocket-island.step")
+    assert r.plate is not None
+    (isl,) = r.plate.features.pockets[0].islands
+    assert [s.kind for s in isl.segments] == ["arc", "arc"] and isl.segments[0].b == isl.segments[1].a
+
+
+def test_pydantic_rejects_a_full_circle_arc() -> None:
+    from cnc_geometry.report import ArcSegment
+
+    with pytest.raises(ValueError):
+        ArcSegment(kind="arc", a=(1.0, 0.0), b=(1.0, 0.0), center=(0.0, 0.0), ccw=True)

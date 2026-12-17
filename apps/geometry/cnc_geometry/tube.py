@@ -40,54 +40,46 @@ def _axes(infos: list[FaceInfo]) -> tuple[np.ndarray, np.ndarray] | None:
     return n1, n2
 
 
-def try_tube(shape: TopoDS_Shape, infos: list[FaceInfo]) -> TubeResult | None:
+def try_tube(shape: TopoDS_Shape, infos: list[FaceInfo]) -> tuple[TubeResult | None, list[Blocker]]:
+    """(tube, []) if the solid is a rectangular tube that passes the 2.5D checks, (None, blockers) if it is a
+    tube but not machinable, (None, []) if it is not a tube."""
     ax = _axes(infos)
     if ax is None:
-        return None
+        return None, []
     e1, e2 = ax
     e3 = np.cross(e1, e2)
     s0 = transform(shape, frame_trsf(e1, e2, e3, np.zeros(3)))
     x0, y0, z0, x1, y1, z1 = bbox_mm(s0)
     dims = np.array([x1 - x0, y1 - y0, z1 - z0])
-    order = np.argsort(-dims)
-    if dims[order[0]] < 2.0 * dims[order[1]]:
-        return None
-    long_i = int(order[0])
-    # right-handed (u, v, a) with a = the long axis
     es = [e1, e2, e3]
-    a = es[long_i]
-    u, v = es[(long_i + 1) % 3], es[(long_i + 2) % 3]
-    shape_a, _ = reframe(shape, u, v, a)
-    ax0, ay0, az0, ax1, ay1, az1 = bbox_mm(shape_a)
-    length = az1 - az0
     geo = Geo()
-    best = None
-    for f in STATIONS:
-        rings = section_rings(shape_a, -(f * length), geo)
-        if len(rings) != 2:
+    found = None
+    for long_i in (int(i) for i in np.argsort(-dims)):
+        others = [dims[i] for i in range(3) if i != long_i]
+        if dims[long_i] < 1.2 * max(others):  # shorter than 1.2 x its width: a block, not a tube
             continue
-        polys = sorted((Polygon(r) for r in rings), key=lambda p: -p.area)
-        outer, inner = polys
-        if not outer.contains(inner):
-            continue
-        area = outer.area - inner.area
-        if best is None or area > best[0] + 1e-9:
-            best = (area, outer, inner)
-    if best is None:
-        return None
-    _, outer, inner = best
+        a = es[long_i]
+        u, v = es[(long_i + 1) % 3], es[(long_i + 2) % 3]
+        shape_a, _ = reframe(shape, u, v, a)
+        section = _section(shape_a, geo)
+        if section is not None:
+            found = (shape_a, section)
+            break
+    if found is None:
+        return None, []
+    shape_a, (outer, inner) = found
     ox0, oy0, ox1, oy1 = outer.bounds
     ix0, iy0, ix1, iy1 = inner.bounds
     W1, W2 = ox1 - ox0, oy1 - oy0
     wall_x = ((ix0 - ox0) + (ox1 - ix1)) / 2
     wall_y = ((iy0 - oy0) + (oy1 - iy1)) / 2
     if abs(ix0 - ox0 - (ox1 - ix1)) > WALL_TOL or abs(iy0 - oy0 - (oy1 - iy1)) > WALL_TOL or abs(wall_x - wall_y) > WALL_TOL:
-        return None
+        return None, []
     if outer.area < 0.93 * W1 * W2 or inner.area < 0.88 * (ix1 - ix0) * (iy1 - iy0):
-        return None
+        return None, []
     wall = (wall_x + wall_y) / 2
     if wall <= 0 or wall * 2 >= min(W1, W2):
-        return None
+        return None, []
     # tube frame: X along the tube, Y across the wider side
     width_is_u = W1 >= W2
     if width_is_u:
@@ -98,6 +90,10 @@ def try_tube(shape: TopoDS_Shape, infos: list[FaceInfo]) -> TubeResult | None:
     t = transform(shape_a, frame_trsf(X, Y, Z, np.zeros(3)))
     bx0, by0, bz0, bx1, by1, bz1 = bbox_mm(t)
     tube_shape = transform(t, _translate(-bx0, -by0, -bz0))
+    tube_infos = [face_info(f) for f in faces_of(tube_shape)]
+    blockers = classify_tube_faces(tube_infos, (bx1 - bx0))
+    if blockers:
+        return None, blockers
     tx = (bx1 - bx0) / MM
     ty = (by1 - by0) / MM
     tz = (bz1 - bz0) / MM
@@ -111,6 +107,8 @@ def try_tube(shape: TopoDS_Shape, infos: list[FaceInfo]) -> TubeResult | None:
         if not rings:
             continue
         mat = ring_polys(rings)
+        if not _same_holes(wall_shape, wall, geo, mat):
+            return None, [Blocker(code="non_planar_face", detail=f"a blind or tapered feature in the {name} wall (it is not the same near the outside and the inside)", at=None)]  # type: ignore[arg-type]
         ps = real_polys(mat)
         if not ps:
             continue
@@ -123,10 +121,78 @@ def try_tube(shape: TopoDS_Shape, infos: list[FaceInfo]) -> TubeResult | None:
         corners = b.corners
         webs = webs_for(sl, b, outline_ring)
         faces.append(TubeFace(face=name, faceWidth=round(face_width, 4), features=Features(holes=b.holes, cutouts=b.cutouts, pockets=[], insideCorners=corners, webs=webs)))  # type: ignore[arg-type]
-    final_infos = [face_info(f) for f in faces_of(tube_shape)]
-    ends, end_features = _ends(final_infos, tx * MM)
+    ends, end_features = _ends(tube_infos, tx * MM)
     tube = Tube(width=round(ty, 4), height=round(tz, 4), wall=round(wall, 4), length=round(tx, 4), faces=faces, ends=ends, endFeatures=end_features)  # type: ignore[arg-type]
-    return TubeResult(tube, tube_shape, (tx, ty, tz))
+    return TubeResult(tube, tube_shape, (tx, ty, tz)), []
+
+
+def _section(shape_a: TopoDS_Shape, geo: Geo):
+    ax0, ay0, az0, ax1, ay1, az1 = bbox_mm(shape_a)
+    length = az1 - az0
+    best = None
+    for f in STATIONS:
+        try:
+            rings = section_rings(shape_a, -(f * length), geo)
+        except AnalysisError:
+            continue  # the plane grazed a face (a station exactly on a wall): try another station
+        if len(rings) != 2:
+            continue
+        outer, inner = sorted((Polygon(r) for r in rings), key=lambda p: -p.area)
+        if not outer.contains(inner):
+            continue
+        area = outer.area - inner.area
+        if best is None or area > best[0] + 1e-9:
+            best = (area, outer, inner)
+    return None if best is None else (best[1], best[2])
+
+
+def _same_holes(wall_shape: TopoDS_Shape, wall: float, geo: Geo, mid) -> bool:
+    """The openings in a wall must be the same just under the outer skin and just above the inner skin
+    (a blind or tapered feature fails this)."""
+    def holes_area(m) -> float:
+        return sum(Polygon(r).area for p in real_polys(m) for r in p.interiors)
+
+    ref = holes_area(mid)
+    for frac in (0.2, 0.8):
+        m = ring_polys(section_rings(wall_shape, -wall * MM * frac, geo))
+        if abs(holes_area(m) - ref) > 0.01 * max(ref, 1e-6) + 2e-4:
+            return False
+    return True
+
+
+def classify_tube_faces(infos: list[FaceInfo], length_mm: float) -> list[Blocker]:
+    """2.5D rules for a tube in its own frame (X along the tube): flat faces square to the axes (end faces may
+    be angled), cylinders along the tube (corner rounds, end holes) or straight through a wall (concave)."""
+    found: dict[str, list[str]] = {}
+    tol = 0.05
+
+    def add(code: str, detail: str) -> None:
+        found.setdefault(code, []).append(detail)
+
+    def aligned(v) -> bool:
+        return max(abs(float(v[0])), abs(float(v[1])), abs(float(v[2]))) > 0.99999
+
+    for fi in infos:
+        if fi.kind == "plane" and fi.normal is not None:
+            if aligned(fi.normal):
+                continue
+            at_end = fi.bbox[0] < tol or fi.bbox[3] > length_mm - tol
+            if not at_end:
+                add("angled_face", "a flat face at an angle in the tube wall (chamfer or cut)")
+        elif fi.kind == "cylinder" and fi.axis is not None:
+            if not aligned(fi.axis):
+                add("angled_face", "a hole drilled at an angle through the tube wall")
+            elif abs(float(fi.axis[0])) < 0.5 and not fi.concave:
+                add("non_planar_face", "a rounded edge across the tube wall")
+        elif fi.kind == "cone":
+            add("non_planar_face", "a countersink or conical surface in the tube wall")
+        else:
+            add("non_planar_face", "a curved 3D surface on the tube")
+    out: list[Blocker] = []
+    for code, details in found.items():
+        extra = f" (and {len(details) - 1} more like it)" if len(details) > 1 else ""
+        out.append(Blocker(code=code, detail=details[0] + extra, at=None))  # type: ignore[arg-type]
+    return out
 
 
 def _translate(dx: float, dy: float, dz: float):

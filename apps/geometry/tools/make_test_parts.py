@@ -228,6 +228,56 @@ def faceted_fillet() -> cq.Workplane:
     return cut_rect(w, 4.3, 0.3, 4.8, 0.8, None, 0.0)
 
 
+def tube_countersunk() -> cq.Workplane:
+    """2x1x1/8 tube with a countersunk hole in the top wall (cone opening to 0.44 dia)."""
+    t = tube(2, 1, 0.125, 8)
+    cone = cq.Workplane("XY").workplane(offset=0.5 * I - 0.125 * I).circle(0.1 * I).workplane(offset=0.125 * I).circle(0.22 * I).loft().translate((4 * I, 0, 0))
+    return t.cut(cone)
+
+
+def tube_angled_hole() -> cq.Workplane:
+    """A 0.2 hole drilled at 30 degrees through the top wall."""
+    ang = cq.Workplane("XY").circle(0.1 * I).extrude(3 * I, both=True).rotate((0, 0, 0), (1, 0, 0), 30).translate((4 * I, 0, 0))
+    return tube(2, 1, 0.125, 8).cut(ang)
+
+
+def tube_blind_hole() -> cq.Workplane:
+    """A 0.2 hole drilled only halfway into the top wall of a 1/8 wall tube (blind, not through)."""
+    return tube(2, 1, 0.125, 8).cut(cyl(4.0, 0, 0.5 + 0.1, (0, 0, 1), 0.2, 0.2 + 0.0625 * 2).translate((0, 0, -0.0 * I)))
+
+
+def tube_short() -> cq.Workplane:
+    """2x1x1/16 tube only 3 in long (length < 2 x width)."""
+    return tube(2, 1, 0.0625, 3).cut(cyl(1.5, 0, 0, (0, 0, 1), 0.201))
+
+
+def block_with_bore() -> cq.Workplane:
+    """1 x 1 x 0.5 block with a 0.9 bore: the side faces are bigger than the top."""
+    return box(1, 1, 0.5).cut(cq.Workplane("XY").circle(0.45 * I).extrude(1 * I).translate((0.5 * I, 0.5 * I, -0.25 * I)))
+
+
+def dodecagon() -> cq.Workplane:
+    dg = cq.Workplane("XY").polygon(12, 1.0 * I).extrude(1 * I).translate((1.5 * I, 1.5 * I, -0.25 * I))
+    return box(3, 3, 0.25).cut(dg)
+
+
+def dogbone() -> cq.Workplane:
+    sq = cq.Workplane("XY").rect(1 * I, 1 * I).extrude(0.25 * I)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            sq = sq.union(cq.Workplane("XY").circle(0.07 * I).extrude(0.25 * I).translate((sx * (0.5 - 0.0495) * I, sy * (0.5 - 0.0495) * I, 0)))
+    return box(3, 3, 0.25).cut(sq.translate((1.5 * I, 1.5 * I, 0)))
+
+
+def pocket_straddle_island() -> cq.Workplane:
+    """Round island in a pocket, and a through hole straddling the pocket wall."""
+    p = box(5, 4, 0.25)
+    pk = cq.Workplane("XY").rect(2 * I, 2 * I).extrude(0.125 * I).translate((2.5 * I, 2 * I, 0.125 * I))
+    isl = cq.Workplane("XY").circle(0.3 * I).extrude(0.125 * I).translate((2.5 * I, 2 * I, 0.125 * I))
+    p = p.cut(pk.cut(isl))
+    return p.cut(cq.Workplane("XY").circle(0.15 * I).extrude(0.25 * I).translate((3.5 * I, 2 * I, 0)))
+
+
 def sphere() -> cq.Workplane:
     return cq.Workplane("XY").sphere(1.0 * I)
 
@@ -273,6 +323,14 @@ PARTS = {
     "slot": slot_plate,
     "many-holes-300": many_holes,
     "sphere": sphere,
+    "tube-countersunk": tube_countersunk,
+    "tube-angled-hole": tube_angled_hole,
+    "tube-short-L3": tube_short,
+    "tube-blind-hole": tube_blind_hole,
+    "block-bore-0p9": block_with_bore,
+    "dodecagon": dodecagon,
+    "dogbone": dogbone,
+    "pocket-straddle-island": pocket_straddle_island,
     "faceted-fillet": faceted_fillet,
 }
 
