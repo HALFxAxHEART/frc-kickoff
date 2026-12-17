@@ -325,7 +325,7 @@ export async function buildSpecPdf(input: SpecInput): Promise<Uint8Array> {
     for (const item of checklist) {
       sheet.ensure(24);
       const before = sheet.y;
-      sheet.page.drawRectangle({ x: M, y: before - 11, width: 9, height: 9, borderColor: BLACK, borderWidth: 1 });
+      sheet.page.drawRectangle({ x: M, y: before - 12, width: 9, height: 9, borderColor: BLACK, borderWidth: 1 });
       sheet.para(item, { x: M + 16, size: 10, gap: 3 });
     }
 

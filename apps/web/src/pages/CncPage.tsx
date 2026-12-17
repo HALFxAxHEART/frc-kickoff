@@ -1,0 +1,88 @@
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useTRPC } from "../lib/trpc";
+import "../features/cnc/cnc.css";
+import { UploadCard } from "../features/cnc/UploadCard";
+import { JobProgress, ResultView } from "../features/cnc/ResultView";
+import { RecentJobs } from "../features/cnc/RecentJobs";
+import { SettingsDrawer } from "../features/cnc/SettingsDrawer";
+import { FirstTimePanel } from "../features/cnc/FirstTimePanel";
+
+/** /cnc is dark by default, like the rest of the app, even on a light-mode device. */
+function useDarkTheme() {
+  useEffect(() => {
+    const root = document.documentElement;
+    const before = root.getAttribute("data-theme");
+    root.setAttribute("data-theme", "dark");
+    return () => {
+      if (before === null) root.removeAttribute("data-theme");
+      else root.setAttribute("data-theme", before);
+    };
+  }, []);
+}
+
+function JobPanel({ id }: { id: string }) {
+  const trpc = useTRPC();
+  const { data: job, error } = useQuery({
+    ...trpc.cnc.job.queryOptions({ id }),
+    refetchInterval: (q) => {
+      const s = q.state.data?.status;
+      return s === "queued" || s === "analyzing" || (!q.state.data && !q.state.error) ? 1500 : false;
+    },
+    retry: (count, err) => !/not found/i.test(err.message) && count < 3,
+  });
+  if (error) {
+    return (
+      <div className="card cnc-banner cnc-banner-fail" role="alert">
+        <span className="cnc-banner-icon" aria-hidden="true">?</span>
+        <div>
+          <h2 className="cnc-banner-word">{/not found/i.test(error.message) ? "We can't find that part" : "Couldn't load that part"}</h2>
+          <p>{/not found/i.test(error.message) ? "It may have been deleted (parts are cleaned up after a while). Upload it again." : error.message}</p>
+        </div>
+      </div>
+    );
+  }
+  if (!job) return <p className="muted" role="status">Loading…</p>;
+  if (job.status === "queued" || job.status === "analyzing") return <JobProgress job={job} />;
+  return <ResultView job={job} />;
+}
+
+export function CncPage() {
+  useDarkTheme();
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [settings, setSettings] = useState(false);
+  return (
+    <div className="cnc-page">
+      <header className="cnc-head">
+        <div>
+          <h1>CNC Part Checker</h1>
+          <p className="lede">
+            Upload a STEP file of one part. You get a pass / warnings / can't-machine verdict against the 5090 CAD Standards, the sheet size to grab, a printable spec sheet and
+            ready-to-run G-code for the Onefinity.
+          </p>
+        </div>
+        <button type="button" onClick={() => setSettings(true)}>⚙ Settings</button>
+      </header>
+      <div className="cnc-layout">
+        <div className="cnc-main">
+          <UploadCard onUploaded={(newId) => navigate(`/cnc/job/${newId}`)} />
+          {id ? (
+            <JobPanel key={id} id={id} />
+          ) : (
+            <p className="muted">Pick a file above, or open one of the recent parts.</p>
+          )}
+        </div>
+        <div className="cnc-side">
+          <FirstTimePanel />
+          <RecentJobs currentId={id ?? null} />
+          <p className="muted cnc-small">
+            Questions about a result? Ask a mentor. <Link to="/">Back to the dashboard</Link>
+          </p>
+        </div>
+      </div>
+      {settings && <SettingsDrawer onClose={() => setSettings(false)} />}
+    </div>
+  );
+}
