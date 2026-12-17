@@ -9,6 +9,7 @@ const TYPES: Record<string, string> = {
   pdf: "application/pdf",
   ngc: "text/plain; charset=utf-8",
   step: "application/octet-stream",
+  dxf: "application/dxf",
 };
 
 function download(body: Blob | Uint8Array | string, fileName: string, name: string): Response {
@@ -31,7 +32,7 @@ function notFound(): Response {
 export async function allowedFiles(id: string): Promise<{ names: Set<string>; display: string } | null> {
   const row = await repo.getJob(id);
   if (!row || row.deletedAt) return null;
-  const names = new Set<string>([FIXED_FILES.input, FIXED_FILES.iso, FIXED_FILES.top, FIXED_FILES.spec]);
+  const names = new Set<string>([FIXED_FILES.input, FIXED_FILES.iso, FIXED_FILES.top, FIXED_FILES.spec, FIXED_FILES.dxf]);
   const cam = repo.readCamSummary(row);
   for (const p of cam?.programs ?? []) if (isSafeProgramName(p.filename)) names.add(p.filename);
   return { names, display: sanitizeJobName(row.name, "part") };

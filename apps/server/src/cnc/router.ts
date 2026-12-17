@@ -11,7 +11,8 @@ import { createLogger } from "../lib/logger";
 import { reporter } from "./glitchtip";
 import * as repo from "./repo";
 import { jobQueue } from "./service";
-import { reportSchema } from "@frckickoff/shared";
+import { plateLightenSpecSchema, reportSchema, tubeSpecSchema } from "@frckickoff/shared";
+import { lightenSourceFor, submitLighten, submitTube } from "./generated";
 import { parseJson } from "./json";
 import { verdictOf } from "./pipeline";
 
@@ -51,6 +52,7 @@ async function jobView(row: repo.JobRow) {
   const finished = row.status === "done";
   // Only point at pictures that exist: a can't-machine job has no top view, and a 404 would show in the console.
   const [hasIso, hasTop] = finished ? await Promise.all([fileExists(row.id, FIXED_FILES.iso), fileExists(row.id, FIXED_FILES.top)]) : [false, false];
+  const hasDxf = finished ? await fileExists(row.id, FIXED_FILES.dxf) : false;
   const unfinished = row.status === "queued" || row.status === "analyzing";
   return {
     id: row.id,
@@ -74,11 +76,15 @@ async function jobView(row: repo.JobRow) {
     fits: cam?.fits ?? null,
     speed: cam?.speed ?? {},
     keepForever: row.keepForever,
+    /** phase 6: where a lightened plate / generated tube came from (null for uploads) */
+    origin: repo.readOrigin(row),
+    sourceJobId: row.sourceJobId,
     expiresAt: row.expiresAt,
     urls: {
       iso: hasIso ? `${base}/iso.png` : null,
       top: hasTop ? `${base}/top.png` : null,
       spec: `${base}/spec.pdf`,
+      dxf: hasDxf ? `${base}/${FIXED_FILES.dxf}` : null,
       input: row.inputDeleted ? null : `${base}/input.step`,
       share: `/cnc/job/${row.id}`,
     },
@@ -155,6 +161,18 @@ export const cncRouter = router({
       pdfUrl: `/api/cnc/test-coupon/${c.id}.pdf`,
     })),
   ),
+
+  /** Phase 6 lightening: the plate facts the editor needs, and the submit that builds a new job. */
+  lighten: router({
+    source: publicProcedure.input(z.object({ id: jobId })).query(({ input }) => lightenSourceFor(input.id)),
+    submit: publicProcedure
+      .input(z.object({ spec: plateLightenSpecSchema, name: z.string().max(200).optional() }))
+      .mutation(({ input, ctx }) => submitLighten(ctx.ip, input)),
+  }),
+
+  tube: router({
+    submit: publicProcedure.input(z.object({ spec: tubeSpecSchema })).mutation(({ input, ctx }) => submitTube(ctx.ip, input)),
+  }),
 
   queueLength: publicProcedure.query(() => ({ length: jobQueue.length })),
 });

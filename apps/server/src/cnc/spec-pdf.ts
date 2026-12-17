@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
-import type { GeometryReport, MaterialId, Point2, ToolpathPreview, Verdict } from "@frckickoff/shared";
+import type { GeometryReport, JobOrigin, MaterialId, Point2, ToolpathPreview, Verdict } from "@frckickoff/shared";
 import { feedRow } from "./feeds";
 import { MATERIAL_LABELS, type CamSummary, type StoredCheck } from "./model";
 
@@ -22,6 +22,10 @@ export interface SpecInput {
   cam: CamSummary | null;
   iso: Uint8Array | null;
   top: Uint8Array | null;
+  /** phase 6: set for lightened plates and generated tubes */
+  origin?: JobOrigin | null;
+  /** name of the plate a lightened job was made from (null when unknown) */
+  sourceName?: string | null;
 }
 
 export const VERDICT_TEXT: Record<Verdict, { label: string; line: string }> = {
@@ -56,6 +60,43 @@ function fmtMinutes(min: number): string {
 /** "under 1 min" or "about 12 min" (never "about under 1 min") */
 export function runTimeText(min: number): string {
   return min < 1 ? "under 1 min" : `about ${fmtMinutes(min)}`;
+}
+
+const PLATE_PATTERN_NAMES: Record<string, string> = { truss: "truss", isogrid: "isogrid", hex: "honeycomb", radial: "radial spokes", circles: "round holes", slots: "slots" };
+
+function lb(v: number): string {
+  return (Math.round(v * 100) / 100).toFixed(2);
+}
+
+/** The one-sentence summary printed on a lightened plate's spec sheet. */
+export function lightenSummary(origin: Extract<JobOrigin, { kind: "lighten" }>, sourceName: string | null): string {
+  const { params } = origin.spec;
+  const st = origin.stats;
+  const pattern = PLATE_PATTERN_NAMES[params.pattern] ?? params.pattern;
+  return `Lightened from ${sourceName ?? "the original part"}: ${pattern}, rib ${fmtIn(params.ribWidth)}, fillet ${fmtIn(params.fillet)}, border ${fmtIn(params.border)}; weight ${lb(st.weightBefore)} -> ${lb(st.weightAfter)} lb (-${(Math.round(st.percentSaved * 10) / 10).toFixed(1)} %). No FEA: re-check stress spots.`;
+}
+
+type TubeOrigin = Extract<JobOrigin, { kind: "tube" }>;
+
+function tubePatternText(f: TubeOrigin["spec"]["faces"][number]): string {
+  const p = f.pattern;
+  switch (p.kind) {
+    case "circles":
+      return `round holes, dia ${fmtIn(p.diameter)} in, every ${fmtIn(p.pitch)} in`;
+    case "slots":
+      return `slots ${fmtIn(p.width)} x ${fmtIn(p.length)} in, every ${fmtIn(p.pitch)} in`;
+    case "triangles":
+      return `triangles, rib ${fmtIn(p.rib)} in, fillet ${fmtIn(p.fillet)} in, pitch ${fmtIn(p.pitch)} in`;
+    case "grid_holes":
+      return `dia ${fmtIn(p.diameter)} in holes on the 1/2 in grid, ${p.rows} row${p.rows === 1 ? "" : "s"}, every ${p.every} grid step${p.every === 1 ? "" : "s"}`;
+  }
+}
+
+/** One line per patterned face of a generated tube. */
+export function tubePatternLines(origin: TubeOrigin): string[] {
+  return origin.spec.faces.map(
+    (f) => `${f.face}: ${tubePatternText(f)}; starts ${fmtIn(f.startOffset)} in from the stop end, ends ${fmtIn(f.endOffset)} in from the far end, ${fmtIn(f.edgeMargin)} in clear of the face edges.`,
+  );
 }
 
 class Sheet {
@@ -317,6 +358,18 @@ export async function buildSpecPdf(input: SpecInput): Promise<Uint8Array> {
     sheet.para(`Toolpath key: ${key.join(", ")}.${faces}`, { size: 7.5, color: GREY, gap: 4 });
   }
 
+  // Phase 6: what was generated
+  const origin = input.origin ?? null;
+  if (origin?.kind === "lighten") {
+    sheet.heading("Lightened plate");
+    sheet.para(lightenSummary(origin, input.sourceName ?? null), { size: 10, font: bold });
+  } else if (origin?.kind === "tube") {
+    sheet.heading("Tube pattern");
+    const t = origin.spec;
+    sheet.para(`${fmtIn(t.width)} x ${fmtIn(t.height)} tube, ${fmtIn(t.wall)} wall, ${fmtIn(t.length)} in long. Weight ${lb(origin.stats.weightBefore)} -> ${lb(origin.stats.weightAfter)} lb (-${(Math.round(origin.stats.percentSaved * 10) / 10).toFixed(1)} %). No FEA: re-check stress spots.`, { size: 10 });
+    for (const line of tubePatternLines(origin)) sheet.para(line, { size: 9.5, gap: 2 });
+  }
+
   // Findings
   sheet.heading(check.findings.length === 0 ? "Findings: none" : `Findings (${check.findings.length})`);
   if (check.findings.length === 0) sheet.para("No problems found against the 5090 CAD Standards 2027.", { size: 10 });
@@ -371,6 +424,13 @@ export async function buildSpecPdf(input: SpecInput): Promise<Uint8Array> {
     if (feed.note) {
       sheet.y -= 2;
       sheet.para(`Material note: ${feed.note}`, { size: 10, font: bold });
+    }
+
+    if (origin?.kind === "tube" && origin.flipOrder.length > 0) {
+      sheet.heading("FLIP ORDER");
+      origin.flipOrder.forEach((step, i) => {
+        sheet.para(`${i + 1}. ${step.face}: ${step.instruction}`, { size: 10, font: bold, gap: 3 });
+      });
     }
 
     sheet.heading(cam.programs.length > 1 ? `Programs (${cam.programs.length}): run them in this order` : "Program");

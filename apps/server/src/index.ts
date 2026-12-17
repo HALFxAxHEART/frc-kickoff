@@ -3,6 +3,7 @@ import { createLogger } from "./lib/logger";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { appRouter } from "./trpc/router";
 import { createContext } from "./trpc/context";
+import { setAdmissionDeps } from "./cnc/admission";
 import { handleUpload, defaultUploadDeps } from "./cnc/upload";
 import { handleCoupon, handleJobFile } from "./cnc/files";
 import { basicHealth, cncHealth } from "./cnc/health";
@@ -43,6 +44,8 @@ async function serveStatic(pathname: string): Promise<Response> {
 
 installProcessHandlers();
 const uploadDeps = defaultUploadDeps(jobQueue, unfinishedByIp);
+// The generate routes (lightened plates, tubes) count against the very same limits as uploads.
+setAdmissionDeps(uploadDeps);
 
 let proxyChainLogged = false;
 /** Once, on the first API request: what the proxy chain looks like, so the real hop count can be checked (CNC_PROXY_HOPS). */
