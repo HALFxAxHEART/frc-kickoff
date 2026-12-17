@@ -38,12 +38,16 @@ UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 STALE_SECONDS = 3600
 STALE_SWEEP_EVERY = 600
 HEARTBEAT_EVERY = 5.0
+CLAIM_BACKOFF_S = 60.0  # how long a request we cannot claim is left alone
+WATCHDOG_SLACK_S = 60.0  # main loop silent for timeout + this long = stuck: exit so the restart policy fires
+STDERR_TAIL = 2048
 POLL = 0.5
 
 MSG_TIMEOUT = "Analysing this file took too long and was stopped. It may be too complex, so try simplifying the part."
 MSG_CRASH = "The analyzer ran out of memory or crashed while reading this file. It may be damaged or too complex."
 MSG_RESTART = "The analyzer restarted while reading this file, please try again."
 MSG_TOO_BIG = "This file is larger than the 50 MB limit."
+MSG_UNCLAIMABLE = "The analyzer could not take this request (the request folder is not writable by it). Please try again."
 MSG_BAD_REQUEST = "The analysis request was not valid, please upload the file again."
 
 
@@ -95,12 +99,14 @@ class Worker:
     ) -> None:
         self.dir = Path(queue_dir)
         self.timeout_s = float(os.environ.get("ANALYZE_TIMEOUT_S", "120")) if timeout_s is None else timeout_s
-        self.max_mem_mb = int(os.environ.get("ANALYZE_MAX_MEM_MB", "1200")) if max_mem_mb is None else max_mem_mb
+        self.max_mem_mb = int(os.environ.get("ANALYZE_MAX_MEM_MB", "1400")) if max_mem_mb is None else max_mem_mb
         self.child_cmd = child_cmd or self._default_child_cmd
         self.version = analyzer_version()
         self.busy = False
         self.stop = threading.Event()
         self._last_sweep = 0.0
+        self.last_loop_at = time.monotonic()
+        self.skip_until: dict[str, float] = {}  # request dir name -> monotonic time before which we leave it alone
 
     # ------------------------------------------------------------ plumbing
     @staticmethod
@@ -123,7 +129,10 @@ class Worker:
 
     def pending(self) -> list[tuple[float, Path]]:
         found: list[tuple[float, Path]] = []
+        now = time.monotonic()
         for d in self.request_dirs():
+            if self.skip_until.get(d.name, 0) > now:
+                continue
             req = d / "request.json"
             if not is_real_file(req):
                 continue
@@ -147,13 +156,32 @@ class Worker:
         try:
             atomic_write(
                 self.dir / ".heartbeat.json",
-                json.dumps({"at": now_iso(), "analyzerVersion": self.version, "busy": self.busy, "queued": len(self.pending())}),
+                json.dumps(
+                    {
+                        "at": now_iso(),
+                        "analyzerVersion": self.version,
+                        "busy": self.busy,
+                        "queued": len(self.pending()),
+                        "loopAgeS": round(time.monotonic() - self.last_loop_at, 1),
+                        "maxLoopAgeS": self.watchdog_limit(),
+                    }
+                ),
             )
         except OSError as e:
             log(f"heartbeat write failed: {e}")
 
+    def watchdog_limit(self) -> float:
+        return self.timeout_s + WATCHDOG_SLACK_S
+
+    def loop_is_stuck(self) -> bool:
+        return time.monotonic() - self.last_loop_at > self.watchdog_limit()
+
     def _heartbeat_loop(self) -> None:
         while not self.stop.is_set():
+            if self.loop_is_stuck():
+                # Docker's restart policy only acts when the process exits, so exit non-zero.
+                log(f"main loop silent for more than {self.watchdog_limit():.0f}s: exiting so the container restarts")
+                os._exit(1)
             self.write_heartbeat()
             self.stop.wait(HEARTBEAT_EVERY)
 
@@ -162,7 +190,9 @@ class Worker:
         """Answer anything left half-done by a crash."""
         for d in self.request_dirs():
             proc = d / "processing.json"
-            if is_real_file(proc) and not is_real_file(d / "response.json"):
+            if is_real_file(proc) and is_real_file(d / "response.json"):
+                self._cleanup_job(d)  # answered, then died before cleaning up
+            elif is_real_file(proc):
                 name = self._filename_from(proc)
                 log(f"{d.name}: found unfinished request after restart, answering it")
                 self._respond(d, unreadable(None, name, MSG_RESTART, time.monotonic(), self.version))
@@ -211,7 +241,15 @@ class Worker:
         try:
             os.rename(req, proc)  # the claim
         except OSError as e:
-            log(f"{d.name}: could not claim: {e}")
+            # Typically the server forgot to make the request dir writable for uid 10001. Leave it alone for a
+            # while (the next oldest request goes first), say so once, and try to answer it with an error.
+            self.skip_until[d.name] = time.monotonic() + CLAIM_BACKOFF_S
+            log(f"{d.name}: cannot claim request ({e}); skipping it for {CLAIM_BACKOFF_S:.0f}s")
+            try:
+                self._respond(d, unreadable(None, self._filename_from(req), MSG_UNCLAIMABLE, time.monotonic(), self.version))
+                self.skip_until[d.name] = time.monotonic() + STALE_SECONDS  # answered: don't look again
+            except OSError as e2:
+                log(f"{d.name}: could not answer it either ({e2})")
             return True
         started = time.monotonic()
         filename = self._filename_from(proc)
@@ -249,30 +287,29 @@ class Worker:
                     return unreadable(None, filename, MSG_TOO_BIG, started, self.version)
                 dst.write(data)
             out = tmpdir / "out.json"
-            result = self._run_child(copy, filename, out)
+            result = self._run_child(copy, filename, out, tmpdir)
+            # The child saves the report before it renders, so a render that died or hung still leaves an answer.
+            saved: AnalyzeResponse | None = None
+            if out.is_file():
+                try:
+                    saved = AnalyzeResponse.model_validate_json(out.read_text())
+                except ValueError as e:
+                    log(f"child left an invalid response: {e}")
+            if saved is not None:
+                if result != "ok":
+                    log(f"child {result} after saving its report: answering with the report without renders")
+                return saved
             if result == "timeout":
                 return unreadable(copy, filename, MSG_TIMEOUT, started, self.version)
-            if result == "crash" or not out.is_file():
-                return unreadable(copy, filename, MSG_CRASH, started, self.version)
-            try:
-                return AnalyzeResponse.model_validate_json(out.read_text())
-            except ValueError as e:
-                log(f"child produced an invalid response: {e}")
-                return unreadable(copy, filename, MSG_CRASH, started, self.version)
+            return unreadable(copy, filename, MSG_CRASH, started, self.version)
 
-    def _limits(self) -> Callable[[], None]:
+    def _apply_limits(self, pid: int) -> None:
         mem = self.max_mem_mb * 1024 * 1024
         cpu = int(self.timeout_s) + 10
+        for res, lim in ((resource.RLIMIT_AS, (mem, mem)), (resource.RLIMIT_CPU, (cpu, cpu + 5)), (resource.RLIMIT_CORE, (0, 0))):
+            resource.prlimit(pid, res, lim)
 
-        def apply() -> None:
-            os.setsid()
-            resource.setrlimit(resource.RLIMIT_AS, (mem, mem))
-            resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu + 5))
-            resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-
-        return apply
-
-    def _run_child(self, src: Path, filename: str, out: Path) -> str:
+    def _run_child(self, src: Path, filename: str, out: Path, tmpdir: Path) -> str:
         env = {
             "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
             "HOME": os.environ.get("HOME", "/tmp"),
@@ -285,26 +322,41 @@ class Worker:
         }
         if "PYTHONPATH" in os.environ:
             env["PYTHONPATH"] = os.environ["PYTHONPATH"]
-        proc = subprocess.Popen(
-            list(self.child_cmd(src, filename, out)),
-            env=env,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
-            preexec_fn=self._limits(),
-            cwd=str(Path(__file__).resolve().parent.parent),
-        )
-        try:
-            _, err = proc.communicate(timeout=self.timeout_s)
-        except subprocess.TimeoutExpired:
-            self._kill(proc)
-            proc.communicate()
-            return "timeout"
+        err_path = tmpdir / "child.stderr"
+        with open(err_path, "wb") as err_file:  # a file, not a pipe: a chatty child can't fill our memory
+            proc = subprocess.Popen(
+                list(self.child_cmd(src, filename, out)),
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=err_file,
+                start_new_session=True,
+                cwd=str(Path(__file__).resolve().parent.parent),
+            )
+            try:
+                self._apply_limits(proc.pid)
+            except (OSError, ValueError) as e:
+                log(f"could not set child limits: {e}")
+            try:
+                proc.wait(timeout=self.timeout_s)
+            except subprocess.TimeoutExpired:
+                self._kill(proc)
+                proc.wait()
+                return "timeout"
         if proc.returncode != 0:
-            tail = (err or b"").decode("utf-8", "replace")[-500:]
-            log(f"child exited {proc.returncode}: {tail}")
+            log(f"child exited {proc.returncode}: {self._tail(err_path)}")
             return "crash"
         return "ok"
+
+    @staticmethod
+    def _tail(path: Path) -> str:
+        try:
+            with open(path, "rb") as f:
+                f.seek(0, os.SEEK_END)
+                f.seek(max(0, f.tell() - STDERR_TAIL))
+                return f.read().decode("utf-8", "replace")
+        except OSError:
+            return ""
 
     @staticmethod
     def _kill(proc: subprocess.Popen) -> None:
@@ -323,6 +375,7 @@ class Worker:
         threading.Thread(target=self._heartbeat_loop, daemon=True).start()
         log(f"watching {self.dir} (timeout {self.timeout_s}s, memory {self.max_mem_mb} MB, version {self.version})")
         while not self.stop.is_set():
+            self.last_loop_at = time.monotonic()
             try:
                 if time.monotonic() - self._last_sweep > STALE_SWEEP_EVERY:
                     self.sweep_stale()

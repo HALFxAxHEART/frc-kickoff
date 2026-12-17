@@ -9,7 +9,7 @@ import shapely
 from shapely.geometry import MultiPolygon, Point, Polygon
 from shapely.geometry.polygon import orient
 
-from .loops import Geo, Pt, full_circle, loop_model, ring_to_segments
+from .loops import Geo, Pt, full_circle, loop_model, ring_to_segments, tagged_circle
 from .measure import cutout_hint, inside_corners
 from .report import ArcSegment, Cutout, Features, Hole, InsideCorner, LineSegment, Loop, Pocket, Web
 from .measure import webs_in
@@ -52,6 +52,11 @@ def faceted_circle(ring: list[Pt]) -> tuple[Pt, float] | None:
     dev = np.abs(np.hypot(a[:, 0] - c[0], a[:, 1] - c[1]) - r).max()
     # chords must be short compared to the radius for this to be a round hole and not, say, a polygon
     if dev > 0.0015:
+        return None
+    # a regular polygon has all its vertices on the circle: the edges must not sag inside it either
+    mids = (a + np.roll(a, -1, axis=0)) / 2
+    sag = float((r - np.hypot(mids[:, 0] - c[0], mids[:, 1] - c[1])).max())
+    if sag > 0.0015:
         return None
     return c, r
 
@@ -112,13 +117,13 @@ def build_features(
         top = 0.0
         for i in range(k):
             c = comp_containing(i, u)
-            if c is not None and c.area - u.area < MIN_AREA:
+            if c is not None and c.area - u.area < max(MIN_AREA, 2e-3 * u.area):
                 top = levels[i]
                 break
         ring = ring_of(orient(Polygon(u.exterior), 1.0).exterior.coords)
         ring = ring[::-1]  # CW: material is on the left of a void's boundary
         loop, segs = _loop(geo, ring, ccw=False)
-        circ = full_circle(segs) or faceted_circle(ring)
+        circ = full_circle(segs) or tagged_circle(geo, ring) or faceted_circle(ring)
         if circ is not None:
             n_hole += 1
             hid = f"{prefix}h{n_hole}"

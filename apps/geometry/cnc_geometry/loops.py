@@ -11,8 +11,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from shapely.geometry import LinearRing, Polygon
-from shapely.geometry.polygon import orient
+from shapely.geometry import Polygon
 
 from .report import ArcSegment, LineSegment, Loop
 
@@ -80,15 +79,6 @@ class Geo:
         return rec
 
 
-def ring_orient(coords: list[Pt], ccw: bool) -> list[Pt]:
-    area2 = 0.0
-    for i in range(len(coords)):
-        x0, y0 = coords[i]
-        x1, y1 = coords[(i + 1) % len(coords)]
-        area2 += x0 * y1 - x1 * y0
-    if (area2 > 0) != ccw:
-        return coords[::-1]
-    return coords
 
 
 def _dir(rec: ArcRec, i: int, j: int) -> int:
@@ -147,16 +137,79 @@ def ring_to_segments(geo: Geo, ring: list[Pt]) -> list[LineSegment | ArcSegment]
             j += 1
         b = steps[(start + j) % m][1]
         rec = geo.by_id[aid]
-        out.append(ArcSegment(kind="arc", a=p, b=b, center=rec.center, ccw=(d == 1)))
+        out.append(_arc(a=p, b=b, center=rec.center, ccw=(d == 1)))
         i = j + 1
+    return _split_full_arcs(_merge_seam_arcs(out))
+
+
+def _arc(a: Pt, b: Pt, center: Pt, ccw: bool) -> ArcSegment:
+    """Built without validation: the intermediate full-circle arc (a == b) is split before it leaves this module."""
+    return ArcSegment.model_construct(kind="arc", a=a, b=b, center=center, ccw=ccw)
+
+
+def _same_circle(s: ArcSegment, t: ArcSegment) -> bool:
+    return (
+        s.ccw == t.ccw
+        and abs(s.center[0] - t.center[0]) < 1e-4
+        and abs(s.center[1] - t.center[1]) < 1e-4
+        and abs(math.hypot(s.a[0] - s.center[0], s.a[1] - s.center[1]) - math.hypot(t.a[0] - t.center[0], t.a[1] - t.center[1])) < 1e-4
+    )
+
+
+def _merge_seam_arcs(segs: list[LineSegment | ArcSegment]) -> list[LineSegment | ArcSegment]:
+    """Neighbouring arcs of one circle in one direction (an arc split at a seam, including across the start of
+    the loop) become one arc, unless that would close the circle (a full circle stays two arcs)."""
+    out = list(segs)
+    changed = True
+    while changed and len(out) > 2:
+        changed = False
+        for i in range(len(out)):
+            j = (i + 1) % len(out)
+            s, t = out[i], out[j]
+            if isinstance(s, ArcSegment) and isinstance(t, ArcSegment) and _same_circle(s, t) and s.a != t.b:
+                out[i] = _arc(a=s.a, b=t.b, center=s.center, ccw=s.ccw)
+                del out[j]
+                changed = True
+                break
     return out
 
 
-def segments_close_up(segs: list[LineSegment | ArcSegment]) -> bool:
-    return all(
-        math.hypot(s.b[0] - segs[(i + 1) % len(segs)].a[0], s.b[1] - segs[(i + 1) % len(segs)].a[1]) < 1e-6
-        for i, s in enumerate(segs)
-    )
+def tagged_circle(geo: Geo, ring: list[Pt]) -> tuple[Pt, float] | None:
+    """(center, radius) if the ring is a full circle of a registered arc circle even though a boolean operation
+    left it as pieces of several arcs plus extra vertices (a hole that straddles a pocket wall)."""
+    votes: dict[tuple[float, float, float], int] = {}
+    for p in ring:
+        for aid in geo.tags.get(p, ()):
+            rec = geo.by_id[aid]
+            key = (float(rec.center[0]), float(rec.center[1]), float(rec.r))
+            votes[key] = votes.get(key, 0) + 1
+    if not votes:
+        return None
+    cx, cy, r = max(votes, key=lambda k: votes[k])
+    if votes[(cx, cy, r)] < 8:
+        return None
+    if any(abs(math.hypot(p[0] - cx, p[1] - cy) - r) > 0.0004 for p in ring):
+        return None
+    angles = sorted(math.atan2(p[1] - cy, p[0] - cx) for p in ring)
+    gaps = [b - a for a, b in zip(angles, angles[1:])] + [angles[0] + 2 * math.pi - angles[-1]]
+    if max(gaps) > math.radians(30):
+        return None
+    return (cx, cy), r
+
+
+def _split_full_arcs(segs: list[LineSegment | ArcSegment]) -> list[LineSegment | ArcSegment]:
+    """report.ts: a full circle is never one arc (a == b); make it two half arcs."""
+    out: list[LineSegment | ArcSegment] = []
+    for s in segs:
+        if isinstance(s, ArcSegment) and s.a == s.b:
+            opp = rp(2 * s.center[0] - s.a[0], 2 * s.center[1] - s.a[1])
+            out.append(_arc(a=s.a, b=opp, center=s.center, ccw=s.ccw))
+            out.append(_arc(a=opp, b=s.b, center=s.center, ccw=s.ccw))
+        else:
+            out.append(s)
+    return out
+
+
 
 
 def full_circle(segs: list[LineSegment | ArcSegment]) -> tuple[Pt, float] | None:
@@ -195,9 +248,3 @@ def _round_seg(s: LineSegment | ArcSegment) -> LineSegment | ArcSegment:
     return ArcSegment(kind="arc", a=_r4(s.a), b=_r4(s.b), center=_r4(s.center), ccw=s.ccw)
 
 
-def ring_polygon(ring: list[Pt]) -> LinearRing:
-    return LinearRing(ring)
-
-
-def oriented(poly: Polygon) -> Polygon:
-    return orient(poly, 1.0)

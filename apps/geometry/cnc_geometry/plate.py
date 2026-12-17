@@ -151,23 +151,70 @@ class PlateResult:
     frame: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]  # x, y, z axes and origin (STEP mm): P = o + x*px + y*py + z*pz
 
 
+@dataclass
+class _Candidate:
+    n: np.ndarray
+    x0: np.ndarray
+    y0: np.ndarray
+    flip: int
+    thickness: float  # mm along n
+    blockers: list[Blocker]
+
+
+def _candidate_normals(planar: list[FaceInfo], limit: int = 3) -> list[tuple[np.ndarray, np.ndarray | None]]:
+    """Distinct flat-face directions (up to sign), largest total area first, with a perpendicular normal."""
+    groups: list[tuple[np.ndarray, float]] = []
+    for f in planar:
+        assert f.normal is not None
+        for i, (g, area) in enumerate(groups):
+            if abs(abs(float(np.dot(g, f.normal))) - 1) < 1e-5:
+                groups[i] = (g, area + f.area)
+                break
+        else:
+            groups.append((f.normal, f.area))
+    groups.sort(key=lambda t: -t[1])
+    out = []
+    for n, _ in groups[:limit]:
+        n2 = next((f.normal for f in planar if f.normal is not None and abs(float(np.dot(f.normal, n))) < 1e-4), None)
+        out.append((n, n2))
+    return out
+
+
+def _examine(shape: TopoDS_Shape, n: np.ndarray, n2: np.ndarray | None) -> _Candidate:
+    x0, y0 = world_basis(n, n2)
+    basis = (x0, y0, n)
+    shape0 = transform(shape, frame_trsf(x0, y0, n, np.zeros(3)))
+    infos0 = [face_info(f) for f in faces_of(shape0)]
+    blockers = classify_faces(infos0, basis)
+    flip = 1
+    if not blockers:
+        flip, blockers = decide_top(shape0, infos0, basis)
+    bb = bbox_mm(shape0)
+    thick = bb[5] - bb[2]
+    if not blockers and thick > min(bb[3] - bb[0], bb[4] - bb[1]) + 1e-6:
+        # a 'plate' thicker than it is wide is the part lying on its side, not a plate
+        blockers = [Blocker(code="not_plate_or_tube", detail="thicker than it is wide in this orientation", at=None)]  # type: ignore[arg-type]
+    return _Candidate(n, x0, y0, flip, thick, blockers)
+
+
 def analyze_plate(shape: TopoDS_Shape, infos_world: list[FaceInfo]) -> tuple[PlateResult | None, list[Blocker]]:
     planar = sorted([f for f in infos_world if f.kind == "plane"], key=lambda f: -f.area)
     if not planar:
         return None, [Blocker(code="not_plate_or_tube", detail="no flat faces at all, so no flat plate or tube", at=None)]  # type: ignore[arg-type]
-    n1 = planar[0].normal
-    assert n1 is not None
-    n2 = next((f.normal for f in planar if f.normal is not None and abs(float(np.dot(f.normal, n1))) < 1e-4), None)
-    x0, y0 = world_basis(n1, n2)
-    basis = (x0, y0, n1)
-    shape0 = transform(shape, frame_trsf(x0, y0, n1, np.zeros(3)))
-    infos0 = [face_info(f) for f in faces_of(shape0)]
-    blockers = classify_faces(infos0, basis)
-    if blockers:
-        return None, blockers
-    flip, more = decide_top(shape0, infos0, basis)
-    if more:
-        return None, more
+    # The largest flat face is usually the top, but a thick block with a big bore has bigger side faces:
+    # try each flat-face direction and keep the one that passes (thinnest wins a tie).
+    cands: list[_Candidate] = []
+    first_blockers: list[Blocker] | None = None
+    for n, n2 in _candidate_normals(planar):
+        c = _examine(shape, n, n2)
+        if first_blockers is None:
+            first_blockers = c.blockers
+        if not c.blockers:
+            cands.append(c)
+    if not cands:
+        return None, first_blockers or []
+    best = min(cands, key=lambda c: c.thickness)
+    n1, x0, y0, flip = best.n, best.x0, best.y0, best.flip
     if flip < 0:
         n_top = -n1
         # rotate 180 degrees about x: (x, y, z) -> (x, -y, -z)
@@ -187,7 +234,6 @@ def analyze_plate(shape: TopoDS_Shape, infos_world: list[FaceInfo]) -> tuple[Pla
     geo = Geo()
     sl = slice_shape(final, levels, geo)
     built = build_features(geo, sl.outline, levels, sl.materials)
-    from .loops import oriented
 
     outline_ring = [(float(a), float(b)) for a, b in sl.outline.exterior.coords][:-1]
     out_segs = ring_to_segments(geo, outline_ring)

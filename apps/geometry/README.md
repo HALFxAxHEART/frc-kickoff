@@ -17,13 +17,19 @@ No HTTP. It is a **file-queue worker** so production can run it with `network_mo
 ```
 
 * oldest request first, one at a time; each analysis is a **child process** with a hard timeout
-  (`ANALYZE_TIMEOUT_S`, 120) and an address-space limit (`ANALYZE_MAX_MEM_MB`, 1200);
+  (`ANALYZE_TIMEOUT_S`, 120) and an address-space limit (`ANALYZE_MAX_MEM_MB`, 1400);
 * input over 50 MB, damaged files, timeouts and crashes all get an `unreadable` response with a plain-words
   `error`, never silence;
 * the upload is copied (no symlinks followed) into a private temp dir that is always deleted;
 * after a crash, a leftover `processing.json` is answered with "analyzer restarted ...";
   request dirs older than 1 h are removed at start and every 10 min;
-* health = heartbeat file younger than 30 s (`python -m cnc_geometry.healthcheck`).
+* the child writes the report to out.json as soon as it exists and rewrites it with the renders afterwards, so a render
+  that runs out of memory or time still gives the student a report (without pictures);
+* a request the worker cannot claim (wrong permissions) is answered with an error if possible, then skipped for 60 s
+  so it can't jam the queue;
+* watchdog: if the main loop is silent for more than timeout + 60 s the worker exits with status 1 (Docker restarts
+  on exit, not on "unhealthy"); the heartbeat carries `loopAgeS`/`maxLoopAgeS` and the healthcheck checks them;
+* health = heartbeat file younger than 30 s and a live main loop (`python -m cnc_geometry.healthcheck`).
 
 Run it locally:
 

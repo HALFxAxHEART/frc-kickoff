@@ -5,6 +5,7 @@ import base64
 import io
 import math
 import os
+import sys
 
 os.environ.setdefault("MPLCONFIGDIR", "/tmp/mpl")
 import matplotlib
@@ -31,6 +32,7 @@ BG = "#0f1115"
 PART = np.array([0.78, 0.81, 0.85])
 EDGE = "#3a4150"
 W, H, DPI = 8.0, 6.0, 100
+MAX_TRIANGLES = 120000  # a bigger mesh would not fit in the analysis child's memory
 
 
 def _png(fig) -> str:
@@ -69,12 +71,12 @@ def _edges(shape: TopoDS_Shape) -> list[np.ndarray]:
             s = GCPnts_QuasiUniformDeflection(ad, 0.05, ad.FirstParameter(), ad.LastParameter())
             if s.IsDone() and s.NbPoints() >= 2:
                 out.append(np.array([[s.Value(i + 1).X(), s.Value(i + 1).Y(), s.Value(i + 1).Z()] for i in range(s.NbPoints())]) / MM)
-        except Exception:
-            continue
+        except Exception as e:  # one unmeasurable edge should not lose the picture, but say so
+            print(f"render: skipped an edge: {e!r}", file=sys.stderr)
     return out
 
 
-def _subdivide(tris: np.ndarray, max_edge: float, cap: int = 60000) -> np.ndarray:
+def _subdivide(tris: np.ndarray, max_edge: float, cap: int = 40000) -> np.ndarray:
     """Split long triangles so matplotlib's per-triangle depth sort doesn't mis-order big faces."""
     for _ in range(12):
         e = np.stack([np.linalg.norm(tris[:, (i + 1) % 3] - tris[:, i], axis=1) for i in range(3)], axis=1)
@@ -98,6 +100,8 @@ def render_iso(shape: TopoDS_Shape) -> str:
     tris = _mesh(shape)
     if len(tris) == 0:
         raise ValueError("nothing to draw")
+    if len(tris) > MAX_TRIANGLES:
+        raise ValueError(f"too many triangles to draw safely ({len(tris)})")
     ext = tris.reshape(-1, 3).max(axis=0) - tris.reshape(-1, 3).min(axis=0)
     tris = _subdivide(tris, max(float(ext.max()) / 30, 0.05))
     n = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
@@ -241,8 +245,6 @@ def render_outcome(out) -> Renders:
     try:
         iso = render_iso(shape)
     except Exception as e:  # keep going: the other image and the report are still useful
-        import sys
-
         print(f"iso render failed: {e!r}", file=sys.stderr)
     try:
         if out.plate is not None:
@@ -250,7 +252,5 @@ def render_outcome(out) -> Renders:
         elif out.tube is not None:
             top = render_top_tube(out.tube)
     except Exception as e:
-        import sys
-
         print(f"top render failed: {e!r}", file=sys.stderr)
     return Renders(iso=iso, top=top)
