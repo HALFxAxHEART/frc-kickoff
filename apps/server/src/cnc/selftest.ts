@@ -1,8 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { env } from "../config/env";
-import { checkPart, generateCam } from "./engine";
+import { checkPart } from "./engine";
+import { generateCamInWorker } from "./cam-runner";
 import { analyzeStep, type GeometryOptions } from "./geometry";
 import { verdictOf } from "./pipeline";
 import { RateLimiter } from "./rate-limit";
@@ -59,7 +61,7 @@ export function compare(actual: Expected, expected: Expected): string[] {
 }
 
 /** Run the bundled known-good part through geometry + rules + CAM and compare the key numbers. */
-export async function runSelftest(opts: { dir?: string; geometry?: GeometryOptions } = {}): Promise<SelftestResult> {
+export async function runSelftest(opts: { dir?: string; geometry?: GeometryOptions; camTimeoutMs?: number } = {}): Promise<SelftestResult> {
   const dir = opts.dir ?? selftestDir();
   let step: Uint8Array;
   let expected: Expected;
@@ -74,7 +76,7 @@ export async function runSelftest(opts: { dir?: string; geometry?: GeometryOptio
     const report = res.report;
     if (report.status !== "ok") return { ok: false, diff: [`analyzer could not read the self-test part: ${report.error ?? "unknown"}`] };
     const check = checkPart(report, "al6061");
-    const cam = check.verdict === "cannot_machine" ? null : generateCam(report, { material: "al6061", fits: DEFAULT_FIT_OFFSETS, spotSmallHoles: true, jobName: "selftest" });
+    const cam = check.verdict === "cannot_machine" ? null : await generateCamInWorker(report, { material: "al6061", fits: DEFAULT_FIT_OFFSETS, spotSmallHoles: true, jobName: "selftest" }, opts.camTimeoutMs);
     const verdict = cam ? verdictOf([...check.findings, ...cam.findings]) : check.verdict;
     const actual: Expected = {
       kind: report.kind === "tube" ? "tube" : "plate",
@@ -89,4 +91,14 @@ export async function runSelftest(opts: { dir?: string; geometry?: GeometryOptio
   } catch (err) {
     return { ok: false, diff: [`self-test crashed: ${err instanceof Error ? err.message : String(err)}`] };
   }
+}
+
+/** True when `given` equals the configured CNC_SELFTEST_TOKEN (constant-time). Unset token = nobody matches. */
+export function selftestTokenOk(given: string | null, expected: string | undefined = env.CNC_SELFTEST_TOKEN): boolean {
+  if (!expected || given === null) return false;
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  // timingSafeEqual needs equal lengths; compare against ourselves when they differ so the time doesn't depend on the match.
+  const lengthsMatch = a.length === b.length;
+  return timingSafeEqual(lengthsMatch ? a : b, b) && lengthsMatch;
 }

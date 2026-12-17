@@ -26,6 +26,7 @@ export function parseDsn(dsn: string): Dsn | null {
 export class Reporter {
   private readonly dsn: Dsn | null;
   private sent: number[] = [];
+  private readonly lastByKey = new Map<string, number>();
 
   constructor(
     dsn: string | undefined,
@@ -43,13 +44,34 @@ export class Reporter {
 
   /** Returns true when an event was actually sent (false: off, capped, or the POST failed). */
   async capture(error: unknown, context: { message?: string; tags?: Record<string, string> } = {}): Promise<boolean> {
+    const err = error instanceof Error ? error : new Error(String(error));
+    return this.send({
+      message: context.message ?? err.message,
+      exception: { values: [{ type: err.name, value: err.message, stacktrace: { frames: stackFrames(err.stack) } }] },
+      tags: context.tags ?? {},
+    });
+  }
+
+  /** A plain message (no stack), for things a mentor should know about, like a settings change. */
+  async captureMessage(message: string, tags: Record<string, string> = {}): Promise<boolean> {
+    return this.send({ message, tags });
+  }
+
+  /** Like capture, but at most once per `everyMs` for the same key (a refused upload would otherwise use the whole budget). */
+  async captureThrottled(key: string, everyMs: number, error: unknown, context: { message?: string; tags?: Record<string, string> } = {}): Promise<boolean> {
+    const t = this.now();
+    const last = this.lastByKey.get(key);
+    if (last !== undefined && t - last < everyMs) return false;
+    this.lastByKey.set(key, t);
+    return this.capture(error, context);
+  }
+
+  private async send(body: { message: string; exception?: unknown; tags: Record<string, string> }): Promise<boolean> {
     if (!this.dsn) return false;
     const t = this.now();
     this.sent = this.sent.filter((x) => t - x < 60_000);
     if (this.sent.length >= this.cap) return false;
     this.sent.push(t);
-
-    const err = error instanceof Error ? error : new Error(String(error));
     const event = {
       event_id: crypto.randomUUID().replace(/-/g, ""),
       timestamp: new Date(t).toISOString(),
@@ -57,9 +79,7 @@ export class Reporter {
       platform: "node",
       logger: "frc-kickoff-cnc",
       server_name: "frc-kickoff",
-      message: context.message ?? err.message,
-      exception: { values: [{ type: err.name, value: err.message, stacktrace: { frames: stackFrames(err.stack) } }] },
-      tags: context.tags ?? {},
+      ...body,
     };
     try {
       const res = await this.fetchImpl(this.dsn.url, {

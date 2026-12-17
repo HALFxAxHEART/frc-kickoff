@@ -4,7 +4,7 @@ import type { AppRouter } from "@frckickoff/server";
 export type RouterOutputs = inferRouterOutputs<AppRouter>;
 export type CncJob = RouterOutputs["cnc"]["job"];
 export type CncFinding = CncJob["findings"][number];
-export type CncRecent = RouterOutputs["cnc"]["recent"][number];
+export type CncRecent = RouterOutputs["cnc"]["mine"][number];
 export type CncPreview = CncJob["preview"][number];
 export type CncCoupon = RouterOutputs["cnc"]["testCoupon"][number];
 
@@ -29,7 +29,11 @@ export function fmtIn(v: number, digits = 3): string {
 }
 
 export function fmtMinutes(min: number): string {
-  if (min < 1) return "under 1 min";
   const m = Math.round(min);
   return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
+}
+
+/** "under 1 min" or "about 12 min" (never "about under 1 min") */
+export function runTimeText(min: number): string {
+  return min < 1 ? "under 1 min" : `about ${fmtMinutes(min)}`;
 }

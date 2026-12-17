@@ -10,13 +10,14 @@ import {
   materialIdSchema,
 } from "@frckickoff/shared";
 import { createLogger } from "../lib/logger";
-import { checkPart, generateCam } from "./engine";
-import { analyzeStep, GeometryError, type GeometryOptions } from "./geometry";
+import { checkPart } from "./engine";
+import { generateCamInWorker } from "./cam-runner";
+import { analyzeStep, GeometryError, MAX_PNG_BYTES, type GeometryOptions } from "./geometry";
 import { reporter } from "./glitchtip";
 import { FIXED_FILES, jobDir, jobFile, sanitizeJobName } from "./paths";
 import { expiryFor } from "./retention-policy";
 import * as repo from "./repo";
-import type { CamSummary } from "./model";
+import { settingsKey, type CamSummary } from "./model";
 import { buildSpecPdf } from "./spec-pdf";
 
 const logger = createLogger("cnc-pipeline");
@@ -26,6 +27,22 @@ export interface PipelineOptions {
   root?: string;
   geometry?: GeometryOptions;
   now?: () => Date;
+  /** time limit for the G-code generator (default 60 s) */
+  camTimeoutMs?: number;
+  /** a job that already started this many times is failed for good instead of run again (default 3) */
+  maxAttempts?: number;
+}
+
+const GAVE_UP = "This part stopped the checker three times, so we gave up on it. Export a simpler STEP of just this one part and try again, or ask a mentor.";
+
+/** A render from the analyzer, decoded, or null when it is missing or suspiciously large. */
+function decodePng(base64: string | null | undefined, label: string): Buffer | null {
+  if (!base64) return null;
+  if (base64.length > Math.ceil((MAX_PNG_BYTES * 4) / 3) + 8) {
+    logger.warn("skipping an oversized render from the analyzer", { label, base64Length: base64.length });
+    return null;
+  }
+  return Buffer.from(base64, "base64");
 }
 
 /** verdict of a combined list: any error -> cannot_machine, any warning -> warnings */
@@ -61,7 +78,11 @@ async function runJob(id: string, opts: PipelineOptions, now: () => Date): Promi
   const job = await repo.getJob(id);
   if (!job || job.deletedAt) return;
   if (job.status === "done" || job.status === "failed") return;
-  await repo.setStatus(id, "analyzing");
+  const attempts = await repo.startJob(id);
+  if (attempts > (opts.maxAttempts ?? 3)) {
+    await repo.failJob(id, GAVE_UP, expiryFor("failed", now()));
+    return;
+  }
 
   const dir = jobDir(id, opts.root);
   const input = new Uint8Array(await readFile(jobFile(id, FIXED_FILES.input, opts.root)));
@@ -85,7 +106,7 @@ async function runJob(id: string, opts: PipelineOptions, now: () => Date): Promi
       spotSmallHoles: true,
       jobName: sanitizeJobName(job.name, "part"),
     };
-    cam = generateCam(report, options);
+    cam = await generateCamInWorker(report, options, opts.camTimeoutMs);
     findings = [...check.findings, ...cam.findings];
     verdict = verdictOf(findings);
     if (!cam.ok && verdict !== "cannot_machine") {
@@ -108,8 +129,8 @@ async function runJob(id: string, opts: PipelineOptions, now: () => Date): Promi
 
   await mkdir(dir, { recursive: true });
   await writeFile(jobFile(id, FIXED_FILES.report, opts.root), JSON.stringify(report));
-  const iso = analysis.renders.iso ? Buffer.from(analysis.renders.iso, "base64") : null;
-  const top = analysis.renders.top ? Buffer.from(analysis.renders.top, "base64") : null;
+  const iso = decodePng(analysis.renders.iso, "iso");
+  const top = decodePng(analysis.renders.top, "top");
   if (iso) await writeFile(jobFile(id, FIXED_FILES.iso, opts.root), iso);
   if (top) await writeFile(jobFile(id, FIXED_FILES.top, opts.root), top);
 
@@ -124,6 +145,8 @@ async function runJob(id: string, opts: PipelineOptions, now: () => Date): Promi
           preview: cam.preview,
           fits: settings.fitOffsets,
           speed: settings.speed,
+          speedSetAt: settings.updatedAt ? settings.updatedAt.toISOString() : null,
+          speedSetBy: settings.updatedBy,
         }
       : null;
 
@@ -141,6 +164,6 @@ async function runJob(id: string, opts: PipelineOptions, now: () => Date): Promi
   });
   await writeFile(jobFile(id, FIXED_FILES.spec, opts.root), pdf);
 
-  await repo.finishJob(id, { verdict, report, check: stored, camSummary, expiresAt: expiryFor(verdict, now()) });
+  await repo.finishJob(id, { verdict, report, check: stored, camSummary, expiresAt: expiryFor(verdict, now()), settingsKey: settingsKey(settings.fitOffsets, settings.speed) });
   logger.info("job done", { id, verdict, programs: programs.length, kind: report.kind });
 }

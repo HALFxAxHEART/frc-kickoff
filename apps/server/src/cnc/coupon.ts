@@ -23,6 +23,8 @@ export interface TestCoupon {
   /** coupon size, inches */
   size: { x: number; y: number };
   bores: CouponBore[];
+  /** the part's real outline and every cut-out as closed loops in the coupon frame (inches from its front-left corner): circles, hexes and the slot as they are cut */
+  outline: [number, number][][];
   notes: string[];
 }
 
@@ -52,6 +54,9 @@ function toTestCoupon(c: Coupon): TestCoupon {
     }
     bores.push({ label: f.column, kind: KIND_LABEL[f.kind], nominal: f.nominal, offset: f.offset, x: f.center[0], y: f.center[1] });
   }
+  const partOffset = c.plan.result.stock.partOffset;
+  const loops = c.plan.result.preview[0]?.partOutline ?? [];
+  const outline = loops.map((loop) => loop.map((p): [number, number] => [p[0] - partOffset[0], p[1] - partOffset[1]]));
   return {
     id: c.name,
     title: `Fit test coupon, ${fraction(c.thickness)} in 6061 (${what})`,
@@ -61,14 +66,24 @@ function toTestCoupon(c: Coupon): TestCoupon {
     gcode: program.gcode,
     size: c.size,
     bores,
+    outline,
     notes,
   };
 }
 
 let memo: TestCoupon[] | null = null;
 
-/** The CAM takes a while, and the coupons never change: build once per process. */
+/** Build every coupon (slow: it runs the real CAM). Called in a worker thread at boot; see cam-runner.ts. */
+export function buildTestCoupons(): TestCoupon[] {
+  return [...buildCoupons(0.25), ...buildCoupons(0.125)].map(toTestCoupon);
+}
+
+export function setCouponMemo(coupons: TestCoupon[]): void {
+  memo = coupons;
+}
+
+/** The CAM takes a while, and the coupons never change: built once per process (normally warmed at boot). */
 export function testCoupons(): TestCoupon[] {
-  memo ??= [...buildCoupons(0.25), ...buildCoupons(0.125)].map(toTestCoupon);
+  memo ??= buildTestCoupons();
   return memo;
 }

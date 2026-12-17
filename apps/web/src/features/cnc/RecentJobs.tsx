@@ -1,17 +1,32 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { useTRPC } from "../../lib/trpc";
+import { friendlyError } from "./errors";
+import { readMyJobs } from "./myJobs";
 import { VERDICT_COPY } from "./types";
 
+/** Only the parts this browser uploaded (their ids are in localStorage); nobody else's. */
 export function RecentJobs({ currentId }: { currentId: string | null }) {
   const trpc = useTRPC();
-  const { data, isLoading, error } = useQuery({ ...trpc.cnc.recent.queryOptions(), refetchInterval: 15000 });
+  const [ids, setIds] = useState<string[]>(() => readMyJobs());
+  useEffect(() => {
+    const refresh = () => setIds(readMyJobs());
+    window.addEventListener("cnc-my-jobs-changed", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener("cnc-my-jobs-changed", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
+  const { data, isLoading, error } = useQuery({ ...trpc.cnc.mine.queryOptions({ ids }), enabled: ids.length > 0, refetchInterval: 15000 });
   return (
     <section className="card" aria-labelledby="cnc-recent-h">
-      <h3 id="cnc-recent-h">Recent parts</h3>
-      {isLoading && <p className="muted">Loading…</p>}
-      {error && <p className="cnc-error" role="alert">Couldn't load the list: {error.message}</p>}
-      {data && data.length === 0 && <p className="muted">Nothing checked yet.</p>}
+      <h3 id="cnc-recent-h">Your recent parts</h3>
+      {ids.length === 0 && <p className="muted">Nothing checked from this browser yet.</p>}
+      {ids.length > 0 && isLoading && <p className="muted">Loading…</p>}
+      {error && <p className="cnc-error" role="alert">Couldn't load the list: {friendlyError(error)}</p>}
+      {data && data.length === 0 && ids.length > 0 && <p className="muted">Those parts have been cleaned up.</p>}
       <ul className="cnc-recent">
         {data?.map((j) => {
           const verdict = j.verdict === "pass" || j.verdict === "warnings" || j.verdict === "cannot_machine" ? j.verdict : null;
@@ -33,6 +48,7 @@ export function RecentJobs({ currentId }: { currentId: string | null }) {
           );
         })}
       </ul>
+      <p className="muted cnc-small">Anyone with the link can open a job. Files are deleted after 60 days (failed) / 1 year (checked).</p>
     </section>
   );
 }

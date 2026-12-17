@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MATERIALS, SPEED_SCALE_LIMITS, type MaterialId } from "@frckickoff/shared";
 import { useTRPC } from "../../lib/trpc";
+import { friendlyError } from "./errors";
 
 const MATERIAL_IDS = Object.keys(MATERIALS) as MaterialId[];
 const pct = (x: number): number => Math.round(x * 100);
@@ -29,6 +30,7 @@ export function SettingsDrawer({ onClose }: { onClose: () => void }) {
   const [values, setValues] = useState<Record<Key, string> | null>(null);
   const [speed, setSpeed] = useState<SpeedText | null>(null);
   const [by, setBy] = useState("");
+  const [pin, setPin] = useState("");
   const first = useRef<HTMLInputElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
 
@@ -62,7 +64,10 @@ export function SettingsDrawer({ onClose }: { onClose: () => void }) {
 
   const save = useMutation(
     trpc.cnc.settings.set.mutationOptions({
-      onSuccess: async () => qc.invalidateQueries({ queryKey: trpc.cnc.settings.get.queryKey() }),
+      onSuccess: async () => {
+        setPin("");
+        await qc.invalidateQueries({ queryKey: trpc.cnc.settings.get.queryKey() });
+      },
     }),
   );
 
@@ -73,12 +78,12 @@ export function SettingsDrawer({ onClose }: { onClose: () => void }) {
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!parsed || !speed || invalid || speedInvalid) return;
+    if (!parsed || !speed || invalid || speedInvalid || !by.trim() || !pin) return;
     const fit = Object.fromEntries(parsed.map((p) => [p.key, p.n])) as Record<Key, number>;
     const speedOut = Object.fromEntries(
       MATERIAL_IDS.map((id) => [id, { feedScale: Number(speed[id].feed) / 100, docScale: Number(speed[id].doc) / 100 }]),
     );
-    save.mutate({ fitOffsets: fit, speed: speedOut, by });
+    save.mutate({ fitOffsets: fit, speed: speedOut, by: by.trim(), pin });
   }
 
   return (
@@ -92,6 +97,11 @@ export function SettingsDrawer({ onClose }: { onClose: () => void }) {
           Routers cut a little tight or loose. Cut the <strong>test coupon</strong> once, measure which bore fits best, and enter the offset here. It is added to the drawn
           size of every bore in all later G-code (positive = cut bigger). Allowed range: ±{LIMIT} in.
         </p>
+        {data?.canChange === false && (
+          <p className="cnc-error" role="status">
+            These settings are read-only: no mentor PIN has been set on the server. You can look at them but not change them.
+          </p>
+        )}
         <form onSubmit={submit}>
           {FIELDS.map((f, i) => (
             <div className="field" key={f.key}>
@@ -152,13 +162,18 @@ export function SettingsDrawer({ onClose }: { onClose: () => void }) {
           ))}
           {speedInvalid && <p className="cnc-error" role="alert">Feed must be {FEED_PCT[0]}-{FEED_PCT[1]}% and depth {DOC_PCT[0]}-{DOC_PCT[1]}%.</p>}
           <div className="field">
-            <label htmlFor="fit-by">Your name (so we know who changed it)</label>
-            <input id="fit-by" type="text" maxLength={40} value={by} onChange={(e) => setBy(e.target.value)} />
+            <label htmlFor="fit-by">Your name (printed on spec sheets, so we know who changed it)</label>
+            <input id="fit-by" type="text" maxLength={40} required value={by} onChange={(e) => setBy(e.target.value)} disabled={data?.canChange === false} />
           </div>
+          <div className="field">
+            <label htmlFor="fit-pin">Mentor PIN</label>
+            <input id="fit-pin" type="password" autoComplete="off" inputMode="numeric" required value={pin} onChange={(e) => setPin(e.target.value)} disabled={data?.canChange === false} />
+          </div>
+          <p className="muted cnc-small">Every change is logged and a mentor is alerted.</p>
           {invalid && <p className="cnc-error" role="alert">Each offset must be a number between -{LIMIT} and {LIMIT}.</p>}
-          {save.error && <p className="cnc-error" role="alert">{save.error.message}</p>}
+          {save.error && <p className="cnc-error" role="alert">{friendlyError(save.error)}</p>}
           {save.isSuccess && !save.isPending && <p className="cnc-ok" role="status">Saved. New jobs use these settings.</p>}
-          <button type="submit" className="primary" disabled={!values || !speed || invalid || speedInvalid || save.isPending}>{save.isPending ? "Saving…" : "Save settings"}</button>
+          <button type="submit" className="primary" disabled={!values || !speed || invalid || speedInvalid || save.isPending || !by.trim() || !pin || data?.canChange === false}>{save.isPending ? "Saving…" : "Save settings"}</button>
         </form>
         {data?.updatedAt && <p className="muted cnc-small">Last changed {new Date(data.updatedAt).toLocaleString()}{data.updatedBy ? ` by ${data.updatedBy}` : ""}.</p>}
       </aside>

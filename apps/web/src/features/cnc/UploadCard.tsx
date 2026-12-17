@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { MATERIALS, type MaterialChoice } from "./types";
+import { rememberJob } from "./myJobs";
 import { uploadStep } from "./upload";
 
 const MATERIAL_KEY = "cnc-material";
@@ -55,6 +56,7 @@ export function UploadCard({ onUploaded }: { onUploaded: (id: string) => void })
         setProgress(null);
         setFile(null);
         setName("");
+        rememberJob(r.id);
         onUploaded(r.id);
       })
       .catch((err: unknown) => {
@@ -98,7 +100,7 @@ export function UploadCard({ onUploaded }: { onUploaded: (id: string) => void })
           ) : (
             <>
               <strong>Drop a STEP file here</strong>
-              <span className="muted"> or click to choose one (.step / .stp, up to 50 MB)</span>
+              <span className="muted"> or click to choose one (.step / .stp, up to 25 MB)</span>
             </>
           )}
         </label>

@@ -1,14 +1,24 @@
+import { stat } from "node:fs/promises";
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { publicProcedure, router } from "../trpc/trpc";
 import { NotFoundError } from "../lib/errors";
-import { MATERIAL_LABELS, fitOffsetsSchema, speedSchema, type CamSummary, type StoredCheck } from "./model";
+import { fitOffsetsSchema, materialLabel, speedSchema, type CamSummary, type StoredCheck } from "./model";
 import { testCoupons } from "./engine";
-import { isJobId } from "./paths";
+import { FIXED_FILES, isJobId, jobFile, sanitizeDisplay } from "./paths";
+import { pinGuard } from "./pin";
+import { createLogger } from "../lib/logger";
+import { reporter } from "./glitchtip";
 import * as repo from "./repo";
 import { jobQueue } from "./service";
 import { reportSchema } from "@frckickoff/shared";
 import { parseJson } from "./json";
 import { verdictOf } from "./pipeline";
+
+const logger = createLogger("cnc-settings");
+
+/** The most jobs that can be kept forever (a mentor decision; keeps one person from pinning the disk). */
+export const MAX_KEPT = 200;
 
 const jobId = z.string().refine(isJobId, "Not a job id");
 
@@ -25,18 +35,34 @@ function summarizeReport(raw: unknown) {
   };
 }
 
-function jobView(row: repo.JobRow) {
+async function fileExists(id: string, name: string): Promise<boolean> {
+  try {
+    return (await stat(jobFile(id, name))).isFile();
+  } catch (err) {
+    if (err instanceof Error && "code" in err && err.code === "ENOENT") return false;
+    throw err;
+  }
+}
+
+async function jobView(row: repo.JobRow) {
   const check: StoredCheck | null = repo.readCheck(row);
   const cam: CamSummary | null = repo.readCamSummary(row);
   const base = `/api/cnc/jobs/${row.id}`;
+  const finished = row.status === "done";
+  // Only point at pictures that exist: a can't-machine job has no top view, and a 404 would show in the console.
+  const [hasIso, hasTop] = finished ? await Promise.all([fileExists(row.id, FIXED_FILES.iso), fileExists(row.id, FIXED_FILES.top)]) : [false, false];
+  const unfinished = row.status === "queued" || row.status === "analyzing";
   return {
     id: row.id,
     createdAt: row.createdAt,
     filename: row.filename,
     name: row.name,
     material: row.material,
-    materialLabel: MATERIAL_LABELS[row.material as keyof typeof MATERIAL_LABELS] ?? row.material,
+    materialLabel: materialLabel(row.material),
     status: row.status,
+    /** how many jobs are in front of this one (null: not in this server's line, or finished) */
+    ahead: unfinished ? jobQueue.jobsAhead(row.id) : null,
+    queueLength: jobQueue.length,
     // derived from the stored findings, so an error always means "can't machine"
     verdict: row.verdict == null || check == null ? row.verdict : verdictOf(check.findings),
     error: row.error,
@@ -50,24 +76,29 @@ function jobView(row: repo.JobRow) {
     keepForever: row.keepForever,
     expiresAt: row.expiresAt,
     urls: {
-      iso: `${base}/iso.png`,
-      top: `${base}/top.png`,
+      iso: hasIso ? `${base}/iso.png` : null,
+      top: hasTop ? `${base}/top.png` : null,
       spec: `${base}/spec.pdf`,
-      input: `${base}/input.step`,
+      input: row.inputDeleted ? null : `${base}/input.step`,
       share: `/cnc/job/${row.id}`,
     },
   };
+}
+
+function describeChange(oldS: Awaited<ReturnType<typeof repo.getSettings>>, fit: z.infer<typeof fitOffsetsSchema>, speed: z.infer<typeof speedSchema>): string {
+  return `fit ${JSON.stringify(oldS.fitOffsets)} speed ${JSON.stringify(oldS.speed)} -> fit ${JSON.stringify(fit)} speed ${JSON.stringify(speed)}`;
 }
 
 export const cncRouter = router({
   job: publicProcedure.input(z.object({ id: jobId })).query(async ({ input }) => {
     const row = await repo.getJob(input.id);
     if (!row || row.deletedAt) throw new NotFoundError("Job");
-    return jobView(row);
+    return await jobView(row);
   }),
 
-  recent: publicProcedure.query(async () => {
-    const rows = await repo.recentJobs(20);
+  /** The jobs this browser says it uploaded (it keeps the ids in localStorage). There is no public list of everyone's parts. */
+  mine: publicProcedure.input(z.object({ ids: z.array(jobId).max(30) })).query(async ({ input }) => {
+    const rows = await repo.jobsByIds([...new Set(input.ids.map((i) => i.toLowerCase()))]);
     return rows.map((r) => ({
       id: r.id,
       createdAt: r.createdAt,
@@ -79,22 +110,35 @@ export const cncRouter = router({
     }));
   }),
 
-  setKeepForever: publicProcedure.input(z.object({ id: jobId, keep: z.boolean() })).mutation(async ({ input }) => {
+  setKeepForever: publicProcedure.input(z.object({ id: jobId, keep: z.boolean(), pin: z.string().min(1).max(200) })).mutation(async ({ input, ctx }) => {
+    await pinGuard.verify(input.pin, ctx.ip);
+    if (input.keep && (await repo.countKept()) >= MAX_KEPT) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: `${MAX_KEPT} parts are already kept forever. Un-keep one first, or ask a mentor.` });
+    }
     const ok = await repo.setKeepForever(input.id, input.keep);
     if (!ok) throw new NotFoundError("Job");
+    logger.info("keep-forever changed", { id: input.id, keep: input.keep, ip: ctx.ip });
     return { id: input.id, keepForever: input.keep };
   }),
 
   settings: router({
     get: publicProcedure.query(async () => {
       const s = await repo.getSettings();
-      return { fitOffsets: s.fitOffsets, speed: s.speed, updatedAt: s.updatedAt, updatedBy: s.updatedBy };
+      return { fitOffsets: s.fitOffsets, speed: s.speed, updatedAt: s.updatedAt, updatedBy: s.updatedBy, canChange: pinGuard.configured };
     }),
     set: publicProcedure
-      .input(z.object({ fitOffsets: fitOffsetsSchema, speed: speedSchema.default({}), by: z.string().trim().max(40).default("") }))
-      .mutation(async ({ input }) => {
-        await repo.saveSettings(input.fitOffsets, input.speed, input.by);
-        return repo.getSettings();
+      .input(z.object({ fitOffsets: fitOffsetsSchema, speed: speedSchema.default({}), by: z.string().trim().min(1, "Type your name.").max(40), pin: z.string().min(1).max(200) }))
+      .mutation(async ({ input, ctx }) => {
+        await pinGuard.verify(input.pin, ctx.ip);
+        const old = await repo.getSettings();
+        const by = sanitizeDisplay(input.by, 40) || "unknown";
+        await repo.saveSettings(input.fitOffsets, input.speed, by);
+        // A settings change is never silent: it goes to the log and, through GlitchTip, to Discord.
+        const change = describeChange(old, input.fitOffsets, input.speed);
+        logger.warn("CNC settings changed", { by, ip: ctx.ip, change });
+        void reporter.captureMessage(`CNC settings changed by ${by} (from ${ctx.ip}): ${change}`, { kind: "settings-change" });
+        const now = await repo.getSettings();
+        return { fitOffsets: now.fitOffsets, speed: now.speed, updatedAt: now.updatedAt, updatedBy: now.updatedBy, canChange: pinGuard.configured };
       }),
   }),
 
