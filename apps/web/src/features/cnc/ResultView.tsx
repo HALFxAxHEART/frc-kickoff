@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { useTRPC } from "../../lib/trpc";
 import { FindingsList } from "./FindingsList";
 import { ToolpathSvg } from "./ToolpathSvg";
@@ -111,6 +112,50 @@ function KeepForever({ job }: { job: CncJob }) {
   );
 }
 
+/** Only plates that can be cut and aren't polycarbonate or a tube get the lightening editor. */
+function canLighten(job: CncJob, verdict: string): boolean {
+  return job.status === "done" && verdict !== "cannot_machine" && job.stock?.kind === "sheet" && job.material !== "polycarbonate" && job.material !== "al6061_tube";
+}
+
+function OriginBanner({ job }: { job: CncJob }) {
+  const o = job.origin;
+  if (!o || o.kind !== "lighten") return null;
+  return (
+    <div className="card lt-origin" role="note">
+      <p>
+        <strong>Lightened from </strong>
+        {job.sourceJobId ? <Link to={`/cnc/job/${job.sourceJobId}`}>the original plate</Link> : "the original plate"}{" "}
+        ({o.spec.params.pattern}, −{Math.round(o.stats.percentSaved * 10) / 10} % weight, {Math.round(o.stats.weightBefore * 100) / 100} → {Math.round(o.stats.weightAfter * 100) / 100} lb).
+      </p>
+      {job.sourceJobId && (
+        <Link className="button" to={`/cnc/lighten/${job.sourceJobId}?from=${job.id}`}>
+          Edit again
+        </Link>
+      )}
+    </div>
+  );
+}
+
+function FlipOrder({ steps }: { steps: { face: string; instruction: string }[] }) {
+  if (steps.length === 0) return null;
+  return (
+    <div className="card lt-flip" aria-label="Run order">
+      <h3>Run the programs in this order</h3>
+      <ol className="lt-flip-list">
+        {steps.map((s, i) => (
+          <li key={s.face}>
+            <span className="lt-flip-n">{i + 1}</span>
+            <div>
+              <strong>{s.face.charAt(0).toUpperCase() + s.face.slice(1)} face</strong>
+              <p>{s.instruction}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 export function ResultView({ job }: { job: CncJob }) {
   const [active, setActive] = useState(0);
   if (job.status === "failed") {
@@ -141,6 +186,9 @@ export function ResultView({ job }: { job: CncJob }) {
           <p>{copy.line}</p>
         </div>
       </div>
+
+      <OriginBanner job={job} />
+      {job.origin?.kind === "tube" && <FlipOrder steps={job.origin.flipOrder} />}
 
       <div className="card">
         <h3>{job.name}</h3>
@@ -228,8 +276,18 @@ export function ResultView({ job }: { job: CncJob }) {
         </a>
         {job.urls.input && (
           <a className="button" href={job.urls.input} download>
-            Your STEP file
+            {job.origin ? "STEP for Onshape" : "Your STEP file"}
           </a>
+        )}
+        {job.urls.dxf && (
+          <a className="button" href={job.urls.dxf} download>
+            DXF
+          </a>
+        )}
+        {canLighten(job, verdict) && (
+          <Link className="button lt-lighten-btn" to={`/cnc/lighten/${job.id}`}>
+            Lighten this plate
+          </Link>
         )}
         <p className="muted cnc-small">Print the spec sheet and keep it at the machine. It has the setup and safety checklist.</p>
         <KeepForever job={job} />

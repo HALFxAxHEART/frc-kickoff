@@ -1,0 +1,254 @@
+import { useEffect, useRef, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
+import { buildTube, defaultClampX, defaultTubeSpec, type TubeFaceSpec, type TubePattern, type TubeSpec } from "@frckickoff/shared";
+import type { TubeFaceName } from "@frckickoff/shared";
+import { useTRPC } from "../../../lib/trpc";
+import { friendlyError } from "../errors";
+import { rememberJob } from "../myJobs";
+import { Field } from "./Field";
+import { IssueList, StatsPanel } from "./IssueList";
+import { CrossSection, FACE_LABEL, TubeIso, TubeStrip } from "./TubeViews";
+import { FACE_ORDER, copyFaceToAll, moveClamp, snapOddInch } from "./tubeEdit";
+import { useFrameValue } from "./useFrameValue";
+
+type Size = "2x1" | "1x1" | "custom";
+const PATTERN_LABEL: Record<TubePattern["kind"], string> = {
+  grid_holes: "Bolt holes on the 1/2 in grid",
+  circles: "Round lightening holes",
+  slots: "Slots",
+  triangles: "Triangles (truss)",
+};
+
+function defaultPattern(kind: TubePattern["kind"]): TubePattern {
+  switch (kind) {
+    case "grid_holes": return { kind, diameter: 0.201, rows: 1, every: 1 };
+    case "circles": return { kind, diameter: 0.75, pitch: 1.5 };
+    case "slots": return { kind, width: 0.5, length: 1.5, pitch: 2.5 };
+    case "triangles": return { kind, rib: 0.2, fillet: 0.125, pitch: 1.5 };
+  }
+}
+
+function PatternFields({ pattern, onChange, prefix }: { pattern: TubePattern; onChange: (p: TubePattern) => void; prefix: string }) {
+  switch (pattern.kind) {
+    case "grid_holes":
+      return (
+        <>
+          <Field label={`${prefix} hole size`} unit="in" value={pattern.diameter} min={0.14} max={0.3} step={0.005} onChange={(v) => onChange({ ...pattern, diameter: v })} hint="0.201 is the #10 clearance size." />
+          <Field label={`${prefix} rows across the face`} value={pattern.rows} min={1} max={3} step={1} onChange={(v) => onChange({ ...pattern, rows: Math.round(v) })} />
+          <Field label={`${prefix} a hole every`} unit="grid steps of 1/2 in" value={pattern.every} min={1} max={8} step={1} onChange={(v) => onChange({ ...pattern, every: Math.round(v) })} />
+        </>
+      );
+    case "circles":
+      return (
+        <>
+          <Field label={`${prefix} hole size`} unit="in" value={pattern.diameter} min={0.14} max={4} step={0.01} onChange={(v) => onChange({ ...pattern, diameter: v })} />
+          <Field label={`${prefix} spacing, centre to centre`} unit="in" value={pattern.pitch} min={0.25} max={24} step={0.05} onChange={(v) => onChange({ ...pattern, pitch: v })} />
+        </>
+      );
+    case "slots":
+      return (
+        <>
+          <Field label={`${prefix} slot width`} unit="in" value={pattern.width} min={0.14} max={4} step={0.01} onChange={(v) => onChange({ ...pattern, width: v })} />
+          <Field label={`${prefix} slot length`} unit="in" value={pattern.length} min={0.25} max={24} step={0.05} onChange={(v) => onChange({ ...pattern, length: v })} />
+          <Field label={`${prefix} spacing, start to start`} unit="in" value={pattern.pitch} min={0.5} max={36} step={0.05} onChange={(v) => onChange({ ...pattern, pitch: v })} />
+        </>
+      );
+    case "triangles":
+      return (
+        <>
+          <Field label={`${prefix} rib between triangles`} unit="in" value={pattern.rib} min={0.14} max={1} step={0.01} onChange={(v) => onChange({ ...pattern, rib: v })} hint="Never below 0.14 in." />
+          <Field label={`${prefix} corner fillet`} unit="in" value={pattern.fillet} min={0.1} max={1} step={0.005} onChange={(v) => onChange({ ...pattern, fillet: v })} hint="Never below 0.10 in." />
+          <Field label={`${prefix} triangle spacing`} unit="in" value={pattern.pitch} min={0.5} max={24} step={0.05} onChange={(v) => onChange({ ...pattern, pitch: v })} />
+        </>
+      );
+  }
+}
+
+export function TubeGenerator() {
+  const trpc = useTRPC();
+  const navigate = useNavigate();
+  const [size, setSize] = useState<Size>("2x1");
+  const [spec, setSpec] = useState<TubeSpec>(() => defaultTubeSpec("2x1", 30));
+  const [active, setActive] = useState<TubeFaceName>(() => spec.faces[0]?.face ?? "top");
+  const [yaw, setYaw] = useState(0);
+  const clampsTouched = useRef(false);
+
+  const { value: result, error: genError } = useFrameValue(spec, buildTube);
+
+  /** Replace the spec; unless the student moved the clamps, they follow the faces and the length. */
+  function update(next: TubeSpec) {
+    let clampX = next.clampX.map((x) => snapOddInch(x, next.length));
+    if (!clampsTouched.current) {
+      try {
+        clampX = defaultClampX(next.length, next.faces);
+      } catch (e) {
+        // keep the old clamps: the generator's error already shows in the problem list
+        console.warn("defaultClampX failed", e);
+      }
+    }
+    setSpec({ ...next, clampX });
+  }
+
+  function chooseSize(s: Size) {
+    setSize(s);
+    if (s === "custom") return;
+    const base = defaultTubeSpec(s, spec.length);
+    update({ ...spec, width: base.width, height: base.height, wall: base.wall });
+  }
+
+  const faceSet = new Set(spec.faces.map((f) => f.face));
+  function toggleFace(face: TubeFaceName, on: boolean) {
+    if (!on) {
+      if (spec.faces.length <= 1) return;
+      const faces = spec.faces.filter((f) => f.face !== face);
+      update({ ...spec, faces });
+      if (active === face) setActive(faces[0]?.face ?? "top");
+      return;
+    }
+    const donor: TubeFaceSpec | undefined = spec.faces.find((f) => f.face === active) ?? spec.faces[0];
+    const fresh: TubeFaceSpec = donor ? { ...donor, face } : { face, pattern: defaultPattern("grid_holes"), startOffset: 1, endOffset: 1, edgeMargin: 0.25 };
+    update({ ...spec, faces: [...spec.faces, fresh].sort((a, b) => FACE_ORDER.indexOf(a.face) - FACE_ORDER.indexOf(b.face)) });
+    setActive(face);
+  }
+
+  const activeFace = spec.faces.find((f) => f.face === active) ?? spec.faces[0];
+  function patchFace(patch: Partial<TubeFaceSpec>) {
+    if (!activeFace) return;
+    update({ ...spec, faces: spec.faces.map((f) => (f.face === activeFace.face ? { ...f, ...patch } : f)) });
+  }
+
+  const submit = useMutation(
+    trpc.cnc.tube.submit.mutationOptions({
+      onSuccess: ({ id }) => {
+        rememberJob(id);
+        navigate(`/cnc/job/${id}`);
+      },
+    }),
+  );
+  const errors = (result?.issues ?? []).filter((i) => i.severity === "error");
+  const blocked = !result || errors.length > 0 || genError !== null || spec.name.trim() === "";
+  const why = genError ? genError : !result ? "Working out the pattern…" : errors.length > 0 ? `Fix the ${errors.length} red ${errors.length === 1 ? "problem" : "problems"} first.` : spec.name.trim() === "" ? "Give the part a name." : null;
+
+  useEffect(() => {
+    document.title = "Tube pattern · CNC";
+  }, []);
+
+  return (
+    <div className="lt-page lt-tube">
+      <div className="lt-main lt-tube-main">
+        <section className="card" aria-label="3D preview">
+          <div className="lt-preview-head">
+            <h3 className="cnc-h2">Preview</h3>
+            <div className="lt-seg" role="group" aria-label="Turn the tube">
+              <button type="button" onClick={() => setYaw((y) => (y + 270) % 360)} aria-label="Turn the tube 90 degrees left">⟲ Turn 90°</button>
+              <button type="button" onClick={() => setYaw((y) => (y + 90) % 360)} aria-label="Turn the tube 90 degrees right">Turn 90° ⟳</button>
+            </div>
+          </div>
+          <TubeIso spec={spec} result={result} yaw={yaw} />
+        </section>
+        <section className="card" aria-label="Unfolded faces">
+          <h3 className="cnc-h2">Faces unfolded</h3>
+          <p className="muted cnc-small">Each strip is one face seen from outside. Yellow bands are the solid ends, red bands are where a clamp is (the spindle can't reach). Drag the red markers; they snap to odd whole inches.</p>
+          <TubeStrip spec={spec} result={result} onClamps={(c) => { clampsTouched.current = true; setSpec({ ...spec, clampX: c }); }} />
+          <div className="lt-clamp-row">
+            <span className="muted cnc-small">Clamps at {spec.clampX.join(", ")} in from the start end.</span>
+            <button type="button" disabled={spec.clampX.length >= 3} onClick={() => {
+              clampsTouched.current = true;
+              const free = [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31, 33, 35, 37, 39, 41, 43, 45].filter((x) => x < spec.length && !spec.clampX.includes(x)).sort((a, b) => Math.abs(a - spec.length / 2) - Math.abs(b - spec.length / 2))[0];
+              if (free !== undefined) setSpec({ ...spec, clampX: moveClamp([...spec.clampX, free], spec.clampX.length, free, spec.length) });
+            }}>Add a clamp</button>
+            <button type="button" disabled={spec.clampX.length <= 2} onClick={() => { clampsTouched.current = true; setSpec({ ...spec, clampX: spec.clampX.slice(0, -1) }); }}>Remove a clamp</button>
+            <button type="button" onClick={() => { clampsTouched.current = false; update(spec); }}>Reset clamps</button>
+          </div>
+        </section>
+        {result && result.flipOrder.length > 0 && (
+          <section className="card lt-flip" aria-label="Run order">
+            <h3 className="cnc-h2">Run order on the machine</h3>
+            <ol className="lt-flip-list">
+              {result.flipOrder.map((s, i) => (
+                <li key={s.face}>
+                  <span className="lt-flip-n">{i + 1}</span>
+                  <div><strong>{FACE_LABEL[s.face]} face</strong><p>{s.instruction}</p></div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+      </div>
+
+      <aside className="lt-side">
+        <section className="card" aria-label="Live numbers">
+          <h3 className="cnc-h2">Live numbers</h3>
+          <StatsPanel stats={result?.stats ?? null} thin />
+        </section>
+        <section className="card" aria-label="Problems">
+          <h3 className="cnc-h2">Problems and notes</h3>
+          {genError && <p className="cnc-error" role="alert">{genError}</p>}
+          <IssueList issues={result?.issues ?? []} />
+        </section>
+
+        <section className="card" aria-label="Tube">
+          <h3 className="cnc-h2">Tube</h3>
+          <div className="lt-seg" role="radiogroup" aria-label="Tube size">
+            {(["2x1", "1x1", "custom"] as const).map((s) => (
+              <button key={s} type="button" role="radio" aria-checked={size === s} aria-pressed={size === s} onClick={() => chooseSize(s)}>{s === "custom" ? "Custom" : `${s.replace("x", " × ")} in`}</button>
+            ))}
+          </div>
+          {size === "custom" && (
+            <>
+              <Field label="Width (top and bottom faces)" unit="in" value={spec.width} min={0.5} max={2} step={0.01} onChange={(v) => update({ ...spec, width: v })} />
+              <Field label="Height (front and back faces)" unit="in" value={spec.height} min={0.5} max={2} step={0.01} onChange={(v) => update({ ...spec, height: v })} />
+              <Field label="Wall" unit="in" value={spec.wall} min={0.04} max={0.25} step={0.005} onChange={(v) => update({ ...spec, wall: v })} />
+            </>
+          )}
+          <Field label="Length" unit="in" value={spec.length} min={2} max={47} step={0.25} onChange={(v) => update({ ...spec, length: v })} hint="The tube jig holds up to 47 in." />
+          <label htmlFor="lt-tname">Name</label>
+          <input id="lt-tname" value={spec.name} maxLength={60} onChange={(e) => setSpec({ ...spec, name: e.target.value })} />
+          <CrossSection spec={spec} />
+        </section>
+
+        <section className="card" aria-label="Faces">
+          <h3 className="cnc-h2">Faces to cut</h3>
+          <div className="lt-faces">
+            {FACE_ORDER.map((f) => (
+              <label key={f} className="cnc-check">
+                <input type="checkbox" checked={faceSet.has(f)} disabled={faceSet.has(f) && spec.faces.length === 1} onChange={(e) => toggleFace(f, e.target.checked)} /> {FACE_LABEL[f]}
+              </label>
+            ))}
+          </div>
+          <div className="tabs" role="tablist" aria-label="Face settings">
+            {spec.faces.map((f) => (
+              <button key={f.face} type="button" role="tab" aria-selected={f.face === activeFace?.face} className={f.face === activeFace?.face ? "active" : ""} onClick={() => setActive(f.face)}>{FACE_LABEL[f.face]}</button>
+            ))}
+          </div>
+          {activeFace && (
+            <div role="tabpanel" aria-label={`${FACE_LABEL[activeFace.face]} face settings`}>
+              <label htmlFor="lt-pat">Pattern</label>
+              <select id="lt-pat" value={activeFace.pattern.kind} onChange={(e) => {
+                const k = e.target.value;
+                if (k === "grid_holes" || k === "circles" || k === "slots" || k === "triangles") patchFace({ pattern: defaultPattern(k) });
+              }}>
+                {(Object.keys(PATTERN_LABEL) as TubePattern["kind"][]).map((k) => <option key={k} value={k}>{PATTERN_LABEL[k]}</option>)}
+              </select>
+              <PatternFields pattern={activeFace.pattern} prefix="" onChange={(pattern) => patchFace({ pattern })} />
+              <Field label="From the start end" unit="in" value={activeFace.startOffset} min={0} max={48} step={0.25} onChange={(v) => patchFace({ startOffset: v })} hint="Solid tube before the first feature (the end against the jig stop)." />
+              <Field label="From the far end" unit="in" value={activeFace.endOffset} min={0} max={48} step={0.25} onChange={(v) => patchFace({ endOffset: v })} hint="Solid tube after the last feature." />
+              <Field label="Edge margin" unit="in" value={activeFace.edgeMargin} min={0.125} max={1} step={0.005} onChange={(v) => patchFace({ edgeMargin: v })} hint="Clear distance from the rounded corners." />
+              <button type="button" disabled={spec.faces.length < 2} onClick={() => update({ ...spec, faces: copyFaceToAll(spec.faces, activeFace.face) })}>Copy the {FACE_LABEL[activeFace.face].toLowerCase()} face settings to all faces</button>
+            </div>
+          )}
+        </section>
+
+        <section className="card lt-submit" aria-label="Make the programs">
+          <button type="button" className="primary cnc-go" disabled={blocked || submit.isPending} onClick={() => submit.mutate({ spec })}>
+            {submit.isPending ? "Sending…" : "Make the programs"}
+          </button>
+          {why && <p className="lt-why" role="status">{why}</p>}
+          {submit.error && <p className="cnc-error" role="alert">{friendlyError(submit.error)}</p>}
+          <p className="muted cnc-small">You get one G-code program per face, in the order shown, plus a STEP file for Onshape and the spec sheet.</p>
+        </section>
+      </aside>
+    </div>
+  );
+}
