@@ -182,6 +182,18 @@ def _frame_to_world(frame) -> gp_Trsf:
     return frame_trsf(np.asarray(x), np.asarray(y), np.asarray(z), np.asarray(o)).Inverted()
 
 
+def _with_islands(tool: TopoDS_Shape, islands: list[BLoop], top: float, bottom: float) -> TopoDS_Shape:
+    """The cut tool minus the uncut islands inside it (the islands reach a little past the tool at both ends)."""
+    if not islands:
+        return tool
+    margin = 0.05 * MM
+    cutters = [prism(il, top + margin, bottom - margin) for il in islands]
+    for c in cutters:
+        if not is_valid(c):
+            raise BuildError("One of the island shapes is not a valid solid (it may cross itself).")
+    return cut_all(tool, cutters)
+
+
 def build_plate_cut(req: PlateCutRequest, input_step: Path) -> PlateBuild:
     from .analyze import analyze_file
 
@@ -218,7 +230,7 @@ def build_plate_cut(req: PlateCutRequest, input_step: Path) -> PlateBuild:
                 raise BuildError(f"A pocket {c.depth:.3f} in deep would cut all the way through a {plate.plate.thickness:.3f} in plate.")
             bottom = -c.depth * MM
         top = over
-        tools.append(transform(prism(c.loop, top, bottom), to_world))
+        tools.append(transform(_with_islands(prism(c.loop, top, bottom), c.islands, top, bottom), to_world))
     for t in tools:
         if not is_valid(t):
             raise BuildError("One of the cut shapes is not a valid solid (it may cross itself).")
@@ -324,6 +336,14 @@ def _face_cutters(req: TubeRequest, fc: TubeFaceCuts) -> list[TopoDS_Shape]:
         out.append(transform(cyl, to_world))
     for lp in fc.loops:
         out.append(transform(prism(lp, top, bottom), to_world))
+    for tx in fc.texts:
+        if tx.depth is None:
+            lo = bottom
+        else:
+            if tx.depth >= req.wall - 0.01:
+                raise BuildError(f"Text engraved {tx.depth:.3f} in deep would go through a {req.wall:.3f} in wall.")
+            lo = -tx.depth * MM
+        out.append(transform(_with_islands(prism(tx.loop, top, lo), tx.islands, top, lo), to_world))
     return out
 
 

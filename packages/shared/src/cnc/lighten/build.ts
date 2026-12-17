@@ -47,7 +47,10 @@ export function plateBuildRequest(result: PlateLightenResult): BuildRequest {
   return checked({
     version: 1,
     kind: "plate_cut",
-    cuts: result.pockets.map((loop) => ({ loop, depth: result.depth })),
+    cuts: [
+      ...result.pockets.map((loop) => ({ loop, depth: result.depth })),
+      ...(result.textCuts ?? []).map((t) => ({ loop: t.loop, depth: t.depth, ...(t.islands.length > 0 ? { islands: t.islands } : {}) })),
+    ],
   });
 }
 
@@ -60,6 +63,11 @@ export function tubeBuildRequest(spec: TubeSpec, result: TubeResult): BuildReque
     wall: spec.wall,
     length: spec.length,
     outerRadius: tubeOuterRadius(spec.wall),
-    faces: result.faces.map((f) => ({ face: f.face, holes: f.holes, loops: f.loops })),
+    faces: result.faces.map((f) => ({
+      face: f.face,
+      holes: f.holes,
+      loops: f.loops,
+      ...(f.textCuts && f.textCuts.length > 0 ? { texts: f.textCuts.map((t) => ({ loop: t.loop, depth: t.depth, ...(t.islands.length > 0 ? { islands: t.islands } : {}) })) } : {}),
+    })),
   });
 }

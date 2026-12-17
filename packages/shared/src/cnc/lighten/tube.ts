@@ -18,10 +18,11 @@ import { MATERIALS } from "../materials";
 import type { Loop, Point2, TubeFaceName } from "../report";
 import { sortTubeFaces, tubeFlipInstruction } from "../tubeSetup";
 import { polyToLoop, roundedTriangleLoop, slotLoop } from "./arcs";
-import { difference, offset, rectPoly, signedArea, strokes } from "./geo";
+import { difference, intersect, loopPoly, disc, offset, rectPoly, signedArea, strokes } from "./geo";
+import { planTexts } from "./textPlace";
 import type { Poly, Pt } from "./geo";
 import { CLAMP_GAP_MIN, DENSITY_LB_PER_IN3, LIGHTEN_LIMITS, LIGHTEN_MIN, tubeSpecSchema } from "./contract";
-import type { BuildTube, DefaultTubeSpec, LightenIssue, LightenStats, TubeFaceFeatures, TubeFaceSpec, TubeSpec } from "./contract";
+import type { BuildTube, DefaultTubeSpec, LightenIssue, LightenStats, TextCut, TubeFaceFeatures, TubeFaceSpec, TubeSpec } from "./contract";
 
 /** The 1/2 in hole grid of pre-drilled FRC tube (AndyMark, WCP, REV: research-patterns.md section 3). */
 export const TUBE_GRID = 0.5;
@@ -456,18 +457,42 @@ export const buildTube: BuildTube = (spec) => {
   let removed = 0;
   let cutArea = 0;
   let count = 0;
+  let textThrough = 0;
+  let textVolume = 0;
+  let textPieces = 0;
   const holesAll: { diameter: number }[] = [];
   const loopsAll: Loop[] = [];
   for (const f of sortTubeFaces(s.faces)) {
     const fw = faceWidthOf(s, f.face);
     const built = buildFace(s, f, fw, issues);
-    if (built.holes.length + built.loops.length === 0) {
+    // text (phase 7): sits inside the usable box; pattern features that would touch it (closer than a rib) are left out
+    let textCuts: TextCut[] = [];
+    if (f.texts && f.texts.length > 0) {
+      const [ta, tb] = usableRange(s.length, f);
+      const plan = planTexts(f.texts, [rectPoly(ta, f.edgeMargin, tb, fw - f.edgeMargin)], `${f.face} face `, f.face, false);
+      issues.push(...plan.issues);
+      if (plan.region.length > 0) {
+        const near = offset(plan.region, LIGHTEN_MIN.rib);
+        const clear = (ring: Poly): boolean => intersect(near, [ring]).length === 0;
+        const before = built.holes.length + built.loops.length;
+        built.holes = built.holes.filter((h) => clear(disc(h.center, h.diameter / 2)));
+        built.loops = built.loops.filter((l) => clear(loopPoly(l)));
+        const dropped = before - built.holes.length - built.loops.length;
+        if (dropped > 0) issues.push(issue("text_cleared", "info", `${f.face} face: left out ${dropped} pattern feature${dropped === 1 ? "" : "s"} that were closer than ${LIGHTEN_MIN.rib} in to the text.`, null, f.face));
+        built.area = built.holes.reduce((sum, h) => sum + (Math.PI * h.diameter * h.diameter) / 4, 0) + built.loops.reduce((sum, l) => sum + l.area, 0);
+      }
+      textCuts = plan.cuts;
+      textThrough += plan.throughArea;
+      textVolume += plan.engravedVolume;
+      textPieces += plan.cuts.filter((c) => c.depth === null).length;
+    }
+    if (built.holes.length + built.loops.length + textCuts.length === 0) {
       if (!issues.some((i) => i.face === f.face && i.severity === "error")) {
         issues.push(issue("no_features", "warning", `${f.face} face: no feature fits between the offsets and the ends, so this face is left uncut.`, null, f.face));
       }
       continue;
     }
-    faces.push({ face: f.face, faceWidth: fw, holes: built.holes, loops: built.loops });
+    faces.push({ face: f.face, faceWidth: fw, holes: built.holes, loops: built.loops, ...(textCuts.length > 0 ? { textCuts } : {}) });
     if (built.web !== null) webs.push(built.web);
     borders.push(f.edgeMargin);
     cutArea += built.area;
@@ -495,6 +520,9 @@ export const buildTube: BuildTube = (spec) => {
   const volume = crossSection(s.width, s.height, s.wall) * s.length;
   const density = DENSITY_LB_PER_IN3.al6061_tube;
   const weightBefore = volume * density;
+  removed += textThrough * s.wall + textVolume;
+  cutArea += textThrough;
+  count += textPieces;
   const weightAfter = Math.max(0, weightBefore - removed * density);
   const faceArea = 2 * s.length * s.width + 2 * s.length * s.height;
   if (count > 0 && !issues.some((i) => i.severity === "error")) {

@@ -81,9 +81,13 @@ class BLoop(_Model):
         return self
 
 
+MAX_ISLANDS = 16
+
+
 class PlateCut(_Model):
     loop: BLoop
     depth: Optional[Pos]  # None = through
+    islands: Annotated[list[BLoop], Field(max_length=MAX_ISLANDS)] = []  # uncut material inside the cut (engraved text counters)
 
 
 class PlateCutRequest(_Model):
@@ -92,7 +96,7 @@ class PlateCutRequest(_Model):
     cuts: Annotated[list[PlateCut], Field(min_length=1, max_length=MAX_POCKETS)]
 
     def segments(self) -> int:
-        return sum(len(c.loop.segments) for c in self.cuts)
+        return sum(len(c.loop.segments) + sum(len(i.segments) for i in c.islands) for c in self.cuts)
 
 
 TubeFaceName = Literal["top", "bottom", "front", "back"]
@@ -103,10 +107,17 @@ class TubeHole(_Model):
     diameter: Pos
 
 
+class TubeText(_Model):
+    loop: BLoop
+    islands: Annotated[list[BLoop], Field(max_length=MAX_ISLANDS)] = []
+    depth: Optional[Pos]  # None = through the wall, else engraved this deep from the outside
+
+
 class TubeFaceCuts(_Model):
     face: TubeFaceName
     holes: Annotated[list[TubeHole], Field(max_length=MAX_TUBE_FEATURES_PER_FACE)]
     loops: Annotated[list[BLoop], Field(max_length=MAX_TUBE_FEATURES_PER_FACE)]
+    texts: Annotated[list[TubeText], Field(max_length=MAX_TUBE_FEATURES_PER_FACE)] = []
 
 
 class TubeRequest(_Model):
@@ -130,7 +141,12 @@ class TubeRequest(_Model):
         return self
 
     def segments(self) -> int:
-        return sum(len(f.holes) + sum(len(lp.segments) for lp in f.loops) for f in self.faces)
+        return sum(
+            len(f.holes)
+            + sum(len(lp.segments) for lp in f.loops)
+            + sum(len(t.loop.segments) + sum(len(i.segments) for i in t.islands) for t in f.texts)
+            for f in self.faces
+        )
 
 
 BuildRequest = Annotated[Union[PlateCutRequest, TubeRequest], Field(discriminator="kind")]

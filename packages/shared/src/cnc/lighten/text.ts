@@ -1,0 +1,359 @@
+/**
+ * Text for plates and tube faces (phase 7). Pure, deterministic; browser and server.
+ *
+ * The outlines come from Passion One Black (SIL OFL 1.1, vendored in fonts/) parsed with opentype.js. It is the heaviest
+ * OFL face that was measured (strokes 0.237 x letter height; the stencil faces tried, Allerta / Stardos / Sirin / Saira /
+ * Black Ops, have strokes of 0.06-0.13 x height and stencil bridges of only 0.02-0.06 x height, which would need letters
+ * over 2.4 in tall to keep a 0.14 in rib). Two modes:
+ *  - "engraved": the letters are a blind pocket `depth` deep (default 0.02 in), cleared with the 1/8 in bit. Needs every
+ *    stroke at least TEXT_MIN.engravedStroke wide, so the bit can follow it. Counters (the inside of an O) stay as islands.
+ *  - "through": the letters are cut all the way through, so they are lightening: the gaps between letters are opened to
+ *    LIGHTEN_MIN.rib (letter spacing is added), the corners are LIGHTEN_MIN.fillet, and every counter is tied to the plate
+ *    by a rib-wide bridge (a stencil), so nothing drops out. Counts as lightening for the border and boss rules.
+ * Minimum letter heights (cap height) per mode are TEXT_MIN.engravedHeight / throughHeight, found by test (text.test.ts).
+ */
+import opentype from "opentype.js";
+import type { Loop, Point2 } from "../report";
+import { polyToLoop } from "./arcs";
+import { PASSION_ONE_BLACK_BASE64 } from "./fonts/passionOneBlack";
+import { LIGHTEN_MIN } from "./contract";
+import type { TextItem } from "./contract";
+import { difference, offset, signedArea, strokes, union } from "./geo";
+import type { Poly, Pt } from "./geo";
+
+export const TEXT_MIN = {
+  /** narrowest stroke the 1/8 in bit can follow with a little room (the bit is 0.125) */
+  engravedStroke: 0.13,
+  /** corner radius of the 1/8 in bit */
+  engravedFillet: 0.0625,
+} as const;
+
+/** Characters the vendored font covers (checked at build time against the font's own glyphs). */
+export const TEXT_CHARS = /^[A-Za-z0-9 .,:;!?+\-/#&()_'=*%@]*$/;
+
+let cached: opentype.Font | null = null;
+function font(): opentype.Font {
+  if (cached) return cached;
+  const bin = atob(PASSION_ONE_BLACK_BASE64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  cached = opentype.parse(bytes.buffer);
+  return cached;
+}
+
+/** Test hook: measure another font (null = back to the vendored one). Not used in the app. */
+export function useFontBytes(bytes: ArrayBuffer | null): void {
+  cached = bytes ? opentype.parse(bytes) : null;
+}
+
+const CURVE_STEPS = 16;
+
+/** Raw outline rings of the string at cap height `height`, left end at x = 0, baseline y = 0, y up. */
+function rings(text: string, height: number, spacingEm = 0): Poly[] {
+  const f = font();
+  const cap = (f.tables.os2 as { sCapHeight?: number } | undefined)?.sCapHeight ?? f.ascender * 0.7;
+  const size = (height * f.unitsPerEm) / cap;
+  const path = f.getPath(text, 0, 0, size, { kerning: true, letterSpacing: spacingEm });
+  const out: Poly[] = [];
+  let cur: Pt[] = [];
+  let pen: Pt = [0, 0];
+  const flush = (): void => {
+    if (cur.length >= 3) out.push(cur);
+    cur = [];
+  };
+  for (const c of path.commands) {
+    if (c.type === "M") {
+      flush();
+      pen = [c.x, -c.y];
+      cur.push(pen);
+    } else if (c.type === "L") {
+      pen = [c.x, -c.y];
+      cur.push(pen);
+    } else if (c.type === "Q") {
+      const p0 = pen;
+      for (let i = 1; i <= CURVE_STEPS; i++) {
+        const t = i / CURVE_STEPS;
+        const u = 1 - t;
+        cur.push([u * u * p0[0] + 2 * u * t * c.x1 + t * t * c.x, u * u * p0[1] + 2 * u * t * -c.y1 + t * t * -c.y]);
+      }
+      pen = [c.x, -c.y];
+    } else if (c.type === "C") {
+      const p0 = pen;
+      for (let i = 1; i <= CURVE_STEPS; i++) {
+        const t = i / CURVE_STEPS;
+        const u = 1 - t;
+        cur.push([
+          u * u * u * p0[0] + 3 * u * u * t * c.x1 + 3 * u * t * t * c.x2 + t * t * t * c.x,
+          u * u * u * p0[1] + 3 * u * u * t * -c.y1 + 3 * u * t * t * -c.y2 + t * t * t * -c.y,
+        ]);
+      }
+      pen = [c.x, -c.y];
+    } else {
+      flush();
+    }
+  }
+  flush();
+  return out;
+}
+
+const bbox = (polys: Poly[]): [number, number, number, number] => {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const p of polys) for (const [x, y] of p) {
+    x0 = Math.min(x0, x);
+    y0 = Math.min(y0, y);
+    x1 = Math.max(x1, x);
+    y1 = Math.max(y1, y);
+  }
+  return [x0, y0, x1, y1];
+};
+
+/** Does the string only use characters the font has? Returns the first one it lacks. */
+export function missingGlyph(text: string): string | null {
+  const f = font();
+  for (const ch of text) if (ch !== " " && f.charToGlyphIndex(ch) === 0) return ch;
+  return null;
+}
+
+/**
+ * The text as polygons (outer rings CCW, counters CW), centred on `at` after turning `angleDeg`.
+ * Even-odd nesting decides which rings are counters, so the font's own winding does not matter.
+ */
+export function textPolys(item: Pick<TextItem, "text" | "height" | "at" | "angleDeg">, spacingEm = 0): Poly[] {
+  const raw = rings(item.text, item.height, spacingEm);
+  if (raw.length === 0) return [];
+  const [x0, y0, x1, y1] = bbox(raw);
+  const cx = (x0 + x1) / 2;
+  const cy = (y0 + y1) / 2;
+  const a = (item.angleDeg * Math.PI) / 180;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  const placed = raw.map((r) => r.map(([x, y]): Pt => [c * (x - cx) - s * (y - cy) + item.at[0], s * (x - cx) + c * (y - cy) + item.at[1]]));
+  // nesting depth by containment of one vertex
+  const area = placed.map((p) => Math.abs(signedArea(p)));
+  const inside = (pt: Pt, ring: Poly): boolean => {
+    let hit = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a1 = ring[i] as Pt;
+      const b1 = ring[j] as Pt;
+      if (a1[1] > pt[1] !== b1[1] > pt[1] && pt[0] < ((b1[0] - a1[0]) * (pt[1] - a1[1])) / (b1[1] - a1[1]) + a1[0]) hit = !hit;
+    }
+    return hit;
+  };
+  const outers: Poly[] = [];
+  const holes: Poly[] = [];
+  placed.forEach((p, i) => {
+    let depth = 0;
+    placed.forEach((q, j) => {
+      if (i !== j && area[j]! > area[i]! && inside(p[0] as Pt, q)) depth++;
+    });
+    const ccw = signedArea(p) > 0;
+    if (depth % 2 === 0) outers.push(ccw ? p : [...p].reverse());
+    else holes.push(ccw ? [...p].reverse() : p);
+  });
+  const solid = union(outers);
+  return holes.length > 0 ? difference(solid, holes) : solid;
+}
+
+/** One cut piece: an outer boundary and the uncut islands inside it. */
+export interface TextPiece {
+  loop: Loop;
+  islands: Loop[];
+}
+
+export interface TextBuild {
+  /** the cut regions, rounded for the bit */
+  pieces: TextPiece[];
+  /** the same, as polygons (for keep-out and fit checks): outer CCW, counters CW */
+  region: Poly[];
+  /** thinnest web between pieces (null = single piece) */
+  web: number | null;
+  /** area removed, sq in */
+  area: number;
+  problems: { code: string; message: string }[];
+}
+
+/** Round the letter corners the way the bit does (opening) and measure what the opening costs. */
+export function buildText(item: TextItem): TextBuild {
+  const problems: TextBuild["problems"] = [];
+  const empty: TextBuild = { pieces: [], region: [], web: null, area: 0, problems };
+  if (!TEXT_CHARS.test(item.text) || item.text.trim().length === 0) {
+    problems.push({ code: "text_chars", message: "Text can use letters, numbers, spaces and . , : ; ! ? + - / # & ( ) _ ' = * % @ only." });
+    return empty;
+  }
+  const bad = missingGlyph(item.text);
+  if (bad !== null) {
+    problems.push({ code: "text_chars", message: `The font has no letter "${bad}".` });
+    return empty;
+  }
+  const min = item.mode === "engraved" ? TEXT_MIN_HEIGHT.engraved : TEXT_MIN_HEIGHT.through;
+  if (item.height + 1e-9 < min) {
+    problems.push({ code: "text_small", message: `${item.mode === "engraved" ? "Engraved" : "Through-cut"} letters must be at least ${min} in tall; ${item.height} in is too small to cut with the 1/8 in bit.` });
+    return empty;
+  }
+  let polys = textPolys(item);
+  if (polys.length === 0) {
+    problems.push({ code: "text_chars", message: "Nothing to cut: the text is blank." });
+    return empty;
+  }
+  if (item.mode === "through") {
+    // open the gaps between letters to a rib (letter spacing in em; the font size in inches is height * upm / cap height)
+    const f = font();
+    const cap = (f.tables.os2 as { sCapHeight?: number } | undefined)?.sCapHeight ?? f.ascender * 0.7;
+    const emInches = (item.height * f.unitsPerEm) / cap;
+    let spacing = 0;
+    for (let pass = 0; pass < 4; pass++) {
+      const gap = thinnestWeb(polys);
+      if (gap === null || gap >= LIGHTEN_MIN.rib + 0.004) break;
+      spacing += (LIGHTEN_MIN.rib + 0.01 - gap) / emInches;
+      polys = textPolys(item, spacing);
+    }
+    polys = tieCounters(polys, LIGHTEN_MIN.rib);
+  }
+  const fillet = item.mode === "engraved" ? TEXT_MIN.engravedFillet : LIGHTEN_MIN.fillet;
+  const eroded = offset(polys, -fillet);
+  const opened = eroded.length > 0 ? offset(eroded, fillet) : [];
+  const lost = Math.abs(netArea(polys)) - Math.abs(netArea(opened));
+  if (opened.length === 0 || lost > 0.04 * Math.abs(netArea(polys))) {
+    problems.push({
+      code: "text_thin",
+      message: `Some strokes of this text are thinner than the ${item.mode === "engraved" ? TEXT_MIN.engravedStroke : 2 * LIGHTEN_MIN.fillet} in the bit and the corner rule allow. Make the letters taller.`,
+    });
+  }
+  const radii = [fillet];
+  const outers = opened.filter((p) => signedArea(p) > 0);
+  const counters = opened.filter((p) => signedArea(p) < 0);
+  const pieces: TextPiece[] = [];
+  for (const o of outers) {
+    const loop = polyToLoop(o, { radii });
+    if (!loop) continue;
+    const mine = counters.filter((c) => insideRing(c[0] as Pt, o));
+    const islands: Loop[] = [];
+    for (const c of mine) {
+      const il = polyToLoop([...c].reverse(), { radii });
+      if (il) islands.push(il);
+    }
+    pieces.push({ loop, islands });
+  }
+  if (item.mode === "through" && pieces.some((p) => p.islands.length > 0)) {
+    problems.push({ code: "text_island", message: "A through-cut letter would drop out an island. Use engraved text for this text." });
+  }
+  const web = pieces.length > 1 ? minRingDistance(outers) : null;
+  if (item.mode === "through" && web !== null && web < LIGHTEN_MIN.rib - 0.001) {
+    problems.push({ code: "text_web", message: `The gap between two letters is ${web.toFixed(3)} in. Through-cut text needs ${LIGHTEN_MIN.rib} in of metal between the cut pieces. Make the letters taller.` });
+  }
+  return { pieces, region: opened, web, area: Math.abs(netArea(opened)), problems };
+}
+
+/** Stencil: tie every counter (the inside of an O) to the outside with a bridge `width` wide, across the shortest way. */
+function tieCounters(polys: Poly[], width: number): Poly[] {
+  const outers = polys.filter((p) => signedArea(p) > 0);
+  const bridges: Pt[][] = [];
+  for (const c of polys.filter((p) => signedArea(p) < 0)) {
+    const owner = outers
+      .filter((o) => insideRing(c[0] as Pt, o))
+      .sort((a, b) => Math.abs(signedArea(a)) - Math.abs(signedArea(b)))[0];
+    if (!owner) continue;
+    let best: { d: number; a: Pt; b: Pt } | null = null;
+    for (const p of c) {
+      for (let i = 0; i < owner.length; i++) {
+        const a = owner[i] as Pt;
+        const b = owner[(i + 1) % owner.length] as Pt;
+        const dx = b[0] - a[0];
+        const dy = b[1] - a[1];
+        const l2 = dx * dx + dy * dy;
+        const t = l2 < 1e-24 ? 0 : Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2));
+        const q: Pt = [a[0] + t * dx, a[1] + t * dy];
+        const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+        if (best === null || d < best.d) best = { d, a: p, b: q };
+      }
+    }
+    if (best) bridges.push([best.a, best.b]);
+  }
+  if (bridges.length === 0) return polys;
+  return difference(polys, strokes(bridges, width / 2));
+}
+
+/** Minimum letter heights, found by test (text.test.ts prints the measurements these come from). */
+export const TEXT_MIN_HEIGHT = { engraved: 0.55, through: 0.85 } as const;
+
+const netArea = (polys: Poly[]): number => polys.reduce((s, p) => s + signedArea(p), 0);
+
+function insideRing(pt: Pt, ring: Poly): boolean {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i] as Pt;
+    const b = ring[j] as Pt;
+    if (a[1] > pt[1] !== b[1] > pt[1] && pt[0] < ((b[0] - a[0]) * (pt[1] - a[1])) / (b[1] - a[1]) + a[0]) hit = !hit;
+  }
+  return hit;
+}
+
+/** Smallest distance between two different rings (vertex to segment, both ways; fine for the gaps measured here). */
+function minRingDistance(rs: Poly[]): number {
+  let best = Infinity;
+  for (let i = 0; i < rs.length; i++) {
+    for (let j = i + 1; j < rs.length; j++) {
+      const a = rs[i] as Poly;
+      const b = rs[j] as Poly;
+      for (const p of a) best = Math.min(best, distToRing(p, b));
+      for (const p of b) best = Math.min(best, distToRing(p, a));
+    }
+  }
+  return best;
+}
+
+function distToRing(p: Pt, ring: Poly): number {
+  let best = Infinity;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i] as Pt;
+    const b = ring[(i + 1) % ring.length] as Pt;
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const l2 = dx * dx + dy * dy;
+    const t = l2 < 1e-24 ? 0 : Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2));
+    best = Math.min(best, Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy)));
+  }
+  return best;
+}
+
+/**
+ * Thinnest stroke of the letters, inches: twice the largest opening radius that still keeps 96 % of the area (what the
+ * test measures to find the minimum heights; not used while building).
+ */
+export function thinnestStroke(polys: Poly[]): number {
+  const total = Math.abs(netArea(polys));
+  let lo = 0;
+  let hi = 0.5;
+  for (let i = 0; i < 14; i++) {
+    const mid = (lo + hi) / 2;
+    const er = offset(polys, -mid);
+    const op = er.length > 0 ? offset(er, mid) : [];
+    if (Math.abs(netArea(op)) >= 0.96 * total) lo = mid;
+    else hi = mid;
+  }
+  return 2 * lo;
+}
+
+/** Thinnest web between the pieces of these polygons (null: one piece). */
+export function thinnestWeb(polys: Poly[]): number | null {
+  const outers = polys.filter((p) => signedArea(p) > 0);
+  return outers.length > 1 ? minRingDistance(outers) : null;
+}
+
+export type { Point2 };
+
+const buildCache = new Map<string, TextBuild>();
+
+/** buildText, remembered by the item's numbers (the editor asks again on every drag frame). */
+export function buildTextCached(item: TextItem): TextBuild {
+  const key = JSON.stringify([item.text, item.mode, item.height, item.at, item.angleDeg, item.depth]);
+  const hit = buildCache.get(key);
+  if (hit) return hit;
+  const built = buildText(item);
+  if (buildCache.size > 64) buildCache.clear();
+  buildCache.set(key, built);
+  return built;
+}

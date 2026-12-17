@@ -25,7 +25,7 @@ def test_there_are_fixtures() -> None:
 @pytest.mark.parametrize("path", GOOD, ids=lambda p: p.name)
 def test_good_fixture_round_trips(path: Path) -> None:
     req = BR.parse_build_request(path.read_text())
-    assert json.loads(req.model_dump_json()) == json.loads(path.read_text())
+    assert json.loads(req.model_dump_json(exclude_unset=True)) == json.loads(path.read_text())
 
 
 @pytest.mark.parametrize("path", BAD, ids=lambda p: p.name)

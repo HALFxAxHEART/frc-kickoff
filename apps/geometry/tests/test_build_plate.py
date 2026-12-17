@@ -291,3 +291,16 @@ def test_real_plate(name: str, tmp_path: Path) -> None:
     nums = verify_plate_cut(orig, out, req, tmp_path / "out.step")
     check_dxf(out)
     (tmp_path / "nums.json").write_text(json.dumps(nums))
+
+
+def test_engraved_pocket_keeps_its_island(plate8: Path, tmp_path: Path) -> None:
+    """Phase 7 text: a blind cut with an uncut island (the counter of an O) comes back as ONE pocket with ONE island."""
+    outer = F.rounded_rect_cw(1.0, 1.0, 2.4, 2.2, 0.0625)
+    island = F.rounded_rect_cw(1.4, 1.4, 2.0, 1.8, 0.0625)
+    req = plate_req([{"loop": outer, "depth": 0.02, "islands": [island]}])
+    built = build_to(req, plate8, tmp_path / "out.step")
+    out = report_of(tmp_path / "out.step")
+    new = [p for p in out.plate.features.pockets if abs(p.depth - 0.02) < 1e-3]
+    assert len(new) == 1 and len(new[0].islands) == 1
+    want = (outer["area"] - island["area"]) * 0.02
+    assert abs(built.cut_volume - want) < 0.01 * want

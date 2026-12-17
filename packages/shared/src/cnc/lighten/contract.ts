@@ -79,6 +79,22 @@ export const platePatternSchema = z.enum(["truss", "isogrid", "hex", "radial", "
 export type PlatePattern = z.infer<typeof platePatternSchema>;
 export const RIB_PATTERNS: readonly PlatePattern[] = ["truss", "isogrid", "hex", "radial", "diamonds", "x_truss", "chevrons", "alt_triangles", "double_triangles", "nested_triangles"];
 
+/** Text cut into a plate or a tube face (phase 7). `at` = centre of the text; plate frame or tube face frame. */
+export const textItemSchema = z.object({
+  /** letters, numbers, spaces and . , : ; ! ? + - / # & ( ) _ ' = * % @ */
+  text: z.string().min(1).max(32).regex(/^[A-Za-z0-9 .,:;!?+\-/#&()_'=*%@]*$/),
+  /** engraved = blind pocket `depth` deep; through = cut out (stencil font, counts as lightening) */
+  mode: z.enum(["engraved", "through"]),
+  /** cap height of the letters, inches (min 0.55 engraved, 0.85 through, measured in text.test.ts; text.ts enforces by mode) */
+  height: z.number().min(0.25).max(6),
+  at: point2Schema,
+  angleDeg: z.number().min(-180).max(180),
+  /** engraved depth, inches (ignored for through) */
+  depth: z.number().min(0.01).max(0.05),
+});
+export type TextItem = z.infer<typeof textItemSchema>;
+export const TEXT_DEFAULTS = { mode: "engraved", height: 0.5, angleDeg: 0, depth: 0.02 } as const;
+
 export const plateLightenParamsSchema = z.object({
   pattern: platePatternSchema,
   /** rib width between pockets (>= LIGHTEN_MIN.rib) */
@@ -111,6 +127,8 @@ export const plateLightenParamsSchema = z.object({
       z.object({ kind: z.literal("circle"), center: point2Schema, radius: z.number().positive() }),
     ]))
     .max(LIGHTEN_LIMITS.maxKeepOuts),
+  /** text to engrave or cut (phase 7); absent = none */
+  texts: z.array(textItemSchema).max(4).optional(),
 });
 export type PlateLightenParams = z.infer<typeof plateLightenParamsSchema>;
 
@@ -171,12 +189,21 @@ export interface LightenStats {
   addedMinutes: number;
 }
 
+/** One piece of text to cut: outer boundary, the uncut islands inside it (engraved counters), depth null = through. */
+export interface TextCut {
+  loop: Loop;
+  islands: Loop[];
+  depth: number | null;
+}
+
 /** The pockets to cut, ready for the worker. Loops follow report.ts rules (outer CCW, arcs never full circles). */
 export interface PlateLightenResult {
   /** each pocket boundary; holes inside a pocket are not possible (bosses are kept outside pockets) */
   pockets: Loop[];
   /** null = through */
   depth: number | null;
+  /** text pieces (phase 7), each with its own depth; absent = no text */
+  textCuts?: TextCut[];
   /** the area the pattern may use (for the editor's shading), as loops */
   allowed: Loop[];
   stats: LightenStats;
@@ -248,6 +275,8 @@ export const tubeFaceSpecSchema = z.object({
   endOffset: z.number().min(0).max(48),
   /** clear distance from the face edges (rounded tube corners), >= 0.125 */
   edgeMargin: z.number().min(0.125).max(1),
+  /** text on this face (phase 7); absent = none. `at` is in the face frame (x along the tube from the start end, y across) */
+  texts: z.array(textItemSchema).max(4).optional(),
 });
 export type TubeFaceSpec = z.infer<typeof tubeFaceSpecSchema>;
 
@@ -292,6 +321,8 @@ export interface TubeFaceFeatures {
   holes: { center: Point2; diameter: number }[];
   /** non-round cutouts (slots, triangles) in the face frame, CCW */
   loops: Loop[];
+  /** text pieces (phase 7), each with its own depth (null = through the wall); absent = no text */
+  textCuts?: TextCut[];
 }
 
 export interface TubeResult {
@@ -354,7 +385,7 @@ export const buildRequestSchema = z.discriminatedUnion("kind", [
   z.object({
     version: z.literal(LIGHTEN_SCHEMA_VERSION),
     kind: z.literal("plate_cut"),
-    cuts: z.array(z.object({ loop: buildLoopSchema, depth: z.number().positive().nullable() })).min(1).max(LIGHTEN_LIMITS.maxPockets),
+    cuts: z.array(z.object({ loop: buildLoopSchema, depth: z.number().positive().nullable(), islands: z.array(buildLoopSchema).max(16).optional() })).min(1).max(LIGHTEN_LIMITS.maxPockets),
   }),
   /** Build a box tube from scratch (no input.step): outer corners rounded by `outerRadius`, features cut through the wall. */
   z.object({
@@ -371,6 +402,8 @@ export const buildRequestSchema = z.discriminatedUnion("kind", [
           face: tubeFaceNameSchema,
           holes: z.array(z.object({ center: point2Schema, diameter: z.number().positive() })).max(LIGHTEN_LIMITS.maxTubeFeaturesPerFace),
           loops: z.array(buildLoopSchema).max(LIGHTEN_LIMITS.maxTubeFeaturesPerFace),
+          /** text pieces; depth null = through the wall, else a blind engraving this deep from the outside */
+          texts: z.array(z.object({ loop: buildLoopSchema, islands: z.array(buildLoopSchema).max(16).optional(), depth: z.number().positive().nullable() })).max(LIGHTEN_LIMITS.maxTubeFeaturesPerFace).optional(),
         }),
       )
       .max(4),
@@ -380,8 +413,9 @@ export type BuildRequest = z.infer<typeof buildRequestSchema>;
 
 /** Total segments in a BuildRequest (the server refuses > LIGHTEN_LIMITS.maxSegments before queuing). */
 export function buildRequestSegments(req: BuildRequest): number {
-  if (req.kind === "plate_cut") return req.cuts.reduce((n, c) => n + c.loop.segments.length, 0);
-  return req.faces.reduce((n, f) => n + f.holes.length + f.loops.reduce((m, l) => m + l.segments.length, 0), 0);
+  const segs = (ls: { segments: unknown[] }[] | undefined): number => (ls ?? []).reduce((m, l) => m + l.segments.length, 0);
+  if (req.kind === "plate_cut") return req.cuts.reduce((n, c) => n + c.loop.segments.length + segs(c.islands), 0);
+  return req.faces.reduce((n, f) => n + f.holes.length + segs(f.loops) + (f.texts ?? []).reduce((m, t) => m + t.loop.segments.length + segs(t.islands), 0), 0);
 }
 
 /* Helpers (implemented by the generator builder in lighten/build.ts; the server only calls these) ------------------

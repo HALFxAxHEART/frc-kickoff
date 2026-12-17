@@ -120,3 +120,32 @@ def test_hole_through_one_wall_only(tmp_path: Path) -> None:
     B.write_step(built.shape, tmp_path / "t.step", built.unit)
     rep = report_of(tmp_path / "t.step", tube_axes=TUBE_AXES)
     assert [f.face for f in rep.tube.faces] == ["top"]
+
+
+def test_tube_text_through_wall(tmp_path: Path) -> None:
+    """Phase 7 text on a tube face: a through-the-wall letter piece comes back as a cutout on that face."""
+    through = {"loop": F.rounded_rect_cw(5.0, 0.4, 6.0, 1.6, 0.0625), "depth": None}
+    faces = [{"face": "top", "holes": [], "loops": [], "texts": [through]}]
+    built = B.build_tube(tube_req(2.0, 1.0, faces, wall=0.0625, length=12.0, r=0.125))
+    B.write_step(built.shape, tmp_path / "t.step", built.unit)
+    rep = report_of(tmp_path / "t.step", tube_axes=TUBE_AXES)
+    assert rep.status == "ok" and rep.kind == "tube", (rep.status, rep.error)
+    top = next(f for f in rep.tube.faces if f.face == "top")
+    assert len(top.features.cutouts) == 1
+
+
+def test_tube_engraved_text_builds_but_the_reader_refuses_it(tmp_path: Path) -> None:
+    """Known limit (phase 7): blind features in a tube wall are not machinable (tube.py reads through-wall cuts only), so
+    the generator refuses engraved tube text; the worker can still build the shape."""
+    engraved = {"loop": F.rounded_rect_cw(2.0, 0.4, 3.4, 1.6, 0.0625), "depth": 0.02, "islands": [F.rounded_rect_cw(2.4, 0.7, 3.0, 1.3, 0.0625)]}
+    faces = [{"face": "top", "holes": [], "loops": [], "texts": [engraved]}]
+    built = B.build_tube(tube_req(2.0, 1.0, faces, wall=0.0625, length=12.0, r=0.125))
+    B.write_step(built.shape, tmp_path / "t.step", built.unit)
+    rep = report_of(tmp_path / "t.step", tube_axes=TUBE_AXES)
+    assert rep.kind == "not_machinable"
+
+
+def test_tube_text_too_deep_is_refused() -> None:
+    faces = [{"face": "top", "holes": [], "loops": [], "texts": [{"loop": F.rounded_rect_cw(2.0, 0.4, 3.4, 1.6, 0.0625), "depth": 0.0625}]}]
+    with pytest.raises(B.BuildError):
+        B.build_tube(tube_req(2.0, 1.0, faces, wall=0.0625))

@@ -43,6 +43,8 @@ import type {
   RibGraph,
 } from "./contract";
 import { circleLoop, loopIsContinuous, polyToLoop, slotLoop } from "./arcs";
+import { planTexts } from "./textPlace";
+import { buildTextCached } from "./text";
 import { delaunay } from "./delaunay";
 import {
   ARC_TOL,
@@ -174,8 +176,12 @@ interface Regions {
   ribRegion: Poly[];
   /** ribRegion grown by REGION_TOL, for edge tests */
   ribRegionTol: Poly[];
-  /** the area pockets may use */
+  /** the area pockets may use (text and a rib around it taken out) */
   allowed: Poly[];
+  /** the area before the text was taken out: where text may go */
+  allowedBase: Poly[];
+  /** the text that was placed (builds, for the cuts) */
+  textRegion: Poly[];
   /** boss/ring radius per hole (hole radius + boss or ring) */
   holeReach: number[];
 }
@@ -193,8 +199,16 @@ function regionsFor(source: LightenSource, params: PlateLightenParams): Regions 
   const holeReach = source.holes.map((h) => h.diameter / 2 + holeBoss(h.diameter, params));
   const bosses = source.holes.map((h, i) => disc(h.center, holeReach[i] as number));
   const keep: Poly[] = params.keepOuts.map((k) => (k.kind === "rect" ? rectPoly(k.min[0], k.min[1], k.max[0], k.max[1]) : disc(k.center, k.radius)));
-  const allowed = difference(ribRegion, [...bosses, ...keep]);
-  return { outline, inset, cutGrown, ribRegion, ribRegionTol: offset(ribRegion, REGION_TOL), allowed, holeReach };
+  const allowedBase = difference(ribRegion, [...bosses, ...keep]);
+  // text (phase 7): its cut area, and a rib around it, is not for the pattern. Text that is invalid or outside the area is
+  // reported by buildPlatePockets; here it only keeps the pattern off.
+  const textRegion: Poly[] = [];
+  for (const t of params.texts ?? []) {
+    const b = buildTextCached(t);
+    if (b.problems.length === 0) textRegion.push(...b.region);
+  }
+  const allowed = textRegion.length > 0 ? difference(allowedBase, offset(textRegion, params.ribWidth)) : allowedBase;
+  return { outline, inset, cutGrown, ribRegion, ribRegionTol: offset(ribRegion, REGION_TOL), allowed, allowedBase, textRegion, holeReach };
 }
 
 /* ------------------------------------------------------------------------------------------------------------------
@@ -1135,6 +1149,13 @@ export const buildPlatePockets: BuildPlatePockets = (source, params, layout) => 
   let tt = performance.now();
   const r = regionsFor(source, p);
   tt = lap('regions', tt);
+  const textPlan = planTexts(p.texts, r.allowedBase, "");
+  issues.push(...textPlan.issues);
+  for (const t of textPlan.placed) {
+    if (t.item.mode === "engraved" && source.thickness - t.item.depth < FLOOR_MIN - 1e-9) {
+      issues.push(issue("floor_thin", "error", `Engraving "${t.item.text}" ${t.item.depth} in deep leaves a floor of only ${(source.thickness - t.item.depth).toFixed(3)} in. Keep at least ${FLOOR_MIN} in.`, t.item.at));
+    }
+  }
   const radii: number[] = [p.fillet];
   r.holeReach.forEach((x) => radii.push(x));
   let rings: Poly[] = [];
@@ -1230,16 +1251,24 @@ export const buildPlatePockets: BuildPlatePockets = (source, params, layout) => 
   if (segs > LIGHTEN_LIMITS.maxSegments) {
     issues.push(issue("too_complex", "error", `The pockets have ${segs} segments, more than the ${LIGHTEN_LIMITS.maxSegments} the tool allows. Use a bigger cell size.`));
   }
-  if (loops.length === 0 && !issues.some((i) => i.severity === "error")) {
+  if (loops.length === 0 && textPlan.cuts.length === 0 && !issues.some((i) => i.severity === "error")) {
     issues.push(issue("no_pockets", "error", "The pattern does not fit anywhere on this plate. Try a bigger cell size, a thinner rib, a smaller border or fewer keep-outs."));
   }
 
   // 4. numbers
-  const m = loops.length > 0 ? measure(source, loops.map((l) => loopPoly(l, MEASURE_TOL)), r) : null;
-  const removedArea = loopsArea(loops);
+  const throughText = textPlan.cuts.filter((c) => c.depth === null).map((c) => c.loop);
+  const measured = [...loops, ...throughText];
+  const m = measured.length > 0 ? measure(source, measured.map((l) => loopPoly(l, MEASURE_TOL)), r) : null;
+  const removedArea = loopsArea(loops) + textPlan.throughArea;
   const cut = depth ?? source.thickness;
-  const weightAfter = Math.max(0, weightBefore - removedArea * cut * density);
+  const removedVolume = loopsArea(loops) * cut + textPlan.throughArea * source.thickness + textPlan.engravedVolume;
+  const weightAfter = Math.max(0, weightBefore - removedVolume * density);
   const percentSaved = weightBefore > 0 ? (100 * (weightBefore - weightAfter)) / weightBefore : 0;
+  const textMinutes = textPlan.placed.reduce((sum, t) => {
+    const rs = t.build.region.filter((q) => signedArea(q) > 0);
+    const ls = t.build.pieces.map((q) => q.loop);
+    return ls.length === rs.length ? sum + estimateMinutes(source, t.item.mode === "engraved" ? t.item.depth : null, ls, rs) : sum;
+  }, 0);
   const stats: LightenStats = {
     areaBefore,
     areaAfter: Math.max(0, areaBefore - removedArea),
@@ -1249,8 +1278,8 @@ export const buildPlatePockets: BuildPlatePockets = (source, params, layout) => 
     minRib: m?.minRib ?? null,
     minBorder: m?.minBorder ?? null,
     minBoss: m?.minBoss ?? null,
-    pocketCount: loops.length,
-    addedMinutes: loops.length > 0 ? estimateMinutes(source, depth, loops, rings) : 0,
+    pocketCount: loops.length + throughText.length,
+    addedMinutes: (loops.length > 0 ? estimateMinutes(source, depth, loops, rings) : 0) + textMinutes,
   };
 
   tt = lap('measure', tt);
@@ -1295,7 +1324,7 @@ export const buildPlatePockets: BuildPlatePockets = (source, params, layout) => 
   }
 
   lap('allowedLoops', tt);
-  return { pockets: loops, depth, allowed: allowedLoops, stats, issues };
+  return { pockets: loops, depth, ...(textPlan.cuts.length > 0 ? { textCuts: textPlan.cuts } : {}), allowed: allowedLoops, stats, issues };
 };
 
 /** The same loop traversed the other way (CW), for holes in the allowed region. */
