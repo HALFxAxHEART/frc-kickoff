@@ -40,10 +40,15 @@ def _axes(infos: list[FaceInfo]) -> tuple[np.ndarray, np.ndarray] | None:
     return n1, n2
 
 
-def try_tube(shape: TopoDS_Shape, infos: list[FaceInfo]) -> tuple[TubeResult | None, list[Blocker]]:
+def try_tube(shape: TopoDS_Shape, infos: list[FaceInfo], axes: tuple[np.ndarray, np.ndarray] | None = None) -> tuple[TubeResult | None, list[Blocker]]:
     """(tube, []) if the solid is a rectangular tube that passes the 2.5D checks, (None, blockers) if it is a
-    tube but not machinable, (None, []) if it is not a tube."""
-    ax = _axes(infos)
+    tube but not machinable, (None, []) if it is not a tube.
+
+    `axes` pins the two first frame axes (e1, e2) instead of deriving them from the largest flat faces. Only the
+    build child passes it, for tubes it generated itself in the tube frame: the derived frame depends on which walls
+    carry the most features (it can flip top/bottom or the start end), but a generated tube must be read back in
+    the frame it was designed in. Uploads never pass it, so their behaviour is unchanged."""
+    ax = axes if axes is not None else _axes(infos)
     if ax is None:
         return None, []
     e1, e2 = ax
