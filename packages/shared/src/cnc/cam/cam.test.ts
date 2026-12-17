@@ -362,9 +362,19 @@ describe("cutout strategy and tab minimums", () => {
   const cutout = (w: number, h: number): Cutout => ({ id: "c1", loop: rectLoop(2, 2, 2 + w, 2 + h), topDepth: 0, hint: "other", size: null });
   test("a small cutout (<= 0.75 sq in) is cleared, a bigger one is profiled with tabs", () => {
     const small = generateCamPlan(plateReport({ w: 8, h: 6, cutouts: [cutout(0.8, 0.8)] }), opts());
-    const big = generateCamPlan(plateReport({ w: 8, h: 6, cutouts: [cutout(1.2, 1.2)] }), opts());
+    const big = generateCamPlan(plateReport({ w: 8, h: 6, cutouts: [cutout(2.5, 2.5)] }), opts());
     expect(small.specs[0]!.regions.find((r) => r.id === "c1")?.mode).toBe("clear");
     expect(big.specs[0]!.regions.find((r) => r.id === "c1")?.mode).toBe("tabs");
     for (const pl of [small, big]) expect(checkGcode(pl.result.programs[0]!.gcode, pl.specs[0]!).errors).toEqual([]);
+  });
+  test("a cutout too small for two tabs with their long ramps is cleared away instead, and the setup notes say so", () => {
+    const mid = generateCamPlan(plateReport({ w: 8, h: 6, cutouts: [cutout(1.2, 1.2)] }), opts());
+    expect(mid.specs[0]!.regions.find((r) => r.id === "c1")?.mode).toBe("clear");
+    expect(mid.result.programs[0]!.setupNotes.join(" ")).toContain("cleared away completely");
+    expect(checkGcode(mid.result.programs[0]!.gcode, mid.specs[0]!).errors).toEqual([]);
+  });
+  test("a long thin cutout has no slug to hold: cleared, not tabbed", () => {
+    const slot = generateCamPlan(plateReport({ w: 10, h: 6, cutouts: [cutout(6, 0.3)] }), opts());
+    expect(slot.specs[0]!.regions.find((r) => r.id === "c1")?.mode).toBe("clear");
   });
 });

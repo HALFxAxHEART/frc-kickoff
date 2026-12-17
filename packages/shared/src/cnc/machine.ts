@@ -103,6 +103,9 @@ export const CAM_TOL = {
 
 /** Holes smaller than this can't be cut by the 1/8 bit. Lead's brief (rules: "< 0.140 -> error"). */
 export const MIN_HOLE_DIAMETER = 0.14;
+/** The 8-32 tap drill (#29), ±0.003: smaller than the bit, always drilled by hand on purpose (a normal request, not an error). */
+export const TAP_8_32_DIAMETER = 0.136;
+export const TAP_8_32_TOLERANCE = 0.003;
 /** Round holes up to here are bored with a single helix (core left is <= 0.005 in radius). Lead's brief. */
 export const HELIX_ONLY_MAX_DIAMETER = 0.26;
 /** Round holes above this are profiled with tabs instead of cleared. Lead's brief. */

@@ -1,5 +1,5 @@
 /** CAM for a flat plate: one program, zero at the front-left corner, top of the stock. */
-import { CAM_TOL, CLAMPS, CLEAR_CUTOUT_MAX_AREA, CLEAR_HOLE_MAX_DIAMETER, HEIGHTS, HELIX_ONLY_MAX_DIAMETER, MACHINE, MIN_HOLE_DIAMETER, TOOL } from "../machine";
+import { CAM_TOL, CLAMPS, CLEAR_CUTOUT_MAX_AREA, CLEAR_HOLE_MAX_DIAMETER, HEIGHTS, HELIX_ONLY_MAX_DIAMETER, MACHINE, MIN_HOLE_DIAMETER, TAP_8_32_DIAMETER, TAP_8_32_TOLERANCE, TOOL } from "../machine";
 import { effectiveMaterial } from "../materials";
 import type { Cutout, GeometryReport, Hole, Point2 } from "../report";
 import type { CamOptions, CamProgram, CamResult, Finding } from "../types";
@@ -193,7 +193,7 @@ export function camPlate(report: GeometryReport, options: CamOptions, tuning: Pl
         run: () => {
           // with spot marks the bit makes the dimple and the hole is drilled by hand: that is a plan, not a failure
           addFinding(
-            options.spotSmallHoles
+            options.spotSmallHoles || Math.abs(hole.diameter - TAP_8_32_DIAMETER) <= TAP_8_32_TOLERANCE
               ? mkFinding("cam_hand_drill", "warning", `Hole ${hole.id} (Ø${n3(hole.diameter)} in) is too small for the 1/8 in bit (smallest hole Ø${MIN_HOLE_DIAMETER}): the program only marks the spot with a shallow dimple. Drill it by hand.`, "Drill it by hand at the dimple after cutting.", c, hole.id)
               : mkFinding("cam_narrower_than_bit", "error", `Can't be machined: hole ${hole.id} (Ø${n3(hole.diameter)} in) is narrower than the 1/8 in bit (smallest hole Ø${MIN_HOLE_DIAMETER}).`, "Drill it by hand after cutting.", c, hole.id),
           );

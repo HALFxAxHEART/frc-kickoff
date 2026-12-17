@@ -17,7 +17,7 @@ function withoutPrograms(plan: CamPlan): CamPlan {
  * Run the built-in G-code checker over every program before it leaves the CAM (review H3). A geometry bug can then never
  * reach the machine: the job fails with an error in plain words, naming the first problems, and no G-code is returned.
  */
-function selfCheck(plan: CamPlan): CamPlan {
+export function selfCheck(plan: CamPlan): CamPlan {
   const problems: string[] = [];
   plan.result.programs.forEach((prog, i) => {
     const spec = plan.specs[i];

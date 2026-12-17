@@ -7,7 +7,7 @@
  * Everything is cleared (no slugs, no tabs): a slug just drops into the hollow tube.
  * Through-wall depth = wall + 0.03 (HEIGHTS.tubeOvercut).
  */
-import { CAM_TOL, HEIGHTS, HELIX_ONLY_MAX_DIAMETER, MACHINE, MIN_HOLE_DIAMETER, TOOL } from "../machine";
+import { CAM_TOL, HEIGHTS, HELIX_ONLY_MAX_DIAMETER, MACHINE, MIN_HOLE_DIAMETER, TAP_8_32_DIAMETER, TAP_8_32_TOLERANCE, TOOL } from "../machine";
 import { effectiveMaterial } from "../materials";
 import type { Features, GeometryReport } from "../report";
 import type { CamOptions, CamProgram, CamResult, Finding } from "../types";
@@ -112,7 +112,7 @@ export function camTube(report: GeometryReport, options: CamOptions): CamPlan {
           tier: hole.topDepth,
           run: () => {
             findings.push(
-              options.spotSmallHoles
+              options.spotSmallHoles || Math.abs(dia - TAP_8_32_DIAMETER) <= TAP_8_32_TOLERANCE
                 ? mkFinding("cam_hand_drill", "warning", `${face.face} face hole ${hole.id} (Ø${n3(dia)} in) is too small for the 1/8 in bit: the program only marks the spot. Drill it by hand.`, "Drill it by hand at the dimple.", c, hole.id)
                 : mkFinding("cam_narrower_than_bit", "error", `Can't be machined: ${face.face} face hole ${hole.id} (Ø${n3(dia)} in) is narrower than the 1/8 in bit.`, "Drill it by hand.", c, hole.id),
             );
@@ -187,7 +187,7 @@ export function camTube(report: GeometryReport, options: CamOptions): CamPlan {
       `MATERIAL ${mat.label} WALL ${fmtIn(tube.wall)} IN, TUBE ${tube.width} X ${tube.height} X ${tube.length.toFixed(2)}`,
       "Z0 = TOP OF THE TUBE BOARD, NOT THE TUBE. IF YOU ZEROED ON THE TUBE, STOP",
       `THE ${face.face.toUpperCase()} FACE BEING CUT IS AT Z = ${faceZtxt}, SAFE Z = ${fmtIn(faceZ + HEIGHTS.safeZ)}`,
-      "X0 = STOP FACE (LEFT END OF TUBE), Y0 = FENCE EDGE (FRONT SIDE OF TUBE)",
+      "X0 = STOP FACE = LEFT END OF TUBE, Y0 = FENCE EDGE = FRONT OF TUBE",
       `TOOL ${TOOL.name} 0.125 IN, ${mat.rpm} RPM`,
       `FEED ${mat.feed} IPM RAMP ${mat.rampFeed} DOC ${mat.doc}`,
       `SPEED SCALE FEED ${mat.feedScale} DOC ${mat.docScale}`,

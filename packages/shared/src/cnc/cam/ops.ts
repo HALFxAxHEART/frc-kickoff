@@ -389,14 +389,15 @@ function walk(env: OpEnv, rp: RingPath, sA: number, sB: number, o: SpanOpts): vo
     const zCur = env.b.z;
     const isTab = o.tabTop !== null && Math.abs(z - o.tabTop) < 1e-6 && Math.abs(zCur - o.tabTop) < 1e-6;
     let f = o.f;
-    if (z < zPlanPrev - 1e-9) {
-      const run = Math.max(dist(p, prevP), 1e-9);
-      if ((zPlanPrev - z) / run > tanA * AIR_SLOPE_FACTOR) f = env.mat.feed; // a drop through air
-      else {
-        // 4-decimal G-code: round a ramp UP (shallower) so the written line is never steeper than the plan
-        z = Math.min(zCur, Math.ceil(z * 1e4 - 1e-6) / 1e4);
-        f = env.mat.rampFeed;
-      }
+    const run = Math.max(dist(p, prevP), 1e-9);
+    if (z < zPlanPrev - 1e-9 && (zPlanPrev - z) / run > tanA * AIR_SLOPE_FACTOR) {
+      f = env.mat.feed; // a drop through air (the planner only plans these where it is free air)
+    } else if (z < zCur - 1e-9) {
+      // A ramp. The G-code has 4 decimals, and on a short segment that rounding alone can add a degree: round UP (shallower)
+      // and never drop more than the ramp slope allows over this chord; a lag behind the plan is caught up on the next
+      // long segment (the plan itself aims 10 % under the limit).
+      z = Math.min(zCur, Math.ceil(Math.max(z, zCur - run * tanA * 0.995) * 1e4 - 1e-6) / 1e4);
+      f = env.mat.rampFeed;
     }
     env.b.line(p[0], p[1], z, f, isTab ? "tab" : o.tag);
     prevS = s;
