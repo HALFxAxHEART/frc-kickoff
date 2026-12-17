@@ -1,0 +1,100 @@
+/**
+ * Machine + tool constants for the Onefinity Foreman 48x48 (Redline, 80 mm spindle) with the one
+ * bit we run. Every number carries a source URL (from .cnc-build/research.md, section letters in
+ * brackets) or `DERIVED: why`. Inches everywhere.
+ */
+
+/** SpeTool W03002 1/8" single-flute O-flute upcut, 1/4" shank, 3/4" flute. Lead's decision 2026-12-16. */
+export const TOOL = {
+  name: "SPETOOL W03002 O-FLUTE UPCUT",
+  /** https://spetools.com/products/spetool-w03002-o-flute-up-cut-router-bit-1-8-dia-1-4-shank [research C0] */
+  diameter: 0.125,
+  radius: 0.0625,
+  shank: 0.25,
+  fluteLength: 0.75,
+  /** DERIVED: flute length 0.75 minus 0.05 so the shank collar never rubs the cut. Lead's decision. */
+  maxCutDepth: 0.7,
+} as const;
+
+/** Stock the wasteboard holds. */
+export const MACHINE = {
+  /**
+   * Wasteboard is 46 (X) x 48 (Y): 5 strips of 3/4" MDF, 46" total across, 48" long.
+   * Source: /workspace/onefinity-frc/README.md section 1.
+   */
+  maxStockX: 46,
+  maxStockY: 48,
+  /** Redline commands up to 24,000 RPM. https://docs.realtimecnc.com/spindle/ [research A5] */
+  maxRpm: 24000,
+  /** One speed for every material (research table). https://docs.realtimecnc.com/spindle/ */
+  rpm: 18000,
+  /**
+   * Rapid speed used ONLY for the time estimate (the G-code uses G0, the controller picks the speed).
+   * DERIVED: lead's estimate setting, conservative for a rack-driven router.
+   */
+  rapidIpm: 200,
+  /** DERIVED: lead's acceleration allowance per direction change, in the run-time estimate. */
+  secondsPerDirectionChange: 0.5,
+  /** Tube max in one setup: tube board is 48" with the fence stop; README section 3 says "Tube max in one setup: 47"". */
+  maxTubeLength: 47,
+  /** Tube jig: keep features 0.5 in from the stop end and 1 in from the far end. Lead's brief; README section 3. */
+  tubeKeepOutStart: 0.5,
+  tubeKeepOutEnd: 1,
+} as const;
+
+/** Edge-clamp keep-out band. Lead's decision: clamps bite at most 1/8". */
+export const CLAMPS = {
+  bite: 0.125,
+  safety: 0.25,
+  /** band measured from every sheet edge: bite + safety. DERIVED (lead). */
+  band: 0.375,
+  /** minimum gap from the part edge to the band. Lead's decision. */
+  partGap: 0.25,
+  /** sheets are cut/bought in 1/4 in steps. Lead's decision ("rounded UP to the next 0.25 in"). */
+  stockStep: 0.25,
+} as const;
+
+/** Z heights, relative to the top of the stock (work Z0 = probe on top of stock). */
+export const HEIGHTS = {
+  /** safe Z for rapids between features. Lead's decision. */
+  safeZ: 0.25,
+  /** the controller-side G0 stops here, above the stock; below it everything is G1. DERIVED: lead's "final approach to +0.02". */
+  approachZ: 0.02,
+  /** a ramp or helix starts here (above the stock, so the tiny straight drop is in air). DERIVED: brief allows <= 0.005 entry. */
+  entryZ: 0.005,
+  /** how far a through cut goes into the spoilboard (spec 0.010-0.015). Lead's decision. */
+  overcut: 0.012,
+} as const;
+
+/** Geometry tolerances for the CAM. */
+export const CAM_TOL = {
+  /** arcs are tessellated to at most this chord error. Lead's brief. */
+  chord: 0.0005,
+  /** uncut-area leftover above this (in^2) becomes a finding. Lead's brief. */
+  leftoverArea: 0.0005,
+  /** a sharp inside corner leaves (1 - pi/4) r^2 = 0.00084 in^2; leftover pieces below this are "corners". DERIVED. */
+  cornerLeftoverArea: 0.0011,
+  /** clipper works on integers; coordinates are scaled by 10^precision. DERIVED: 0.00001 in resolution. */
+  clipperPrecision: 5,
+} as const;
+
+/** Holes smaller than this can't be cut by the 1/8 bit. Lead's brief (rules: "< 0.140 -> error"). */
+export const MIN_HOLE_DIAMETER = 0.14;
+/** Round holes up to here are bored with a single helix (core left is <= 0.005 in radius). Lead's brief. */
+export const HELIX_ONLY_MAX_DIAMETER = 0.26;
+/** Round holes above this are profiled with tabs instead of cleared. Lead's brief. */
+export const CLEAR_HOLE_MAX_DIAMETER = 1.5;
+/** Non-round cutouts up to this area are cleared fully (no slug). Lead's brief. */
+export const CLEAR_CUTOUT_MAX_AREA = 2;
+
+/** Tab geometry. Tab length and count rule: lead's brief. */
+export const TABS = {
+  length: 0.25,
+  minCount: 4,
+  /** one tab per this many inches of perimeter (at least minCount). */
+  perimeterPerTab: 6,
+  /** length of the G1 ramp up and down on each side of a tab. DERIVED: 0.1 in climbs 0.04 in = 22 degrees, gentle for 1/8 bit. */
+  rampLength: 0.1,
+  /** keep tabs out of the first this-many inches of a profile (the ramp-in zone) beyond the ramp itself. DERIVED. */
+  entryMargin: 0.15,
+} as const;
