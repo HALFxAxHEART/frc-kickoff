@@ -83,3 +83,11 @@ export function faceVisible(face: TubeFaceName, yawDeg: number): boolean {
   const ry = n[0] * Math.sin(a) + n[1] * Math.cos(a);
   return ry > 1e-9;
 }
+
+/** Same test for any outward normal (the two end faces of the tube). */
+export function normalVisible(n: [number, number, number], yawDeg: number): boolean {
+  if (n[2] > 0) return true;
+  if (n[2] < 0) return false;
+  const a = (yawDeg * Math.PI) / 180;
+  return n[0] * Math.sin(a) + n[1] * Math.cos(a) > 1e-9;
+}

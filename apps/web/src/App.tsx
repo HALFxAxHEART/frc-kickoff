@@ -9,6 +9,8 @@ import { PlaybookPage } from "./pages/PlaybookPage";
 import { SimulatePage } from "./pages/SimulatePage";
 import { IntakeLabPage } from "./pages/IntakeLabPage";
 import { CncPage } from "./pages/CncPage";
+import { CncLightenPage } from "./pages/CncLightenPage";
+import { CncTubePage } from "./pages/CncTubePage";
 import { KickoffWeekendPage } from "./pages/KickoffWeekendPage";
 
 const NAV_LINKS = [
@@ -59,6 +61,8 @@ export function App() {
           <Route path="/concepts" element={<ConceptsPage />} />
           <Route path="/cnc" element={<CncPage />} />
           <Route path="/cnc/job/:id" element={<CncPage />} />
+          <Route path="/cnc/lighten/:jobId" element={<CncLightenPage />} />
+          <Route path="/cnc/tube" element={<CncTubePage />} />
         </Routes>
       </main>
     </div>

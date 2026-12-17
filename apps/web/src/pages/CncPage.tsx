@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useTRPC } from "../lib/trpc";
@@ -9,19 +9,7 @@ import { RecentJobs } from "../features/cnc/RecentJobs";
 import { SettingsDrawer } from "../features/cnc/SettingsDrawer";
 import { FirstTimePanel } from "../features/cnc/FirstTimePanel";
 import { friendlyError, isNotFound } from "../features/cnc/errors";
-
-/** /cnc is dark by default, like the rest of the app, even on a light-mode device. */
-function useDarkTheme() {
-  useEffect(() => {
-    const root = document.documentElement;
-    const before = root.getAttribute("data-theme");
-    root.setAttribute("data-theme", "dark");
-    return () => {
-      if (before === null) root.removeAttribute("data-theme");
-      else root.setAttribute("data-theme", before);
-    };
-  }, []);
-}
+import { useDarkTheme } from "../features/cnc/useDarkTheme";
 
 function JobPanel({ id }: { id: string }) {
   const trpc = useTRPC();
@@ -66,6 +54,20 @@ export function CncPage() {
         </div>
         <button type="button" onClick={() => setSettings(true)}>⚙ Settings</button>
       </header>
+      <nav className="lt-entries" aria-label="What do you want to do?">
+        <div className="lt-entry is-here" aria-current="page">
+          <strong>Check a part</strong>
+          <span>Upload a STEP file below.</span>
+        </div>
+        <div className="lt-entry">
+          <strong>Lighten a plate</strong>
+          <span>Upload the plate first, then press “Lighten this plate” on its result.</span>
+        </div>
+        <Link className="lt-entry lt-entry-link" to="/cnc/tube">
+          <strong>Tube pattern</strong>
+          <span>No upload. Pick a box tube and the holes or slots to cut.</span>
+        </Link>
+      </nav>
       <div className="cnc-layout">
         <div className="cnc-main">
           <UploadCard onUploaded={(newId) => navigate(`/cnc/job/${newId}`)} />
