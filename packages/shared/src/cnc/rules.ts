@@ -346,6 +346,8 @@ function checkTube(report: GeometryReport, material: MaterialId, spot: boolean, 
     checkWebs(scope, out);
     checkPockets(scope, material, out);
     for (const h of face.features.holes) {
+      // Only bolt-size holes need the 1/2 in grid (pre-drilled tube); lightening holes can sit anywhere.
+      if (h.diameter >= BOLT_SIZE_MAX) continue;
       const k = h.center[0] / 0.5;
       if (Math.abs(k - Math.round(k)) * 0.5 > 0.01) {
         out.push(f("tube_off_grid", "warning", `${face.face} face: hole ${h.id} is at ${n3(h.center[0])} in along the tube, off the 1/2 in grid.`, "Move it onto the 1/2 in grid so pre-drilled tube works.", S3, h.center, h.id));

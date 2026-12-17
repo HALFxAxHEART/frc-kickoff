@@ -177,6 +177,11 @@ describe("tube", () => {
     r.tube!.faces[0]!.features.holes[0]!.center = [2.2, 1];
     expect(codes(checkPart(r, "al6061_tube"))).toContain("tube_off_grid");
   });
+  test("lightening holes (0.3 in and up) need no grid", () => {
+    const r = tubeReport();
+    r.tube!.faces[0]!.features.holes[0] = hole("big", 2.2, 1, 0.75, 0.0625);
+    expect(codes(checkPart(r, "al6061_tube"))).not.toContain("tube_off_grid");
+  });
   test("angled ends / end features warn with saw advice", () => {
     const r = checkPart(tubeReport({ ends: "angled" }), "al6061_tube");
     expect(codes(r)).toContain("tube_ends");

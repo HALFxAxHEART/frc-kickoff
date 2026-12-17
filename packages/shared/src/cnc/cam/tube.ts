@@ -22,19 +22,14 @@ import type { OpEnv } from "./ops";
 import { emptyPlan, fmtIn } from "./plate";
 import type { CamPlan } from "./plate";
 import { GCODE_EXTENSION, post } from "./post";
+import { sortTubeFaces, tubeFlipInstruction, tubeSetupShort } from "../tubeSetup";
+import type { TubeFaceName } from "../report";
 
 const n3 = (x: number): string => x.toFixed(3);
 /** Rounded tube corners: keep features this far from a face edge. DERIVED: 1x2 tube outer radius is about 1/8. */
 const FACE_EDGE_MARGIN = 0.125;
 /** most helix turns a hole may need (same limit as plates, review M7) */
 const MAX_HELIX_REVS = 300;
-
-const FACE_UP_NOTE: Record<string, string> = {
-  top: "the TOP face (the 2 in wide face for a 2x1) UP",
-  bottom: "the BOTTOM face UP (flip the tube over from the top-face job)",
-  front: "the FRONT face UP (the tube on its side)",
-  back: "the BACK face UP (the tube on its other side)",
-};
 
 interface Box {
   min: Pt;
@@ -78,7 +73,9 @@ export function camTube(report: GeometryReport, options: CamOptions): CamPlan {
   const zThrough = -(tube.wall + HEIGHTS.tubeOvercut);
   const filenames = new Set<string>();
 
-  for (const face of tube.faces) {
+  // Programs always run in the fixed order top, front, bottom, back (tubeSetup.ts), whatever order the report lists them in.
+  let prevFace: TubeFaceName | null = null;
+  for (const face of sortTubeFaces(tube.faces)) {
     const b = new PathBuilder(mat.feed, mat.feed);
     const env: OpEnv = { b, mat };
     const f = face.features;
@@ -187,7 +184,8 @@ export function camTube(report: GeometryReport, options: CamOptions): CamPlan {
       `MATERIAL ${mat.label} WALL ${fmtIn(tube.wall)} IN, TUBE ${tube.width} X ${tube.height} X ${tube.length.toFixed(2)}`,
       "Z0 = TOP OF THE TUBE BOARD, NOT THE TUBE. IF YOU ZEROED ON THE TUBE, STOP",
       `THE ${face.face.toUpperCase()} FACE BEING CUT IS AT Z = ${faceZtxt}, SAFE Z = ${fmtIn(faceZ + HEIGHTS.safeZ)}`,
-      "X0 = STOP FACE = LEFT END OF TUBE, Y0 = FENCE EDGE = FRONT OF TUBE",
+      "X0 = STOP FACE = LEFT END OF TUBE, Y0 = FENCE EDGE",
+      tubeSetupShort(face.face),
       `TOOL ${TOOL.name} 0.125 IN, ${mat.rpm} RPM`,
       `FEED ${mat.feed} IPM RAMP ${mat.rampFeed} DOC ${mat.doc}`,
       `SPEED SCALE FEED ${mat.feedScale} DOC ${mat.docScale}`,
@@ -206,8 +204,8 @@ export function camTube(report: GeometryReport, options: CamOptions): CamPlan {
       filename,
       gcode: out.gcode,
       setupNotes: [
-        `Put the tube on the tube board with ${FACE_UP_NOTE[face.face] ?? `the ${face.face} face up`}, pushed against the stop at the start end, side against the fence. Clamp the SIDES only.`,
-        `Zero (G54): X0 = the stop face (the tube's left end), Y0 = the fence edge (the tube's front side), Z0 = the TOP OF THE TUBE BOARD, not the tube. If you zeroed on the tube, stop and zero again. The ${face.face} face being cut is at Z = ${faceZtxt} in this program.`,
+        tubeFlipInstruction(face.face, prevFace),
+        `Zero (G54): X0 = the stop face (the tube's left end), Y0 = the fence edge, Z0 = the TOP OF THE TUBE BOARD, not the tube. If you zeroed on the tube, stop and zero again. The ${face.face} face being cut is at Z = ${faceZtxt} in this program.`,
         "Z0 stays on the board when you flip the tube: do not re-zero on the tube. Check that the tube size really is " + `${faceZtxt} in with calipers (the program goes ${HEIGHTS.tubeOvercut} in past the wall).`,
         `Features reach through the wall (${tube.wall} in) into the hollow tube; the bit goes ${HEIGHTS.tubeOvercut} in past the wall.`,
         `Clamp reach: holes within about ${MACHINE.tubeClampReach} in of a clamp can't be reached while it is on (5.5 in boot). The clamps start at X = ${MACHINE.tubeClampX.join(", ")} in from the stop, so that is X ${MACHINE.tubeClampX.map((cx) => `${cx - MACHINE.tubeClampReach}-${cx + MACHINE.tubeClampReach}`).join(", ")}. Move a clamp before you start if a hole is near one.`,
@@ -219,6 +217,7 @@ export function camTube(report: GeometryReport, options: CamOptions): CamPlan {
       stats: out.stats,
     });
     preview.push(previewFrom(b.items, stock, 0, loops.map((p) => [...p, p[0] as Pt])));
+    prevFace = face.face;
     specs.push({
       setup: face.face,
       filename,
