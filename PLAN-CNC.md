@@ -86,3 +86,32 @@ Later: tube-jig mode polish, nesting several parts on one sheet.
 - Self-test endpoint: runs a bundled known-good STEP through analyze+CAM and compares to the stored expected
   result; Uptime Kuma hits it daily, so a silent regression alerts.
 - A short `docs/cnc-ops.md` in the repo: what can break, how it alerts, how to fix.
+
+## Phase 6 — Lightening tools (queued by Michel 2026-12-17, starts after phase 4 is live)
+Two generators, both feeding the existing checker + CAM (same rules, same G-code post, same spec sheet).
+
+### 6a. Plate auto-lightening (upload a plate, get pockets)
+- Holes and outline are taken as final; keep-outs from the CAD standards: bolt boss 0.30", bearing ring 0.20",
+  outer border 0.125", ribs >= 0.14", inside fillets >= 0.10" (1/8" bit). Never pocket polycarb / bumper mounts.
+- Patterns = **what FRC teams actually use** (research + cite real examples before building, e.g. SDS/WCP/REV plates,
+  Onshape Part Lighten / Vent FeatureScripts): load-path triangle truss between holes (default), isogrid triangles,
+  honeycomb/hex, circular lightening holes, slots/obround, and radial "lightning" from a bearing. Add any other
+  pattern research shows is common.
+- Live editor in the browser: drag rib nodes, add/delete ribs, sliders for rib width / fillet / border;
+  shows weight before/after, % saved, rule violations in red, added cut time.
+- Export: STEP (pockets cut from the ORIGINAL solid, so holes/outline stay exact -> re-import into Onshape),
+  DXF, and "Send to CNC" (straight into the checker -> G-code + spec sheet).
+- No FEA: say "re-check stress spots" like the standards do.
+
+### 6b. Tube lightening / hole-pattern generator (no CAD upload needed)
+- Inputs: tube size (2x1, 1x1, custom W x H x wall), length; which faces (any of the 4); per-face pattern
+  (lightening holes, slots/obround, triangles, or a 1/2"-grid bolt-hole pattern); end offsets per face
+  (e.g. 1" from the bottom, 2" from the top); spacing, hole size, edge margin from the tube corners.
+- Output: ONE program per face, run in order with the flip shown between them ("run face A, flip 90 deg toward you,
+  run face B" ...), each with its own zero instructions on the tube jig; spec sheet lists the flip order.
+- Same rules: free-fit hole sizes, wall margins, 1/2" grid, tube board zero (Z0 top of tube board).
+- Preview: 3D tube with the pattern + per-face toolpath view; export STEP of the lightened tube for Onshape.
+
+Proof: research table of common FRC patterns with sources; generated parts checked by the existing rules engine
+and backplot checker; puppeteer drag/slider test; STEP re-imports cleanly (CadQuery reload + volume check);
+tube programs verified per face (correct face, offsets, flip order). Independent review before deploy.
