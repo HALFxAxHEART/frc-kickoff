@@ -14,26 +14,37 @@ export function mkFinding(code: string, severity: Finding["severity"], message: 
 export interface Task {
   anchor: Pt;
   run: () => void;
+  /**
+   * Depth the feature opens from (topDepth). Shallow features run before the deeper ones that sit on their floor
+   * (review H2: a counterbore before the hole in its floor); order by nearest neighbour only inside one depth.
+   */
+  tier?: number;
 }
 
-/** Nearest-neighbour order starting from `from` (front-left of the part). */
+/** Features whose opening depths differ by less than this are the same tier, inches. */
+const TIER_STEP = 0.0005;
+
+/** Shallow tier first; nearest-neighbour order inside a tier, starting from `from` (front-left of the part). */
 export function orderTasks(tasks: Task[], from: Pt): Task[] {
-  const rest = [...tasks];
+  const tiers = [...new Set(tasks.map((t) => Math.round((t.tier ?? 0) / TIER_STEP)))].sort((a, b) => a - b);
   const out: Task[] = [];
   let cur = from;
-  while (rest.length > 0) {
-    let bi = 0;
-    let bd = Infinity;
-    rest.forEach((t, i) => {
-      const d = dist(t.anchor, cur);
-      if (d < bd - 1e-12) {
-        bd = d;
-        bi = i;
-      }
-    });
-    const t = rest.splice(bi, 1)[0] as Task;
-    out.push(t);
-    cur = t.anchor;
+  for (const tier of tiers) {
+    const rest = tasks.filter((t) => Math.round((t.tier ?? 0) / TIER_STEP) === tier);
+    while (rest.length > 0) {
+      let bi = 0;
+      let bd = Infinity;
+      rest.forEach((t, i) => {
+        const d = dist(t.anchor, cur);
+        if (d < bd - 1e-12) {
+          bd = d;
+          bi = i;
+        }
+      });
+      const t = rest.splice(bi, 1)[0] as Task;
+      out.push(t);
+      cur = t.anchor;
+    }
   }
   return out;
 }

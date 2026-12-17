@@ -35,6 +35,8 @@ export interface PostHeader {
   rpm: number;
   /** stock Y, for the park move at the end */
   parkY: number;
+  /** added to every Z written (tube programs are zeroed on the tube board; the CAM works in the face frame). Default 0. */
+  zOffset?: number;
 }
 
 export interface PostResult {
@@ -126,7 +128,9 @@ export function estimate(items: Item[], rampOnly = -1): CamProgram["stats"] & { 
 }
 
 /** Format items into a complete Redline program. */
-export function post(items: Item[], header: PostHeader, rampFeed = -1): PostResult {
+export function post(itemsIn: Item[], header: PostHeader, rampFeed = -1): PostResult {
+  const zo = header.zOffset ?? 0;
+  const items: Item[] = zo === 0 ? itemsIn : itemsIn.map((it) => (it.type === "move" && Number.isFinite(it.z) ? { ...it, z: it.z + zo } : it));
   const out: string[] = ["%"];
   for (const c of header.comments) out.push(comment(c));
   out.push("G17 G20 G90", "G54", "G53 G0 Z0", `M3 S${header.rpm}`, "M7", "M8");
@@ -174,10 +178,10 @@ export function post(items: Item[], header: PostHeader, rampFeed = -1): PostResu
     out.push(parts.join(" "));
   }
   out.push("G53 G0 Z0", "M9", "M5", `G0 X0 Y${num(header.parkY)}`, "M30", "%");
-  const stats = estimate(items, rampFeed);
+  const stats = estimate(itemsIn, rampFeed);
   return {
     breakdown: stats.breakdown,
     gcode: `${out.join("\n")}\n`,
-    stats: { minutes: stats.minutes, cutLengthIn: stats.cutLengthIn, minZ: stats.minZ, maxFeedIpm: stats.maxFeedIpm, lines: out.length },
+    stats: { minutes: stats.minutes, cutLengthIn: stats.cutLengthIn, minZ: stats.minZ + zo, maxFeedIpm: stats.maxFeedIpm, lines: out.length },
   };
 }

@@ -35,6 +35,13 @@ export interface ProgramSpec {
   /** z of the top of a tab, negative; null when the program has no tabs */
   tabTop: number | null;
   safeZ: number;
+  /**
+   * Added to every Z in the program file. 0 for plates (Z0 = top of the stock). Tube programs are zeroed on the TUBE BOARD, so
+   * the face being cut sits at Z = the tube size and this is that size; everything else in the spec stays in the face frame.
+   */
+  zOffset: number;
+  /** how far a through cut goes past the stock: plates 0.012, tube 0.03 (tube size has tolerance, below the wall is air) */
+  overcut: number;
   /** allowed cutting feeds for the material, ipm (cut / ramp) */
   feeds: { cut: number; ramp: number };
   rpm: number;
