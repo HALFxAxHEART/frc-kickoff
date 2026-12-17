@@ -331,6 +331,13 @@ export function buildRequestSegments(req: BuildRequest): number {
   return req.faces.reduce((n, f) => n + f.holes.length + f.loops.reduce((m, l) => m + l.segments.length, 0), 0);
 }
 
+/* Helpers (implemented by the generator builder in lighten/build.ts; the server only calls these) ------------------
+ *   lightenSourceFromReport(job: { id, name, material }, report: GeometryReport): LightenSource | { error: string }
+ *       plain-words error for: not a plate, can't-machine / unreadable, polycarbonate
+ *   plateBuildRequest(result: PlateLightenResult): BuildRequest            kind "plate_cut"
+ *   tubeBuildRequest(spec: TubeSpec, result: TubeResult): BuildRequest     kind "tube"; outerRadius chosen here
+ */
+
 /**
  * Where a generated job came from (DB column cnc_jobs.origin, JSON). null for normal uploads.
  * Stored so the result page and spec sheet can say "lightened from <job>" / print the tube flip order, and so the
