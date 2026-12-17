@@ -128,11 +128,12 @@ export function boreHole(env: OpEnv, c: Pt, dia: number, zBottom: number, helixO
 
 /**
  * A shallow mark where a hole too small for the bit should be drilled by hand: a tiny helix 0.03 in deep, at the
- * ramp angle like everything else.
+ * ramp angle like everything else. The helix radius is 0.004, so the dimple is 0.133 wide: the size of the bit plus a hair,
+ * a "tool-sized mark" for the independent simulator.
  */
 export function spotMark(env: OpEnv, c: Pt): void {
   const { b, mat } = env;
-  const rho = 0.01;
+  const rho = 0.004;
   const real = Math.min(0, b.hm.surfaceUnderDisc(c[0], c[1], rho));
   const z0 = real;
   b.travelTo(c[0] + rho, c[1]);
