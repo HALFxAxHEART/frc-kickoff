@@ -7,7 +7,7 @@ Goal: a student uploads a STEP file on the kickoff site and gets back, with no F
 4. a printable spec sheet (PDF),
 5. a ready-to-run G-code file for the Onefinity.
 
-Decided with Michel 2026-12-16. Status: **plan approved, nothing built yet.**
+Decided with Michel 2026-12-16. Status: **building (phases 1-3 in parallel), started 2026-12-16.**
 
 ## Fixed inputs (from Michel)
 - Machine: Onefinity **Foreman 48x48**, **Redline** controller, **80 mm spindle**. No tool changer.
@@ -40,7 +40,7 @@ Router fits (bearing bore, hex, MAXSpline) are blank in the standards: tool ship
 ## Architecture
 - `apps/geometry` (new, **Python** — the only exception to the TS rule, because nothing in TS reads STEP reliably):
   CadQuery/OCP. STEP -> classify (plate / tube / not machinable), extract outline, holes, pockets with depths,
-  measure corner radii and wall widths, render PNGs. Small HTTP API, internal only.
+  measure corner radii and wall widths, render PNGs. Runs as a file-queue worker with no network (see build log).
 - `packages/shared/src/cnc/` (TS): rules, materials + feeds/speeds table, CAM (profile w/ tabs, helical holes,
   pocket clearing, ramp entries, climb/conventional per material), Redline G-code post, toolpath preview SVG.
 - `apps/server`: tRPC routes (upload, job status, download), Postgres tables (jobs, files, retention), daily cleanup.
@@ -55,9 +55,23 @@ Router fits (bearing bore, hex, MAXSpline) are blank in the standards: tool ship
 5. **Michel's machine test** — air cut, then scrap cut of the test coupon and one real plate. Only after this is it "done".
 Later: tube-jig mode polish, nesting several parts on one sheet.
 
+## Build log
+- [x] Contracts: `packages/shared/src/cnc/report.ts` (Zod) = `apps/geometry/cnc_geometry/report.py` (Pydantic),
+      shared fixture JSONs checked by both test suites. CAM entry points in `types.ts`.
+- [x] Facts researched (sources in code comments + spec sheet): Redline = RealTime CNC RTS-X controller
+      (not Buildbotics). Supported: G0-G4, G17-19, G20/21, G53, G54-59, G90/91, G92, M0/2/3/5/7/8/9/30.
+      NOT supported: G40-43, G64, G94, canned cycles -> CAM does its own tool-radius offsets; arcs are G2/G3
+      with incremental IJ; helixes split into half circles; parenthesis comments only; `.ngc`; `%` first/last.
+      M3 S<rpm> drives the Redline VFD and the controller waits for speed (no dwell). Max 24,000 rpm.
+      80 mm Onefinity spindle = air-cooled 1.5 kW or 2.2 kW, ER20. Feeds: conservative, from the Amana
+      O-flute charts, SpeTool's aluminum Q&A and Onefinity forum reports — **verify on scrap**.
+- [x] Sandbox decision: the STEP parser runs as a separate worker container with **no network**, read-only
+      filesystem, no capabilities; it talks to the server only through a shared queue folder.
+- [ ] Phase 1 geometry · [ ] Phase 2 CAM · [ ] Phase 3 web + PDF · [ ] Phase 4 deploy · [ ] Phase 5 machine test (Michel)
+
 ## Open items
-- Redline G-code dialect details (arcs, M7/M8 pins) — verify from Onefinity docs before phase 2.
-- Spindle RPM range of the 80 mm spindle — verify before writing the feeds table.
+- Which 80 mm spindle (1.5 kW / 2.2 kW): check the VFD label; doesn't change the feeds (both cap at 24,000 rpm).
+- Vac/air relays on the Redline outputs (M7 = output 0, M8 = output 1) still to be wired.
 
 ## Must run without Michel (added 2026-12-16, his requirement)
 "Once it is made I want it to always work without me." So, as part of phase 4 and checked in review:
