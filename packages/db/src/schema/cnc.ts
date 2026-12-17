@@ -26,6 +26,12 @@ export const cncJobs = pgTable(
     /** stock, program file names + stats, preview drawing data. No G-code text. */
     camSummary: jsonb("cam_summary"),
     keepForever: boolean("keep_forever").notNull().default(false),
+    /** how many times the pipeline started this job; a job that crashes the server 3 times is failed for good */
+    attempts: integer("attempts").notNull().default(0),
+    /** hash of the fit offsets + speed scales the finished job was made with (same file + material + key = reuse the job) */
+    settingsKey: text("settings_key"),
+    /** input.step was deleted early (failed / unreadable jobs keep it only 7 days) */
+    inputDeleted: boolean("input_deleted").notNull().default(false),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
