@@ -337,7 +337,7 @@ function checkTube(report: GeometryReport, material: MaterialId, spot: boolean, 
   }
   if (tube.faces.length > 1) {
     const names = tube.faces.map((fc) => fc.face).join(", ");
-    out.push(f("tube_multi_face", "info", `Features on ${tube.faces.length} faces (${names}). The G-code has one program per face; flip the tube between them and re-zero Z on top.`, null, S3));
+    out.push(f("tube_multi_face", "info", `Features on ${tube.faces.length} faces (${names}). The G-code has one program per face; flip the tube between them (zero stays on the tube board, no re-zero).`, null, S3));
   }
   for (const face of tube.faces) {
     const scope: FeatureScope = { features: face.features, prefix: `${face.face} face: `, thickness: tube.wall };

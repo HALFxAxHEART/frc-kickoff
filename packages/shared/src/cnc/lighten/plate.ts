@@ -75,7 +75,8 @@ const MIN_INSCRIBED_DIAMETER = 0.25;
 /** Blind pocket floor minimum (rules.ts FLOOR_MIN). */
 const FLOOR_MIN = 0.03;
 /** Floor a default blind pocket leaves in 1/4 in and thicker plate (research-patterns.md section 2, Penn 135). */
-const DEFAULT_FLOOR = 0.0625;
+/** floor left by a blind pocket when a student picks one */
+export const DEFAULT_FLOOR = 0.0625;
 /** Longest rib before a buckling warning (research: Euler, 2-4 in unsupported in 1/8 in plate). */
 const RIB_WARN_LENGTH = 4;
 /** Measured minimums may undershoot the limit by this much before they are an error (tessellation 1e-4 + clipper 1e-6). */
@@ -107,9 +108,10 @@ const isRibPattern = (p: PlatePattern): p is RibPattern => p !== "circles" && p 
  *   radial   cellSize = ring spacing 1.5 in, cellSize2 = 6 spokes (research: 3-6)
  *   circles  cellSize = diameter 0.625 in (>= 0.5), cellSize2 = pitch 0.875 in (web 0.25)
  *   slots    cellSize = width 0.375 in (>= 0.375), cellSize2 = length 1.5 in
- * 1/4 in plate or thicker defaults to a blind pocket leaving a 0.0625 floor (Penn 135); 1/8 and thinner are through only.
+ * Every thickness defaults to THROUGH cuts (profiled with tabs, slugs drop out): clearing blind pockets with the 1/8 in
+ * bit took ~15 h on the 5090 plate. Blind pockets (0.0625 floor) stay available as an option on 1/4 in and thicker.
  */
-export const defaultPlateParams: DefaultPlateParams = (source, pattern = "truss") => {
+export const defaultPlateParams: DefaultPlateParams = (_source, pattern = "truss") => {
   const cells: Record<PlatePattern, [number, number]> = {
     truss: [3.5, 0],
     isogrid: [1.5, 0],
@@ -119,7 +121,6 @@ export const defaultPlateParams: DefaultPlateParams = (source, pattern = "truss"
     slots: [0.375, 1.5],
   };
   const [cellSize, cellSize2] = cells[pattern];
-  const blind = source.thickness >= 0.24;
   return {
     pattern,
     ribWidth: 0.2,
@@ -131,7 +132,7 @@ export const defaultPlateParams: DefaultPlateParams = (source, pattern = "truss"
     cellSize2,
     angleDeg: 0,
     offset: [0, 0],
-    depth: blind ? { kind: "pocket", depth: round4(source.thickness - DEFAULT_FLOOR) } : { kind: "through" },
+    depth: { kind: "through" },
     keepOuts: [],
   };
 };
@@ -147,7 +148,7 @@ const lap = (name: string, t0: number): number => {
 /** Polyline rings of the pockets of the last rib-pattern build (before the arc fit), for the arc-fit proof. */
 export const lastRings: { rings: Poly[] } = { rings: [] };
 
-const round4 = (x: number): number => Math.round(x * 10000) / 10000;
+
 
 /* ------------------------------------------------------------------------------------------------------------------
  * Regions

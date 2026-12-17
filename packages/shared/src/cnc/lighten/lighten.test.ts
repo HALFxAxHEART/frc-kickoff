@@ -67,7 +67,7 @@ describe("plate generator", () => {
     expect(errors(buildPlatePockets({ ...src, material: "polycarbonate" }, params, autoLayout(src, params)))).toEqual(["polycarbonate"]);
     const thick = { ...src, thickness: 0.25 };
     const blind = defaultPlateParams(thick, "truss");
-    expect(blind.depth).toEqual({ kind: "pocket", depth: 0.1875 });
+    expect(blind.depth).toEqual({ kind: "through" }); // through is the default at every thickness (blind clearing took ~15 h)
     expect(errors(buildPlatePockets(thick, { ...blind, depth: { kind: "pocket", depth: 0.24 } }, autoLayout(thick, blind)))).toContain("floor_thin");
     const sixteenth = { ...src, thickness: 0.0625 };
     const p16 = { ...defaultPlateParams(sixteenth, "truss"), depth: { kind: "pocket" as const, depth: 0.03 } };

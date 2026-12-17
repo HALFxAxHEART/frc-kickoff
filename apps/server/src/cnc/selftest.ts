@@ -204,7 +204,8 @@ export async function runSelftest(opts: { dir?: string; geometry?: GeometryOptio
     async () => {
       const source = generators.lightenSourceFromReport({ id: "selftest", name: "selftest", material: "al6061" }, sourceReport);
       if ("error" in source) return `source refused: ${source.error}`;
-      const params = generators.defaultPlateParams(source, "truss");
+      // Pinned to a blind 0.1875 pocket (the captured expected file, and it keeps blind pockets covered); defaults are through now.
+      const params = { ...generators.defaultPlateParams(source, "truss"), depth: { kind: "pocket" as const, depth: 0.1875 } };
       const result = generators.buildPlatePockets(source, params, generators.autoLayout(source, params));
       const bad = result.issues.find((i) => i.severity === "error");
       if (bad) return `generator refused: ${bad.message}`;

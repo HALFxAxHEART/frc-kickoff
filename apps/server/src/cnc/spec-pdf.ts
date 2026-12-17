@@ -449,7 +449,7 @@ export async function buildSpecPdf(input: SpecInput): Promise<Uint8Array> {
       sheet.y -= 4;
     });
     if (cam.programs.length > 1) {
-      sheet.para("Flip the tube between programs as the notes say. Re-probe zero after every flip.", { size: 10, font: bold });
+      sheet.para("Flip the tube between programs as the notes say. Do not re-zero after a flip: Z0 stays on the tube board.", { size: 10, font: bold });
     }
 
     sheet.heading("Feeds and speeds used");
