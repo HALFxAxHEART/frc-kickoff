@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkPart, checkPartWith } from "./rules";
+import { checkPart, checkPartWith, cornerLeftDepth } from "./rules";
 import { reportSchema } from "./report";
 import type { Cutout, GeometryReport, Pocket } from "./report";
 import { hole, plateReport, rectLoop, tubeReport } from "./testFactory";
@@ -71,6 +71,20 @@ describe("inside corners", () => {
     expect(codes(checkPart(plateReport({ cutouts: [mk("hex")], corners: [corner(0, "c1")] }), "al6061"))).toEqual(["router_fit_corners"]);
     expect(codes(checkPart(plateReport({ cutouts: [mk("spline")], corners: [corner(0, "c1")] }), "al6061"))).toEqual(["router_fit_corners"]);
     expect(codes(checkPart(plateReport({ cutouts: [mk("rect")], corners: [corner(0, "c1")] }), "al6061"))).toEqual(["inside_corner_too_sharp"]);
+  });
+  test("sharp corner by void angle: 90 error, 135 info (~0.005 in), 165 nothing", () => {
+    const at = (angleDeg: number) => ({ featureId: "outline", at: [1, 1] as [number, number], radius: 0, angleDeg });
+    expect(codes(checkPart(plateReport({ corners: [at(90)] }), "al6061"))).toEqual(["inside_corner_too_sharp"]);
+    expect(codes(checkPart(plateReport({ corners: [at(100)] }), "al6061"))).toEqual(["inside_corner_too_sharp"]);
+    const r135 = checkPart(plateReport({ corners: [at(135)] }), "al6061");
+    expect(codes(r135)).toEqual(["inside_corner_rounded"]);
+    expect(r135.verdict).toBe("pass");
+    expect(r135.findings[0]!.message).toContain("0.005");
+    expect(cornerLeftDepth(135)).toBeCloseTo(0.00515, 4);
+    expect(codes(checkPart(plateReport({ corners: [at(165)] }), "al6061"))).toEqual([]);
+  });
+  test("radius 0.07 still warns at any angle", () => {
+    expect(codes(checkPart(plateReport({ corners: [{ featureId: "outline", at: [1, 1], radius: 0.07, angleDeg: 150 }] }), "al6061"))).toEqual(["inside_corner_small"]);
   });
   test("several corners in one feature give one finding", () => {
     const r = checkPart(plateReport({ corners: [corner(0), corner(0), corner(0.01)] }), "al6061");

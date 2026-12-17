@@ -128,33 +128,62 @@ function checkHoles(scope: FeatureScope, spot: boolean, out: Finding[]): void {
   }
 }
 
+/** A sharp corner with a void angle above this still lets a mating part seat (the bit leaves < ~0.01 in). Lead's rule. */
+const SQUARE_CORNER_MAX_ANGLE = 100;
+/** Material the bit leaves at a sharp corner is e = r (1 / sin(a/2) - 1); below this it is not worth mentioning. */
+const ROUNDING_INFO_MIN = 0.003;
+
+/** Depth of material left in a sharp corner of void angle `angleDeg` by a bit of radius `TOOL.radius`. */
+export function cornerLeftDepth(angleDeg: number): number {
+  return TOOL.radius * (1 / Math.sin((angleDeg * Math.PI) / 360) - 1);
+}
+
 function checkCorners(scope: FeatureScope, out: Finding[]): void {
-  type Group = { id: string; worst: number; at: Point2; count: number };
+  type Worst = { count: number; radius: number; at: Point2; e: number };
+  type Group = { error?: Worst; rounded?: Worst; small?: Worst };
   const groups = new Map<string, Group>();
-  for (const c of scope.features.insideCorners) {
-    const g = groups.get(c.featureId);
-    if (!g) groups.set(c.featureId, { id: c.featureId, worst: c.radius, at: c.at, count: 1 });
+  const bump = (g: Group, key: keyof Group, radius: number, at: Point2, e: number): void => {
+    const cur = g[key];
+    if (!cur) g[key] = { count: 1, radius, at, e };
     else {
-      g.count++;
-      if (c.radius < g.worst) {
-        g.worst = c.radius;
-        g.at = c.at;
+      cur.count++;
+      if (radius < cur.radius || e > cur.e) {
+        cur.radius = Math.min(cur.radius, radius);
+        if (e >= cur.e) {
+          cur.e = e;
+          cur.at = at;
+        }
       }
     }
-  }
-  for (const g of groups.values()) {
-    const cut = cutoutById(scope.features, g.id);
-    const router = cut && (cut.hint === "hex" || cut.hint === "rounded_hex" || cut.hint === "spline");
-    const what = g.id === "outline" ? "the outline" : g.id;
-    const many = g.count > 1 ? ` (${g.count} corners, smallest shown)` : "";
-    if (g.worst < TOOL.radius - 1e-6) {
-      if (router) {
-        out.push(f("router_fit_corners", "info", `${scope.prefix}${what}: corners come out R${TOOL.radius} (the bit radius). Check the fit on the test coupon.`, null, S2, g.at, g.id));
-      } else {
-        out.push(f("inside_corner_too_sharp", "error", `${scope.prefix}Inside corner in ${what} has radius ${n3(g.worst)} in${many}. The 1/8 in bit leaves R${TOOL.radius} at least, so this can't be cut as drawn.`, "Fillet it to at least 0.10 in. If a square part has to fit in the corner, add a dog-bone relief instead.", S4, g.at, g.id));
+  };
+  for (const c of scope.features.insideCorners) {
+    const g = groups.get(c.featureId) ?? {};
+    groups.set(c.featureId, g);
+    if (c.radius < TOOL.radius - 1e-6) {
+      if (c.angleDeg <= SQUARE_CORNER_MAX_ANGLE) bump(g, "error", c.radius, c.at, 0);
+      else {
+        const e = cornerLeftDepth(c.angleDeg);
+        if (e >= ROUNDING_INFO_MIN) bump(g, "rounded", c.radius, c.at, e);
       }
-    } else if (g.worst < 0.1 - 1e-6) {
-      out.push(f("inside_corner_small", "warning", `${scope.prefix}Inside corner in ${what} has radius ${n3(g.worst)} in${many}. The standard is 0.10 in or more (the bit's own radius, ${TOOL.radius}, is the hard limit).`, "Fillet it to 0.10 in or more: stronger and faster to cut.", S4, g.at, g.id));
+    } else if (c.radius < 0.1 - 1e-6) bump(g, "small", c.radius, c.at, 0);
+  }
+  for (const [id, g] of groups) {
+    const cut = cutoutById(scope.features, id);
+    const router = cut && (cut.hint === "hex" || cut.hint === "rounded_hex" || cut.hint === "spline");
+    const what = id === "outline" ? "the outline" : id;
+    const many = (n: number): string => (n > 1 ? ` (${n} corners, worst shown)` : "");
+    if (g.error) {
+      if (router) {
+        out.push(f("router_fit_corners", "info", `${scope.prefix}${what}: corners come out R${TOOL.radius} (the bit radius). Check the fit on the test coupon.`, null, S2, g.error.at, id));
+      } else {
+        out.push(f("inside_corner_too_sharp", "error", `${scope.prefix}Inside corner in ${what} has radius ${n3(g.error.radius)} in${many(g.error.count)}. The 1/8 in bit leaves R${TOOL.radius} at least, so this can't be cut as drawn.`, "Fillet it to at least 0.10 in. If a square part has to fit in the corner, add a dog-bone relief instead.", S4, g.error.at, id));
+      }
+    }
+    if (g.rounded && !router) {
+      out.push(f("inside_corner_rounded", "info", `${scope.prefix}Corner in ${what} comes out slightly rounded (leaves about ${g.rounded.e.toFixed(3)} in)${many(g.rounded.count)}.`, null, S4, g.rounded.at, id));
+    }
+    if (g.small) {
+      out.push(f("inside_corner_small", "warning", `${scope.prefix}Inside corner in ${what} has radius ${n3(g.small.radius)} in${many(g.small.count)}. The standard is 0.10 in or more (the bit's own radius, ${TOOL.radius}, is the hard limit).`, "Fillet it to 0.10 in or more: stronger and faster to cut.", S4, g.small.at, id));
     }
   }
 }
