@@ -54,7 +54,7 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     // below Amana's 35-70 ipm because the bit is the weak link (four bits broken at 100 ipm, forum).
     feed: 24,
     rampFeed: 12, // DERIVED: half the cut feed (forum: 10 ipm plunge with 20 ipm cut)
-    doc: 0.02, // forum 0.020; SpeTool Q&A 0.010 for a 1/8 bit (we sit between them)
+    doc: 0.02, // the forum number (0.020 on a less rigid machine); SpeTool Q&A says 0.010 for a 1/8 bit, half of ours
     stepover: 0.04, // DERIVED: ~30% of the bit
     rampAngleDeg: 2, // DERIVED (research C3: no published ramp angle)
     climb: true, // DERIVED (research C1: no source)

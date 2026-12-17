@@ -119,8 +119,9 @@ export const TABS = {
   minCount: 4,
   /** one tab per this many inches of perimeter (at least minCount). */
   perimeterPerTab: 6,
-  /** length of the G1 ramp up and down on each side of a tab. DERIVED: 0.1 in climbs 0.04 in = 22 degrees, gentle for 1/8 bit. */
+  /**
+   * Length of the G1 ramp UP onto a tab (the bit rises, so it only has to clear the tab). DERIVED: 0.1 in climbs 0.04 in.
+   * The way DOWN off a tab runs at the material ramp angle and is rise / tan(angle) long (ops.ts tabShapeFor, review M2).
+   */
   rampLength: 0.1,
-  /** keep tabs out of the first this-many inches of a profile (the ramp-in zone) beyond the ramp itself. DERIVED. */
-  entryMargin: 0.15,
 } as const;
