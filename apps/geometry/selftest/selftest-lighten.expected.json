@@ -1,10 +1,10 @@
 {
- "cutCount": 12,
+ "cutCount": 4,
  "holeCount": 6,
  "programs": [
   "plate"
  ],
  "minZ": -0.262,
- "volume": 4.6074,
+ "volume": 4.7371,
  "verdict": "pass"
 }
