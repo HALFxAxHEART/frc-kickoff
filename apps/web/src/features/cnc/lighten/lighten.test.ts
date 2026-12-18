@@ -2,6 +2,10 @@ import { describe, expect, test } from "bun:test";
 import type { RibGraph } from "@frckickoff/shared";
 import { commit, commitDrag, newHistory, redo, replace, undo, UNDO_LIMIT } from "./history";
 import { addRib, deleteNode, deleteRib, moveNode, nearestOnSegment, nextId, nudgeNode, rectKeepOut, splitRib, addKeepOut } from "./layoutEdit";
+import { platePatternSchema, vendorTubeFaces, VENDOR_TUBES, defaultTubeSpec, type Loop, type TextItem, type TubeFaceSpec } from "@frckickoff/shared";
+import { PATTERNS, patternInfo } from "./patterns";
+import { issuesForText, newText, withMode } from "./TextEditor";
+import { findTextSpot, insideLoops } from "./textSpot";
 import { copyFaceToAll, faceVisible, moveClamp, project, snapOddInch } from "./tubeEdit";
 
 const g: RibGraph = {
@@ -116,5 +120,57 @@ describe("tube helpers", () => {
     const b = project([3, 1, 1], 360, 5, 1);
     expect(b.x).toBeCloseTo(a.x, 9);
     expect(b.y).toBeCloseTo(a.y, 9);
+  });
+});
+
+describe("phase 7 pickers and text", () => {
+  test("every plate pattern is in the picker, chevrons are the slow one", () => {
+    expect(PATTERNS.map((p) => p.id).sort()).toEqual([...platePatternSchema.options].sort());
+    expect(PATTERNS.filter((p) => p.slow).map((p) => p.id)).toEqual(["chevrons"]);
+    expect(patternInfo("alt_triangles").size.cell2Min).toBe(0);
+  });
+  test("every vendor preset fills four faces and lists what is unverified", () => {
+    const spec = defaultTubeSpec("2x1", 30);
+    for (const v of VENDOR_TUBES) {
+      expect(vendorTubeFaces(v.id, spec).length).toBe(4);
+      expect(v.measured || v.unverified.length > 0).toBe(true);
+    }
+  });
+  test("mode switch lifts the height to the minimum", () => {
+    const t = newText([1, 1], "engraved");
+    expect(withMode(t, "through").height).toBeGreaterThanOrEqual(0.85);
+    expect(withMode({ ...t, height: 2 }, "through").height).toBe(2);
+  });
+  test("issues are matched to their text by number", () => {
+    const issues = [
+      { code: "text_blocked", severity: "error" as const, message: 'text 2 ("AB"): outside', at: null },
+      { code: "text_small", severity: "error" as const, message: 'text 1 ("X"): small', at: null },
+    ];
+    expect(issuesForText(issues, 1).map((i) => i.code)).toEqual(["text_blocked"]);
+  });
+  test("copy to all faces keeps each face's own text", () => {
+    const t: TextItem = newText([5, 1], "through");
+    const mk = (face: TubeFaceSpec["face"], texts?: TextItem[]): TubeFaceSpec => ({ face, pattern: { kind: "grid_holes", diameter: 0.201, rows: 1, every: 1 }, startOffset: 1, endOffset: 1, edgeMargin: 0.25, ...(texts ? { texts } : {}) });
+    const out = copyFaceToAll([mk("top", [t]), mk("bottom")], "top");
+    expect(out.find((f) => f.face === "bottom")?.texts).toBeUndefined();
+    expect(out.find((f) => f.face === "top")?.texts).toEqual([t]);
+  });
+  test("text spot lands inside the allowed area and avoids existing text", () => {
+    const sq = (x0: number, y0: number, x1: number, y1: number): Loop => ({
+      segments: [
+        { kind: "line", a: [x0, y0], b: [x1, y0] }, { kind: "line", a: [x1, y0], b: [x1, y1] },
+        { kind: "line", a: [x1, y1], b: [x0, y1] }, { kind: "line", a: [x0, y1], b: [x0, y0] },
+      ],
+      bbox: [x0, y0, x1, y1],
+    } as unknown as Loop);
+    const allowed = [sq(0, 0, 10, 4)];
+    const item = newText([0, 0], "engraved");
+    const a = findTextSpot(item, allowed, [], [5, 2]);
+    expect(a).not.toBeNull();
+    expect(insideLoops(a!, [[[0, 0], [10, 0], [10, 4], [0, 4]]])).toBe(true);
+    const b = findTextSpot(item, allowed, [{ ...item, at: a! }], [5, 2]);
+    expect(b).not.toBeNull();
+    expect(Math.abs(b![0] - a![0]) > 1 || Math.abs(b![1] - a![1]) > 0.5).toBe(true);
+    expect(findTextSpot(item, [sq(0, 0, 0.5, 0.5)], [], [0, 0])).toBeNull();
   });
 });

@@ -34,6 +34,11 @@ interface Props {
   onEdit: (layout: PlateLayout) => void;
   onKeepOut: (k: KeepOut) => void;
   onSelect: (s: Selection) => void;
+  /** a text handle is dragged (live, no undo step yet) / released (one undo step) */
+  onTextMove: (index: number, at: Point2) => void;
+  onTextEnd: () => void;
+  selectedText: number | null;
+  onTextSelect: (i: number | null) => void;
   /** pan target requested by clicking an issue */
   focus: { at: Point2; stamp: number } | null;
 }
@@ -41,6 +46,7 @@ interface Props {
 type Drag =
   | { kind: "node"; id: string }
   | { kind: "shape"; id: string; last: Point2 }
+  | { kind: "text"; index: number }
   | { kind: "pan"; startClient: [number, number]; startBox: ViewBox }
   | { kind: "rect"; from: Point2; to: Point2 };
 
@@ -169,11 +175,19 @@ export function PlateCanvas(p: Props) {
       drag.current = { kind: "shape", id, last: at };
       return;
     }
+    if (hit.startsWith("text:")) {
+      const index = Number(hit.slice(5));
+      p.onSelect(null);
+      p.onTextSelect(index);
+      drag.current = { kind: "text", index };
+      return;
+    }
     if (hit.startsWith("keep:")) {
       p.onSelect({ kind: "keep", index: Number(hit.slice(5)) });
       return;
     }
     p.onSelect(null);
+    p.onTextSelect(null);
     drag.current = { kind: "pan", startClient: [e.clientX, e.clientY], startBox: vb };
   }
 
@@ -199,6 +213,8 @@ export function PlateCanvas(p: Props) {
     } else if (d.kind === "shape" && shapes) {
       p.onLive({ kind: "shapes", shapes: moveShape(shapes, d.id, at[0] - d.last[0], at[1] - d.last[1]) });
       d.last = at;
+    } else if (d.kind === "text") {
+      p.onTextMove(d.index, [Math.round(at[0] * 100) / 100, Math.round(at[1] * 100) / 100]);
     } else if (d.kind === "pan") {
       const k = d.startBox.w / pxW;
       setVb({ ...d.startBox, x: d.startBox.x - (e.clientX - d.startClient[0]) * k, y: d.startBox.y - (e.clientY - d.startClient[1]) * k });
@@ -215,6 +231,7 @@ export function PlateCanvas(p: Props) {
     drag.current = null;
     if (!d) return;
     if (d.kind === "node" || d.kind === "shape") p.onDragEnd();
+    if (d.kind === "text") p.onTextEnd();
     if (d.kind === "rect") {
       const k = rectKeepOut(d.from, d.to);
       setRect(null);
@@ -268,6 +285,9 @@ export function PlateCanvas(p: Props) {
         {source.cutouts.length > 0 && <path d={loopsPath(frame, source.cutouts)} className="lt-cutout" strokeWidth={px(1.2)} />}
         {result && result.pockets.length > 0 && (
           <path d={loopsPath(frame, result.pockets)} className={result.depth === null ? "lt-pocket" : "lt-pocket lt-pocket-blind"} strokeWidth={px(1.2)} />
+        )}
+        {result?.textCuts && result.textCuts.length > 0 && (
+          <path d={loopsPath(frame, result.textCuts.flatMap((c) => [c.loop, ...c.islands]))} fillRule="evenodd" className={result.textCuts.some((c) => c.depth === null) ? "lt-pocket" : "lt-pocket lt-pocket-blind"} strokeWidth={px(1)} pointerEvents="none" />
         )}
         {source.holes.map((h) => (
           <circle key={h.id} cx={h.center[0]} cy={frame.top - h.center[1]} r={h.diameter / 2} className="lt-hole" strokeWidth={px(1.2)} />
@@ -323,6 +343,13 @@ export function PlateCanvas(p: Props) {
         )}
         {shapes?.map((s) => <ShapeView key={s.id} s={s} frame={frame} u={u} selected={selection?.kind === "shape" && selection.id === s.id} />)}
 
+        {(params.texts ?? []).map((t, i) => (
+          <g key={`text${i}`} data-hit={`text:${i}`} className="lt-node lt-texthandle">
+            <circle cx={t.at[0]} cy={frame.top - t.at[1]} r={px(16)} fill="transparent" />
+            <rect x={t.at[0] - px(6)} y={frame.top - t.at[1] - px(6)} width={px(12)} height={px(12)} fill="#ffd166" stroke={p.selectedText === i ? "#ffffff" : "#0b0f12"} strokeWidth={px(p.selectedText === i ? 2.5 : 1.5)} />
+            <text x={t.at[0] + px(10)} y={frame.top - t.at[1] - px(8)} fontSize={px(11)} fill="#ffd166" stroke="#0b0f12" strokeWidth={px(3)} paintOrder="stroke" pointerEvents="none">T{i + 1}</text>
+          </g>
+        ))}
         {(result?.issues ?? []).map((i, idx) =>
           i.at ? (
             <g key={`${i.code}-${idx}`} transform={`translate(${i.at[0]} ${frame.top - i.at[1]})`} className="lt-marker" pointerEvents="none">

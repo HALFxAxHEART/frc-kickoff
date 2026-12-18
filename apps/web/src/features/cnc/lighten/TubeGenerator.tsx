@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { buildTube, defaultClampX, defaultTubeSpec, type TubeFaceSpec, type TubePattern, type TubeSpec } from "@frckickoff/shared";
+import { buildTube, defaultClampX, defaultTubeSpec, VENDOR_TUBES, vendorTube, vendorTubeFaces, type TextItem, type TubeFaceSpec, type TubePattern, type TubeSpec, type VendorTubeId } from "@frckickoff/shared";
 import type { TubeFaceName } from "@frckickoff/shared";
 import { useTRPC } from "../../../lib/trpc";
 import { friendlyError } from "../errors";
@@ -9,8 +9,9 @@ import { rememberJob } from "../myJobs";
 import { Field } from "./Field";
 import { IssueList, StatsPanel } from "./IssueList";
 import { CrossSection, FACE_LABEL, TubeIso, TubeStrip } from "./TubeViews";
-import { FACE_ORDER, copyFaceToAll, moveClamp, snapOddInch } from "./tubeEdit";
+import { FACE_ORDER, faceWidthOf, copyFaceToAll, moveClamp, snapOddInch } from "./tubeEdit";
 import { useFrameValue } from "./useFrameValue";
+import { TextEditor } from "./TextEditor";
 
 type Size = "2x1" | "1x1" | "custom";
 const PATTERN_LABEL: Record<TubePattern["kind"], string> = {
@@ -36,7 +37,7 @@ function defaultPattern(kind: TubePattern["kind"]): TubePattern {
     case "diamonds": case "x_truss": case "chevrons": case "double_triangles": return { kind, rib: 0.2, fillet: 0.125, pitch: 1.5 };
     case "nested_triangles": return { kind, rib: 0.2, fillet: 0.125, pitch: 3 };
     case "stagger_circles": return { kind, diameter: 0.5, pitch: 1 };
-    case "bore_grid": return { kind, boreDiameter: 1.125, borePitch: 2, holeDiameter: 0.201, rows: 3 };
+    case "bore_grid": return { kind, boreDiameter: 1.125, borePitch: 2, holeDiameter: 0.201, rows: 2 };
   }
 }
 
@@ -65,12 +66,35 @@ function PatternFields({ pattern, onChange, prefix }: { pattern: TubePattern; on
           <Field label={`${prefix} spacing, start to start`} unit="in" value={pattern.pitch} min={0.5} max={36} step={0.05} onChange={(v) => onChange({ ...pattern, pitch: v })} />
         </>
       );
-    case "triangles":
+    case "stagger_circles":
       return (
         <>
-          <Field label={`${prefix} rib between triangles`} unit="in" value={pattern.rib} min={0.14} max={1} step={0.01} onChange={(v) => onChange({ ...pattern, rib: v })} hint="Never below 0.14 in." />
+          <Field label={`${prefix} hole size`} unit="in" value={pattern.diameter} min={0.14} max={2} step={0.01} onChange={(v) => onChange({ ...pattern, diameter: v })} hint="Two rows, alternating either side of the centreline." />
+          <Field label={`${prefix} spacing along the tube`} unit="in" value={pattern.pitch} min={0.25} max={24} step={0.05} onChange={(v) => onChange({ ...pattern, pitch: v })} />
+        </>
+      );
+    case "bore_grid":
+      return (
+        <>
+          <Field label={`${prefix} bearing bore`} unit="in" value={pattern.boreDiameter} min={0.5} max={1.5} step={0.005} onChange={(v) => onChange({ ...pattern, boreDiameter: v })} hint="1.125 is the FR8 bearing bore. It does not fit a 1 in face; use bolt holes there." />
+          <Field label={`${prefix} bore spacing`} unit="in" value={pattern.borePitch} min={0.5} max={12} step={0.05} onChange={(v) => onChange({ ...pattern, borePitch: v })} />
+          <Field label={`${prefix} bolt hole size`} unit="in" value={pattern.holeDiameter} min={0.14} max={0.3} step={0.005} onChange={(v) => onChange({ ...pattern, holeDiameter: v })} />
+          <Field label={`${prefix} rows of bolt holes`} value={pattern.rows} min={1} max={3} step={1} onChange={(v) => onChange({ ...pattern, rows: Math.round(v) })} />
+        </>
+      );
+    case "triangles":
+    case "diamonds":
+    case "x_truss":
+    case "chevrons":
+    case "double_triangles":
+    case "nested_triangles":
+      return (
+        <>
+          {pattern.kind === "chevrons" && <p className="muted cnc-small">Chevrons are the slowest pattern; the picture may lag a moment.</p>}
+          {pattern.kind === "nested_triangles" && pattern.pitch < 3.5 && <p className="lt-warn cnc-small" role="alert">Under about 3.5 in the inner pieces get narrower than the 1/8 in bit and drop out. Use 3.5 in or more.</p>}
+          <Field label={`${prefix} rib between pockets`} unit="in" value={pattern.rib} min={0.14} max={1} step={0.01} onChange={(v) => onChange({ ...pattern, rib: v })} hint="Never below 0.14 in." />
           <Field label={`${prefix} corner fillet`} unit="in" value={pattern.fillet} min={0.1} max={1} step={0.005} onChange={(v) => onChange({ ...pattern, fillet: v })} hint="Never below 0.10 in." />
-          <Field label={`${prefix} triangle spacing`} unit="in" value={pattern.pitch} min={0.5} max={24} step={0.05} onChange={(v) => onChange({ ...pattern, pitch: v })} />
+          <Field label={`${prefix} ${pattern.kind === "triangles" || pattern.kind === "double_triangles" || pattern.kind === "nested_triangles" ? "triangle" : "bay"} length`} unit="in" value={pattern.pitch} min={0.5} max={24} step={0.05} onChange={(v) => onChange({ ...pattern, pitch: v })} />
         </>
       );
   }
@@ -118,7 +142,7 @@ export function TubeGenerator() {
       return;
     }
     const donor: TubeFaceSpec | undefined = spec.faces.find((f) => f.face === active) ?? spec.faces[0];
-    const fresh: TubeFaceSpec = donor ? { ...donor, face } : { face, pattern: defaultPattern("grid_holes"), startOffset: 1, endOffset: 1, edgeMargin: 0.25 };
+    const fresh: TubeFaceSpec = donor ? { ...donor, texts: undefined, face } : { face, pattern: defaultPattern("grid_holes"), startOffset: 1, endOffset: 1, edgeMargin: 0.25 };
     update({ ...spec, faces: [...spec.faces, fresh].sort((a, b) => FACE_ORDER.indexOf(a.face) - FACE_ORDER.indexOf(b.face)) });
     setActive(face);
   }
@@ -128,6 +152,26 @@ export function TubeGenerator() {
     if (!activeFace) return;
     update({ ...spec, faces: spec.faces.map((f) => (f.face === activeFace.face ? { ...f, ...patch } : f)) });
   }
+
+  const [selText, setSelText] = useState<{ face: TubeFaceName; index: number } | null>(null);
+  const [vendor, setVendor] = useState<VendorTubeId | "">("");
+  function moveText(face: TubeFaceName, index: number, at: [number, number]) {
+    setSpec((s) => ({ ...s, faces: s.faces.map((f) => (f.face === face ? { ...f, texts: (f.texts ?? []).map((t, k) => (k === index ? { ...t, at } : t)) } : f)) }));
+  }
+  function pickVendor(id: VendorTubeId | "") {
+    setVendor(id);
+    if (id === "") return;
+    // the vendor layout covers all four faces; texts already on a face stay
+    const faces = vendorTubeFaces(id, spec).map((f) => {
+      const old = spec.faces.find((o) => o.face === f.face);
+      return old?.texts ? { ...f, texts: old.texts } : f;
+    });
+    update({ ...spec, faces });
+    setActive(faces[0]?.face ?? "top");
+  }
+  const vendorInfo = vendor ? vendorTube(vendor) : null;
+  const faceTexts: TextItem[] = activeFace?.texts ?? [];
+  const faceTextIssues = (result?.issues ?? []).filter((i) => (i.code.startsWith("text_") || i.code === "floor_thin") && (!i.face || i.face === activeFace?.face));
 
   const submit = useMutation(
     trpc.cnc.tube.submit.mutationOptions({
@@ -160,8 +204,8 @@ export function TubeGenerator() {
         </section>
         <section className="card" aria-label="Unfolded faces">
           <h3 className="cnc-h2">Faces unfolded</h3>
-          <p className="muted cnc-small">Each strip is one face seen from outside. Yellow bands are the solid ends, red bands are where a clamp is (the spindle can't reach). Drag the red markers; they snap to odd whole inches.</p>
-          <TubeStrip spec={spec} result={result} onClamps={(c) => { clampsTouched.current = true; setSpec({ ...spec, clampX: c }); }} />
+          <p className="muted cnc-small">Each strip is one face seen from outside. Yellow bands are the solid ends. The grey triangles show where the side clamps go, for setup only: clamps press the tube's sides, so the whole top face is cut. Drag a marker to move a clamp; they snap to odd whole inches. Drag a yellow square to move a text.</p>
+          <TubeStrip spec={spec} result={result} onClamps={(c) => { clampsTouched.current = true; setSpec({ ...spec, clampX: c }); }} onTextMove={moveText} selectedText={selText} onTextSelect={(t) => { setSelText(t); if (t) setActive(t.face); }} />
           <div className="lt-clamp-row">
             <span className="muted cnc-small">Clamps at {spec.clampX.join(", ")} in from the start end.</span>
             <button type="button" disabled={spec.clampX.length >= 3} onClick={() => {
@@ -235,17 +279,40 @@ export function TubeGenerator() {
           </div>
           {activeFace && (
             <div role="tabpanel" aria-label={`${FACE_LABEL[activeFace.face]} face settings`}>
+              <label htmlFor="lt-vendor">Vendor tube preset</label>
+              <select id="lt-vendor" value={vendor} onChange={(e) => pickVendor(e.target.value as VendorTubeId | "")}>
+                <option value="">None (my own pattern)</option>
+                {VENDOR_TUBES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+              </select>
+              {vendorInfo && (
+                <div className="lt-vendor-note cnc-small" role="note">
+                  <p><strong>{vendorInfo.vendor}.</strong> Fills all four faces with the hole layout of this tube. {vendorInfo.measured ? "Measured from the vendor drawing." : "These numbers are NOT measured. Check a real tube before you cut:"}</p>
+                  <ul>{vendorInfo.unverified.map((u) => <li key={u}>Not confirmed: {u}</li>)}</ul>
+                </div>
+              )}
               <label htmlFor="lt-pat">Pattern</label>
               <select id="lt-pat" value={activeFace.pattern.kind} onChange={(e) => {
                 const k = e.target.value;
-                if (k === "grid_holes" || k === "circles" || k === "slots" || k === "triangles") patchFace({ pattern: defaultPattern(k) });
+                if (k in PATTERN_LABEL) patchFace({ pattern: defaultPattern(k as TubePattern["kind"]) });
               }}>
                 {(Object.keys(PATTERN_LABEL) as TubePattern["kind"][]).map((k) => <option key={k} value={k}>{PATTERN_LABEL[k]}</option>)}
               </select>
-              <PatternFields pattern={activeFace.pattern} prefix="" onChange={(pattern) => patchFace({ pattern })} />
+              <PatternFields pattern={activeFace.pattern} prefix="" onChange={(pattern) => { setVendor(""); patchFace({ pattern }); }} />
               <Field label="From the start end" unit="in" value={activeFace.startOffset} min={0} max={48} step={0.25} onChange={(v) => patchFace({ startOffset: v })} hint="Solid tube before the first feature (the end against the jig stop)." />
               <Field label="From the far end" unit="in" value={activeFace.endOffset} min={0} max={48} step={0.25} onChange={(v) => patchFace({ endOffset: v })} hint="Solid tube after the last feature." />
               <Field label="Edge margin" unit="in" value={activeFace.edgeMargin} min={0.125} max={1} step={0.005} onChange={(v) => patchFace({ edgeMargin: v })} hint="Clear distance from the rounded corners." />
+              <h4 className="lt-subh">Text on the {FACE_LABEL[activeFace.face].toLowerCase()} face</h4>
+              <p className="muted cnc-small">Engraved text is not available on tube faces yet (the machine program reader only handles cuts through the wall). Use "Cut through", or engrave a plate.</p>
+              <TextEditor
+                where={`tube-${activeFace.face}`}
+                texts={faceTexts}
+                onChange={(t) => patchFace({ texts: t.length > 0 ? t : undefined })}
+                issues={faceTextIssues}
+                defaultAt={[spec.length / 2, faceWidthOf(spec, activeFace.face) / 2]}
+               
+                selected={selText?.face === activeFace.face ? selText.index : null}
+                onSelect={(i) => setSelText(i === null ? null : { face: activeFace.face, index: i })}
+              />
               <button type="button" disabled={spec.faces.length < 2} onClick={() => update({ ...spec, faces: copyFaceToAll(spec.faces, activeFace.face) })}>Copy the {FACE_LABEL[activeFace.face].toLowerCase()} face settings to all faces</button>
             </div>
           )}

@@ -22,7 +22,9 @@ export function moveClamp(clamps: number[], index: number, x: number, length: nu
 export function copyFaceToAll(faces: TubeFaceSpec[], from: TubeFaceName): TubeFaceSpec[] {
   const src = faces.find((f) => f.face === from);
   if (!src) return faces;
-  return faces.map((f) => (f.face === from ? f : { ...src, face: f.face }));
+  // pattern and offsets are copied; each face keeps its own text
+  const { texts: _own, ...rest } = src;
+  return faces.map((f) => (f.face === from ? f : { ...rest, face: f.face, ...(f.texts ? { texts: f.texts } : {}) }));
 }
 
 export function faceWidthOf(spec: Pick<TubeSpec, "width" | "height">, face: TubeFaceName): number {

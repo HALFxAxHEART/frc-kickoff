@@ -127,3 +127,19 @@
   .lt-toolbar { gap: 6px; }
   .lt-delete { margin-left: 0; }
 }
+
+/* phase 7: text, vendor presets, warnings */
+.lt-warn { color: #ffb020; border-left: 3px solid #ffb020; padding: 4px 8px; margin: 6px 0; background: rgba(255,176,32,0.08); }
+.lt-texts { display: grid; gap: 10px; }
+.lt-text { border: 1px solid var(--cnc-line, #2c3a46); border-radius: 8px; padding: 8px 10px; display: grid; gap: 6px; min-width: 0; }
+.lt-text.is-on { border-color: #ffd166; }
+.lt-text legend { padding: 0 6px; font-weight: 600; }
+.lt-textprev { width: 100%; max-height: 90px; background: #12181d; border-radius: 6px; }
+.lt-textprev-empty { padding: 10px; text-align: center; }
+.lt-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lt-text-issue { margin: 0; padding: 4px 8px; border-left: 3px solid #9aa7b2; font-size: 0.85rem; }
+.lt-text-issue-error { border-color: #ff5d62; color: #ffb3b3; }
+.lt-text-issue-warning { border-color: #ffb020; }
+.lt-vendor-note { border: 1px solid #ffb020; border-radius: 6px; padding: 6px 10px; margin: 6px 0; background: rgba(255,176,32,0.06); }
+.lt-vendor-note ul { margin: 4px 0 0; padding-left: 18px; }
+.lt-subh { margin: 14px 0 4px; }

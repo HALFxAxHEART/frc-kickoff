@@ -38,7 +38,7 @@ export function CrossSection({ spec }: { spec: Pick<TubeSpec, "width" | "height"
 }
 
 /* -- the unfolded strip view with dimensions, end offsets, clamp gaps and draggable clamp markers -- */
-export function TubeStrip({ spec, result, onClamps }: { spec: TubeSpec; result: TubeResult | null; onClamps: (c: number[]) => void }) {
+export function TubeStrip({ spec, result, onClamps, onTextMove, selectedText, onTextSelect }: { spec: TubeSpec; result: TubeResult | null; onClamps: (c: number[]) => void; onTextMove: (face: TubeFaceName, index: number, at: [number, number]) => void; selectedText: { face: TubeFaceName; index: number } | null; onTextSelect: (s: { face: TubeFaceName; index: number } | null) => void }) {
   const faces = FACE_ORDER.filter((f) => spec.faces.some((x) => x.face === f));
   const L = spec.length;
   const probe = useSvgUnit(L + 2);
@@ -60,16 +60,19 @@ export function TubeStrip({ spec, result, onClamps }: { spec: TubeSpec; result: 
   }
   const vbH = y + u * 22;
   const drag = useRef<number | null>(null);
+  const textDrag = useRef<{ face: TubeFaceName; index: number; y0: number; h: number } | null>(null);
 
-  function toX(e: React.PointerEvent): number {
+  function toXY(e: React.PointerEvent): [number, number] {
     const el = ref.current;
     const m = el?.getScreenCTM();
-    if (!el || !m) return 0;
+    if (!el || !m) return [0, 0];
     const pt = el.createSVGPoint();
     pt.x = e.clientX;
     pt.y = e.clientY;
-    return pt.matrixTransform(m.inverse()).x - padL;
+    const q = pt.matrixTransform(m.inverse());
+    return [q.x - padL, q.y];
   }
+  const toX = (e: React.PointerEvent): number => toXY(e)[0];
 
   return (
     <svg
@@ -80,9 +83,15 @@ export function TubeStrip({ spec, result, onClamps }: { spec: TubeSpec; result: 
       aria-label="Unfolded view of the tube faces with the pattern, the end offsets and the clamp gaps"
       onPointerMove={(e) => {
         if (drag.current !== null) onClamps(moveClamp(spec.clampX, drag.current, toX(e), L));
+        const td = textDrag.current;
+        if (td) {
+          const [x, y] = toXY(e);
+          const r2 = (v: number) => Math.round(v * 100) / 100;
+          onTextMove(td.face, td.index, [r2(Math.min(L, Math.max(0, x))), r2(Math.min(td.h, Math.max(0, td.y0 + td.h - y)))]);
+        }
       }}
-      onPointerUp={() => (drag.current = null)}
-      onPointerCancel={() => (drag.current = null)}
+      onPointerUp={() => { drag.current = null; textDrag.current = null; }}
+      onPointerCancel={() => { drag.current = null; textDrag.current = null; }}
     >
       <g transform={`translate(${padL} 0)`}>
         {rows.map(({ face, y0, h }) => {
@@ -99,15 +108,22 @@ export function TubeStrip({ spec, result, onClamps }: { spec: TubeSpec; result: 
                 <circle key={i} cx={hole.center[0]} cy={yy(hole.center[1])} r={hole.diameter / 2} fill="#0d1216" stroke="#bfe7ff" strokeWidth={u} />
               ))}
               {feat && feat.loops.length > 0 && <path d={loopsPath({ top: y0 + h }, feat.loops).replace(/NaN/g, "0")} fill="#0d1216" stroke="#bfe7ff" strokeWidth={u} />}
+              {feat?.textCuts && feat.textCuts.length > 0 && (
+                <path d={loopsPath({ top: y0 + h }, feat.textCuts.flatMap((c) => [c.loop, ...c.islands])).replace(/NaN/g, "0")} fillRule="evenodd" fill="#0d1216" stroke="#bfe7ff" strokeWidth={u} pointerEvents="none" />
+              )}
+              {(fs.texts ?? []).map((t, i) => (
+                <g key={`t${i}`} className="lt-clamp" style={{ cursor: "grab" }} onPointerDown={(e) => { textDrag.current = { face, index: i, y0, h }; onTextSelect({ face, index: i }); ref.current?.setPointerCapture(e.pointerId); }}>
+                  <circle cx={t.at[0]} cy={yy(t.at[1])} r={u * 16} fill="transparent" />
+                  <rect x={t.at[0] - u * 6} y={yy(t.at[1]) - u * 6} width={u * 12} height={u * 12} fill="#ffd166" stroke={selectedText?.face === face && selectedText.index === i ? "#ffffff" : "#0b0f12"} strokeWidth={u * 2} />
+                  <text x={t.at[0] + u * 9} y={yy(t.at[1]) - u * 8} fontSize={u * 11} fill="#ffd166" pointerEvents="none">T{i + 1}</text>
+                </g>
+              ))}
               <text x={-u * 6} y={y0 + h / 2 + label / 3} fontSize={label} fill="#dbe6ee" textAnchor="end" fontWeight="700">{FACE_LABEL[face]}</text>
               <Dim x1={0} x2={from} y={y0 + h + rowGap * 0.45} u={u} text={`${fmt(fs.startOffset)} in`} />
               <Dim x1={to} x2={L} y={y0 + h + rowGap * 0.45} u={u} text={`${fmt(fs.endOffset)} in`} />
             </g>
           );
         })}
-        {(result?.clampGaps ?? []).map(([a, b], i) => (
-          <rect key={i} x={a} y={top0 - u * 6} width={Math.max(0, b - a)} height={y - top0 - rowGap + u * 6} fill="rgba(255,93,98,0.16)" stroke="#ff5d62" strokeWidth={u} strokeDasharray={`${u * 4} ${u * 3}`} pointerEvents="none" />
-        ))}
         {spec.clampX.map((x, i) => (
           <g
             key={i}
@@ -132,8 +148,8 @@ export function TubeStrip({ spec, result, onClamps }: { spec: TubeSpec; result: 
             }}
           >
             <rect x={-u * 16} y={-u * 20} width={u * 32} height={u * 40} fill="transparent" />
-            <path d={`M${-u * 9} ${-u * 14}H${u * 9}L0 ${u * 4}Z`} fill="#ff8a8a" stroke="#0b0f12" strokeWidth={u} />
-            <text y={-u * 18} fontSize={u * 11} textAnchor="middle" fill="#ffb3b3">{x}</text>
+            <path d={`M${-u * 9} ${-u * 14}H${u * 9}L0 ${u * 4}Z`} fill="#9fb7c9" stroke="#0b0f12" strokeWidth={u} />
+            <text y={-u * 18} fontSize={u * 11} textAnchor="middle" fill="#c9d8e4">{x}</text>
           </g>
         ))}
         <text x={0} y={u * 12} fontSize={u * 11} fill="#e8b84a">◀ START end (jig stop)</text>
@@ -209,6 +225,9 @@ export function TubeIso({ spec, result, yaw: turn }: { spec: TubeSpec; result: T
             ))}
             {feat?.loops.map((l, i) => (
               <polygon key={`l${i}`} points={poly(loopPoints(l))} fill="#0d1216" stroke="#bfe7ff" strokeWidth={unit * 0.8} />
+            ))}
+            {feat?.textCuts?.map((c, i) => (
+              <polygon key={`x${i}`} points={poly(loopPoints(c.loop))} fill="#0d1216" stroke="#bfe7ff" strokeWidth={unit * 0.6} />
             ))}
             <text x={P(faceToTube(spec, f, L / 2, faceWidthOf(spec, f) / 2)).x} y={P(faceToTube(spec, f, L / 2, faceWidthOf(spec, f) / 2)).y + unit * 4} fontSize={unit * 13} fill="#ffffff" opacity="0.6" textAnchor="middle" fontWeight="700" stroke="#0b1013" strokeWidth={unit * 3} paintOrder="stroke">{FACE_LABEL[f].toUpperCase()}</text>
           </g>

@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { autoLayout, buildPlatePockets, defaultPlateParams, LIGHTEN_MIN, type LightenIssue, type LightenSource, type PlateLayout, type PlateLightenParams, type PlatePattern } from "@frckickoff/shared";
+import { autoLayout, buildPlatePockets, defaultPlateParams, LIGHTEN_MIN, type LightenIssue, type LightenSource, type PlateLayout, type PlateLightenParams, type PlatePattern, type Point2, type TextItem } from "@frckickoff/shared";
 import { useTRPC } from "../../../lib/trpc";
 import { friendlyError } from "../errors";
 import { rememberJob } from "../myJobs";
 import { Field } from "./Field";
 import { IssueList, StatsPanel } from "./IssueList";
 import { PlateCanvas, type Mode, type Selection } from "./PlateCanvas";
-import { PATTERNS, PatternIcon, layoutChanging, patternInfo } from "./patterns";
+import { NESTED_MIN_SIDE, PATTERNS, PatternIcon, layoutChanging, patternInfo } from "./patterns";
+import { TextEditor } from "./TextEditor";
+import { findTextSpot } from "./textSpot";
 import { commit, commitDrag, newHistory, redo, replace, undo, type History } from "./history";
 import { NUDGE_BIG, NUDGE_SMALL, addKeepOut, deleteKeepOut, deleteNode, deleteRib, deleteShape, moveShape, nudgeNode, type KeepOut } from "./layoutEdit";
 import { useFrameValue } from "./useFrameValue";
@@ -40,7 +42,17 @@ export function LightenEditor({ source, initial }: { source: LightenSource; init
   const merge = useRef<{ key: string; t: number }>({ key: "", t: 0 });
   const doc = hist.present;
 
-  const { value: result, error: genError } = useFrameValue(doc, (d) => buildPlatePockets(source, d.params, d.layout));
+  // chevrons take about a second on a big plate, so while the pattern is chevrons the pockets wait for a pause
+  const slow = patternInfo(doc.params.pattern).slow === true;
+  const [settled, setSettled] = useState(doc);
+  useEffect(() => {
+    if (!slow) return;
+    const t = setTimeout(() => setSettled(doc), 350);
+    return () => clearTimeout(t);
+  }, [doc, slow]);
+  const genDoc = slow ? settled : doc;
+  const stale = slow && settled !== doc;
+  const { value: result, error: genError } = useFrameValue(genDoc, (d) => buildPlatePockets(source, d.params, d.layout));
   const info = patternInfo(doc.params.pattern);
 
   /* ---- edits ---- */
@@ -75,9 +87,19 @@ export function LightenEditor({ source, initial }: { source: LightenSource; init
     edit({ params, layout }, key);
   };
 
+  const [selText, setSelText] = useState<number | null>(null);
+  const texts = doc.params.texts ?? [];
+  const setTexts = (t: TextItem[]) => edit({ ...doc, params: { ...doc.params, texts: t } }, "texts");
+  const onTextMove = (index: number, at: Point2) =>
+    setHist((h) => {
+      dragStart.current ??= h.present;
+      return replace(h, { ...h.present, params: { ...h.present.params, texts: (h.present.params.texts ?? []).map((t, k) => (k === index ? { ...t, at } : t)) } });
+    });
+  const textIssues = (result?.issues ?? []).filter((i) => i.code.startsWith("text_") || i.code === "floor_thin");
+
   function pickPattern(p: PlatePattern) {
     if (p === doc.params.pattern) return;
-    const params = { ...defaultPlateParams(source, p), keepOuts: doc.params.keepOuts };
+    const params = { ...defaultPlateParams(source, p), keepOuts: doc.params.keepOuts, ...(doc.params.texts ? { texts: doc.params.texts } : {}) };
     setSelection(null);
     edit({ params, layout: autoLayout(source, params) });
   }
@@ -194,7 +216,12 @@ export function LightenEditor({ source, initial }: { source: LightenSource; init
           onEdit={(layout) => edit({ ...doc, layout })}
           onKeepOut={(k: KeepOut) => edit({ ...doc, params: { ...doc.params, keepOuts: addKeepOut(doc.params.keepOuts, k) } })}
           onSelect={setSelection}
+          onTextMove={onTextMove}
+          onTextEnd={onDragEnd}
+          selectedText={selText}
+          onTextSelect={setSelText}
         />
+        {stale && <p className="muted cnc-small" role="status">Chevrons are slow to draw. Updating…</p>}
         <ul className="lt-legend cnc-small">
           <li><span className="lt-sw lt-sw-pocket" />Cut away</li>
           <li><span className="lt-sw lt-sw-allowed" />Allowed region</li>
@@ -240,6 +267,9 @@ export function LightenEditor({ source, initial }: { source: LightenSource; init
           <Field label="Border" unit="in" value={p.border} min={LIGHTEN_MIN.border} max={2} step={0.01} onChange={(v) => setParams({ border: v }, "border")} />
           <Field label="Bolt boss" unit="in" value={p.boltBoss} min={LIGHTEN_MIN.boltBoss} max={2} step={0.01} onChange={(v) => setParams({ boltBoss: v }, "boss")} hint="Solid ring around small bolt holes." />
           <Field label="Bearing ring" unit="in" value={p.bearingRing} min={LIGHTEN_MIN.bearingRing} max={2} step={0.01} onChange={(v) => setParams({ bearingRing: v }, "ring")} hint="Solid ring around bearing bores and big holes." />
+          {p.pattern === "nested_triangles" && p.cellSize < NESTED_MIN_SIDE && (
+            <p className="lt-warn cnc-small" role="alert">Under about {NESTED_MIN_SIDE} in the inner pieces get narrower than the 1/8 in bit and drop out. Use {NESTED_MIN_SIDE} in or more.</p>
+          )}
           {useCell && <Field label={info.size.cell ?? "Size"} unit="in" value={p.cellSize} min={sizeRange.min} max={sizeRange.max} step={0.05} onChange={(v) => setParams({ cellSize: v }, "cell")} />}
           {useCell2 && (
             <Field label={info.size.cell2 ?? "Second size"} unit={p.pattern === "radial" ? undefined : "in"} value={p.cellSize2} min={info.size.cell2Min ?? 0} max={info.size.cell2Max ?? 24} step={info.size.cell2Step ?? 0.05} onChange={(v) => setParams({ cellSize2: v }, "cell2")} />
@@ -281,6 +311,11 @@ export function LightenEditor({ source, initial }: { source: LightenSource; init
               </ul>
             </div>
           )}
+        </section>
+
+        <section className="card" aria-label="Text">
+          <h3 className="cnc-h2">Text</h3>
+          <TextEditor where="plate" texts={texts} onChange={setTexts} issues={textIssues} defaultAt={[(source.outline.bbox[0] + source.outline.bbox[2]) / 2, (source.outline.bbox[1] + source.outline.bbox[3]) / 2]} selected={selText} onSelect={setSelText} spotFor={(item, existing) => findTextSpot(item, result?.allowed ?? [], existing, [(source.outline.bbox[0] + source.outline.bbox[2]) / 2, (source.outline.bbox[1] + source.outline.bbox[3]) / 2])} />
         </section>
 
         <section className="card lt-submit" aria-label="Make the part">
