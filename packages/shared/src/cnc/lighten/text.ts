@@ -198,8 +198,10 @@ export function buildText(item: TextItem): TextBuild {
     problems.push({ code: "text_chars", message: "Nothing to cut: the text is blank." });
     return empty;
   }
-  if (item.mode === "through") {
-    // open the gaps between letters to a rib (letter spacing in em; the font size in inches is height * upm / cap height)
+  {
+    // Gap rule (both modes): open every gap between letters to a rib width by letter spacing (em; the font size in inches
+    // is height * upm / cap height). Engraved letters used to come out 0.004 in apart (kerning pairs), a hairline ridge
+    // the rules check rejects and the bit cannot leave standing; 0.14 in is wider than the bit, so the ridge is real.
     const f = font();
     const cap = (f.tables.os2 as { sCapHeight?: number } | undefined)?.sCapHeight ?? f.ascender * 0.7;
     const emInches = (item.height * f.unitsPerEm) / cap;
@@ -210,7 +212,7 @@ export function buildText(item: TextItem): TextBuild {
       spacing += (LIGHTEN_MIN.rib + 0.01 - gap) / emInches;
       polys = textPolys(item, spacing);
     }
-    polys = tieCounters(polys, LIGHTEN_MIN.rib);
+    if (item.mode === "through") polys = tieCounters(polys, LIGHTEN_MIN.rib);
   }
   const fillet = item.mode === "engraved" ? TEXT_MIN.engravedFillet : LIGHTEN_MIN.fillet;
   const eroded = offset(polys, -fillet);
@@ -241,8 +243,8 @@ export function buildText(item: TextItem): TextBuild {
     problems.push({ code: "text_island", message: "A through-cut letter would drop out an island. Use engraved text for this text." });
   }
   const web = pieces.length > 1 ? minRingDistance(outers) : null;
-  if (item.mode === "through" && web !== null && web < LIGHTEN_MIN.rib - 0.001) {
-    problems.push({ code: "text_web", message: `The gap between two letters is ${web.toFixed(3)} in. Through-cut text needs ${LIGHTEN_MIN.rib} in of metal between the cut pieces. Make the letters taller.` });
+  if (web !== null && web < LIGHTEN_MIN.rib - 0.001) {
+    problems.push({ code: "text_web", message: `The gap between two letters is ${web.toFixed(3)} in. ${item.mode === "through" ? "Through-cut" : "Engraved"} text needs ${LIGHTEN_MIN.rib} in of metal between the cut pieces. Make the letters taller.` });
   }
   return { pieces, region: opened, web, area: Math.abs(netArea(opened)), problems };
 }

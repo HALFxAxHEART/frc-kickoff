@@ -71,9 +71,14 @@ import type { Poly, Pt } from "./geo";
 /** Bolt-size holes get the boss, everything else the bearing ring (rules.ts BOLT_SIZE_MAX). */
 const BOLT_SIZE_MAX = 0.3;
 /** Pockets under this area are not worth cutting (contract; brief). */
-const MIN_POCKET_AREA = 0.05;
-/** A pocket must hold a circle of this diameter: no micropockets (research-patterns.md, Alex_Y). */
-const MIN_INSCRIBED_DIAMETER = 0.25;
+const MIN_POCKET_AREA = 0.12;
+/**
+ * A pocket must hold a circle of this diameter: no micropockets (research-patterns.md, Alex_Y). 0.25 was enough for the
+ * geometry but not for the CAM: a 0.26 in wide pocket (bit 0.125) came out of the real CAM with its wall ring cut only
+ * part way on the last level and the program was refused by its own safety check (5090 gearbox plate, c47). 0.375 =
+ * 3 bit diameters leaves room for two tool rings. The CAM check is NOT changed; the generator never hands it such a pocket.
+ */
+const MIN_INSCRIBED_DIAMETER = 0.375;
 /** Blind pocket floor minimum (rules.ts FLOOR_MIN). */
 const FLOOR_MIN = 0.03;
 /** Floor a default blind pocket leaves in 1/4 in and thicker plate (research-patterns.md section 2, Penn 135). */
@@ -849,15 +854,12 @@ function ribPockets(r: Regions, graph: RibGraph, params: PlateLightenParams): Po
 }
 
 /** Round every pocket corner (opening) and drop micropockets. */
-function openAndFilter(rings: Poly[], params: PlateLightenParams): Poly[] {
-  if (rings.length === 0) return [];
+function openAndFilter(rings: Poly[], params: PlateLightenParams): { rings: Poly[]; tooSmall: number } {
+  if (rings.length === 0) return { rings: [], tooSmall: 0 };
   const eroded = offset(rings, -params.fillet);
-  let opened = eroded.length > 0 ? offset(eroded, params.fillet) : [];
-  opened = opened.filter((p) => signedArea(p) >= MIN_POCKET_AREA);
-  if (params.fillet < MIN_INSCRIBED_DIAMETER / 2) {
-    opened = opened.filter((p) => offset([p], -MIN_INSCRIBED_DIAMETER / 2).length > 0);
-  }
-  return opened;
+  const opened0 = eroded.length > 0 ? offset(eroded, params.fillet) : [];
+  const opened = opened0.filter((p) => signedArea(p) >= MIN_POCKET_AREA && (params.fillet >= MIN_INSCRIBED_DIAMETER / 2 || offset([p], -MIN_INSCRIBED_DIAMETER / 2).length > 0));
+  return { rings: opened, tooSmall: opened0.length - opened.length };
 }
 
 /**
@@ -1189,7 +1191,9 @@ export const buildPlatePockets: BuildPlatePockets = (source, params, layout) => 
       tt = lap('ribPockets', tt);
       if (built.ties > 0) issues.push(issue("tie_in", "info", `Added ${built.ties} tie-in rib${built.ties === 1 ? "" : "s"} so no boss or cutout is left floating inside a pocket.`));
       if (built.stuck > 0) issues.push(issue("island", "error", "A pocket would surround a boss or cutout and could not be tied in. Add a rib to it."));
-      let opened = openAndFilter(built.rings, p);
+      const filtered = openAndFilter(built.rings, p);
+      let opened = filtered.rings;
+      if (filtered.tooSmall > 0) issues.push(issue("small_pocket_dropped", "info", `Left ${filtered.tooSmall} pocket${filtered.tooSmall === 1 ? "" : "s"} out because ${filtered.tooSmall === 1 ? "it was" : "they were"} too small or too narrow for the 1/8 in bit to clear (a pocket needs room for a ${MIN_INSCRIBED_DIAMETER} in circle and ${MIN_POCKET_AREA} sq in). That material stays solid.`));
       const thin = dropThinWebs(opened, LIGHTEN_MIN.rib + 0.005 > p.ribWidth ? p.ribWidth - 0.005 : LIGHTEN_MIN.rib + 0.005);
       opened = thin.rings;
       if (thin.dropped > 0) issues.push(issue("thin_web_dropped", "info", `Left ${thin.dropped} small pocket${thin.dropped === 1 ? "" : "s"} out where two pockets squeezed past a boss and the web between them would have been thinner than ${LIGHTEN_MIN.rib} in.`));

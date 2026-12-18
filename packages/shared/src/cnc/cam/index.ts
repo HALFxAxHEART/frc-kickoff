@@ -30,6 +30,15 @@ export function selfCheck(plan: CamPlan): CamPlan {
   });
   if (problems.length === 0) return plan;
   const failed = withoutPrograms(plan);
+  if (problems.some((p) => p.includes("too many to check"))) {
+    // Not a wrong program: it is too big for the checker to prove safe (the other lines are only the result of the checker
+    // giving up). Still refused, now with the real reason. The check itself and its limit are unchanged.
+    failed.result.findings = [
+      ...plan.result.findings,
+      mkFinding("cam_too_complex_to_check", "error", `This part has too many cuts for the program checker to prove it safe (${problems.join(" | ").match(/has (\d+) points/)?.[1] ?? "too many"} tool path points at full depth), so no G-code is given out.`, "Use fewer or bigger pockets (a bigger cell size, a wider rib spacing), or lighten only part of the plate.", null, null),
+    ];
+    return failed;
+  }
   failed.result.findings = [
     ...plan.result.findings,
     mkFinding("cam_self_check_failed", "error", `The program failed its own safety check, so no G-code is given out. ${problems.join(" | ").slice(0, 600)}`, "This is a bug in the program generator, not in your part. Tell the person who maintains the tool, with this part's file.", null, null),

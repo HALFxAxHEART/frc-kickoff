@@ -200,3 +200,27 @@ describe("text on a tube face", () => {
     expect(errors(buildTube(withText([item({ mode: "through", height: 1.9, at: [15, 1] })])))).toContain("text_blocked");
   });
 });
+
+describe("text: gap rule (engraved letters never nearly touch)", () => {
+  const strings = ["5090", "TORQUENADOS", "FRC 254", "AVATAR 1323", "WAVE 0689", "TEAM 5090!"];
+  const heights = [0.55, 0.6, 0.75, 1, 1.5, 2.5];
+  for (const mode of ["engraved", "through"] as const) {
+    test(`${mode}: every string at every height has gaps of at least a rib or is refused with a reason`, () => {
+      for (const text of strings) {
+        for (const height of heights) {
+          if (mode === "through" && height < TEXT_MIN_HEIGHT.through) continue;
+          const b = buildText(item({ text, height, mode }));
+          if (b.problems.length > 0) {
+            expect(b.problems.every((p) => p.message.length > 10)).toBe(true);
+            continue;
+          }
+          expect(b.pieces.length).toBeGreaterThan(0);
+          if (b.web !== null) expect(b.web).toBeGreaterThanOrEqual(LIGHTEN_MIN.rib - 0.001);
+        }
+      }
+    });
+  }
+  test("TORQUENADOS and 5090 at engraved minimum height build with no problems", () => {
+    for (const text of ["5090", "TORQUENADOS"]) expect(buildText(item({ text, height: 0.6 })).problems).toEqual([]);
+  });
+});
