@@ -163,3 +163,10 @@ Michel's requests and answers:
     then arc-fitted like the pockets.
 - **Proof:** tests per pattern and per text mode, the selftest still green, and one puppeteer pass with screenshots.
   Then one cheap review, and a deploy with Michel's OK.
+
+### Phase 7 — LIVE 2026-12-18
+Side clamps (whole top face cut; spindle-clearance check added to setup text and first-run checklist), 7 new plate and tube
+lightening patterns, engraved and through text, WCP / SWYFT vendor tube presets (ALL UNVERIFIED, flagged in the UI and on the spec
+sheet), tube reader fixes (triangle pattern on tube works). Also fixes a phase 6 bug: plates with pockets too small for the 1/8 in bit
+came out "can't machine"; pockets now must hold a 0.375 in circle. Live self-test passes (plate, lighten, tube).
+Open for Michel: confirm clamp bodies sit below the tube top; measure real WCP/SWYFT tube to verify the presets; air cut (phase 5).
