@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+import cadquery as cq
+import make_test_parts as MTP
 from cnc_geometry.analyze import analyze_file
 from cnc_geometry.report import Report
 
@@ -321,3 +323,43 @@ def test_pydantic_rejects_a_full_circle_arc() -> None:
 
     with pytest.raises(ValueError):
         ArcSegment(kind="arc", a=(1.0, 0.0), b=(1.0, 0.0), center=(0.0, 0.0), ccw=True)
+
+
+# ---------------------------------------------------------------- phase 7 review: the relaxed tube reader still refuses these
+
+def _tube_refused(part: "cq.Workplane", tmp_path: Path) -> Report:
+    path = tmp_path / "part.step"
+    MTP.export(part, path)
+    r = run(path)
+    assert r.kind == "not_machinable" and r.tube is None, (r.kind, codes(r))
+    return r
+
+
+def _t8() -> "cq.Workplane":
+    return MTP.tube(2, 1, 0.125, 8)
+
+
+def test_tube_through_wall_cut_with_a_small_tilt_is_refused(tmp_path: Path) -> None:
+    I = MTP.I
+    slot = cq.Workplane("XY").box(1 * I, 0.5 * I, 2 * I).rotate((0, 0, 0), (0, 1, 0), 3).translate((4 * I, 0, 0.44 * I))
+    assert codes(_tube_refused(_t8().cut(slot), tmp_path)) & {"angled_face", "non_planar_face"}
+
+
+def test_tube_face_poking_outside_the_wall_is_refused(tmp_path: Path) -> None:
+    I = MTP.I
+    boss = cq.Workplane("XY").box(0.5 * I, 0.5 * I, 0.15 * I).translate((4 * I, 0, 0.5 * I + 0.075 * I))
+    assert codes(_tube_refused(_t8().union(boss), tmp_path)) & {"angled_face", "non_planar_face"}
+
+
+def test_tube_with_a_tilted_cylinder_across_the_wall_is_refused(tmp_path: Path) -> None:
+    I = MTP.I
+    cyl = cq.Workplane("XY").circle(0.1 * I).extrude(3 * I, both=True).rotate((0, 0, 0), (1, 0, 0), 5).translate((4 * I, 0, 0))
+    assert codes(_tube_refused(_t8().cut(cyl), tmp_path)) & {"angled_face", "non_planar_face"}
+
+
+def test_tapered_wall_is_refused(tmp_path: Path) -> None:
+    I = MTP.I
+    length = 8 * I
+    outer = cq.Workplane("YZ").rect(2 * I, 1 * I).extrude(length).edges("|X").fillet(0.0625 * I)
+    inner = cq.Workplane("YZ").rect(1.75 * I, 0.75 * I).workplane(offset=length).rect(1.71 * I, 0.71 * I).loft()
+    assert codes(_tube_refused(outer.cut(inner), tmp_path)) & {"angled_face", "non_planar_face"}

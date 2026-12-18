@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
+import { CLAMP_CHECK, vendorTube } from "@frckickoff/shared";
 import type { GeometryReport, JobOrigin, MaterialId, Point2, ToolpathPreview, Verdict } from "@frckickoff/shared";
 import { feedRow } from "./feeds";
 import { MATERIAL_LABELS, type CamSummary, type StoredCheck } from "./model";
@@ -109,6 +110,14 @@ function tubePatternText(f: TubeOrigin["spec"]["faces"][number]): string {
     case "nested_triangles":
       return `${TUBE_RIB_NAMES[p.kind]}, rib ${fmtIn(p.rib)} in, fillet ${fmtIn(p.fillet)} in, pitch ${fmtIn(p.pitch)} in`;
   }
+}
+
+/** Vendor preset warning: those hole layouts are not measured from a real tube. */
+export function vendorPresetLines(origin: TubeOrigin): string[] {
+  const id = origin.spec.vendorPreset;
+  if (!id) return [];
+  const v = vendorTube(id);
+  return [`Vendor layout (UNVERIFIED, check a real tube first): ${v.label}`, ...v.unverified.map((u) => `Not confirmed: ${u}`)];
 }
 
 /** One line per patterned face of a generated tube. */
@@ -387,6 +396,7 @@ export async function buildSpecPdf(input: SpecInput): Promise<Uint8Array> {
     const t = origin.spec;
     sheet.para(`${fmtIn(t.width)} x ${fmtIn(t.height)} tube, ${fmtIn(t.wall)} wall, ${fmtIn(t.length)} in long. Weight ${lb(origin.stats.weightBefore)} -> ${lb(origin.stats.weightAfter)} lb (-${(Math.round(origin.stats.percentSaved * 10) / 10).toFixed(1)} %). No FEA: re-check stress spots.`, { size: 10 });
     for (const line of tubePatternLines(origin)) sheet.para(line, { size: 9.5, gap: 2 });
+    for (const line of vendorPresetLines(origin)) sheet.para(line, { size: 9.5, gap: 2, font: bold });
   }
 
   // Findings
@@ -421,7 +431,7 @@ export async function buildSpecPdf(input: SpecInput): Promise<Uint8Array> {
       isTube ? `Grab a tube at least ${fmtIn(cam.stock.x)} in long.` : `Grab a sheet at least ${stockLabel}.`,
       cam.stock.kind === "sheet"
         ? `Clamp the sheet on the edge band only (the outer ${fmtIn(band)} in of every edge, hatched on the drawing). Clamps may bite at most 1/8 in. Keep clamps out of the part area.`
-        : "The tube is side-clamped on the tube jig, fully supported along its length.",
+        : `The tube is side-clamped on the tube jig, fully supported along its length. The whole top face is cut. ${CLAMP_CHECK}`,
       isTube
         ? "Zero (G54) for every tube program: X0 = the stop face (tube end pushed against the stop), Y0 = the fence edge, Z0 = the TOP OF THE TUBE BOARD, not the tube. Zero once per tube; flip the tube between programs without re-zeroing."
         : "Zero: front-left corner, top of the stock, with the touch probe (work offset G54). Z zero is the top surface.",

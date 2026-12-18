@@ -22,7 +22,7 @@ import type { OpEnv } from "./ops";
 import { emptyPlan, fmtIn } from "./plate";
 import type { CamPlan } from "./plate";
 import { GCODE_EXTENSION, post } from "./post";
-import { sortTubeFaces, tubeFlipInstruction, tubeSetupShort } from "../tubeSetup";
+import { CLAMP_CHECK, sortTubeFaces, tubeFlipInstruction, tubeSetupShort } from "../tubeSetup";
 import type { TubeFaceName } from "../report";
 
 const n3 = (x: number): string => x.toFixed(3);
@@ -203,7 +203,7 @@ export function camTube(report: GeometryReport, options: CamOptions): CamPlan {
         `Zero (G54): X0 = the stop face (the tube's left end), Y0 = the fence edge, Z0 = the TOP OF THE TUBE BOARD, not the tube. If you zeroed on the tube, stop and zero again. The ${face.face} face being cut is at Z = ${faceZtxt} in this program.`,
         "Z0 stays on the board when you flip the tube: do not re-zero on the tube. Check that the tube size really is " + `${faceZtxt} in with calipers (the program goes ${HEIGHTS.tubeOvercut} in past the wall).`,
         `Features reach through the wall (${tube.wall} in) into the hollow tube; the bit goes ${HEIGHTS.tubeOvercut} in past the wall.`,
-        `Side clamps: ${options.clampX ? "put them at" : "they start at"} X = ${clamps.join(", ")} in from the stop. They press the tube's sides and nothing stands above the top face, so the whole face can be cut.`,
+        `Side clamps: ${options.clampX ? "put them at" : "they start at"} X = ${clamps.join(", ")} in from the stop. They press the tube's sides. The whole top face is cut. ${CLAMP_CHECK}`,
         ...mat.notes.map((n) => n.charAt(0) + n.slice(1).toLowerCase()),
         tube.faces.length > 1 ? `This tube has ${tube.faces.length} programs (one per face). Flip the tube for the next face; Z0 stays on the tube board.` : "One face only.",
         "Run an air cut first. Verify feeds on scrap.",

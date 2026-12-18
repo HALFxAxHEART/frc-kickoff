@@ -6,7 +6,7 @@
  *
  * Rules:
  *  - usable x = [max(startOffset, MACHINE.tubeKeepOutStart), length - max(endOffset, MACHINE.tubeKeepOutEnd)]. The side
- *    clamps press on the tube's sides and nothing stands above the top face, so there are NO clamp no-cut gaps (phase 7);
+ *    clamps press on the tube's sides and the whole top face is cut (the student checks the spindle clears every clamp), so there are NO clamp no-cut gaps (phase 7);
  *    clampX is a setup note only.
  *  - Round / slot / triangle features lie wholly inside the usable range.
  *  - The pattern is centred in the range so it looks deliberate. Grid holes sit exactly on x = k x 0.5, rows

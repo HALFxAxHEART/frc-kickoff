@@ -2,6 +2,7 @@
  * Putting the text of a plate or a tube face on its allowed area (phase 7): checks and the cuts to send to the worker.
  */
 import type { Point2 } from "../report";
+import { LIGHTEN_MIN } from "./contract";
 import type { LightenIssue, TextCut, TextItem } from "./contract";
 import { difference, intersect, netArea, offset } from "./geo";
 import type { Poly } from "./geo";
@@ -28,7 +29,7 @@ export interface TextPlan {
 
 /**
  * `ok` = where text may go (inside the border, off the bosses, clear of the existing cuts). Each text must lie wholly
- * inside it (never clipped silently) and texts must not touch each other.
+ * inside it (never clipped silently) and texts must keep LIGHTEN_MIN.rib apart (a rib between letters).
  */
 export function planTexts(items: readonly TextItem[] | undefined, ok: Poly[], where: string, face?: LightenIssue["face"], allowEngraved = true): TextPlan {
   const plan: TextPlan = { placed: [], region: [], cuts: [], throughArea: 0, engravedArea: 0, engravedVolume: 0, issues: [] };
@@ -45,11 +46,11 @@ export function planTexts(items: readonly TextItem[] | undefined, ok: Poly[], wh
     for (const p of build.problems) add(p.code, `${name}: ${p.message}`, item.at);
     if (build.problems.length > 0 || build.pieces.length === 0) return;
     const outside = difference(build.region, ok);
-    if (Math.abs(netArea(outside)) > 1e-3) {
+    if (Math.abs(netArea(outside)) > 1e-6) {
       add("text_blocked", `${name} reaches outside the area that may be cut (border, bosses, holes, cutouts or the face edge). Move it, make it smaller or delete it.`, item.at);
       return;
     }
-    if (plan.region.length > 0 && Math.abs(netArea(intersect(offset(plan.region, 0.05), build.region))) > 1e-6) {
+    if (plan.region.length > 0 && Math.abs(netArea(intersect(offset(plan.region, LIGHTEN_MIN.rib), build.region))) > 1e-6) {
       add("text_overlap", `${name} touches another text. Move one of them.`, item.at);
       return;
     }

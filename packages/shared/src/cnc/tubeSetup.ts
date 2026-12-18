@@ -35,14 +35,23 @@ const WHAT: Record<TubeFaceName, string> = {
   back: "the BACK face (the other 1 in side of a 2x1)",
 };
 
+/** Printed with every tube program and on the spec sheet: nobody has measured the clamp height yet. */
+export const CLAMP_CHECK = "Before the first run, check that the spindle clears every clamp (boot 5.5 in wide, clamp body and bolts). If anything stands above the tube, move the clamp or stop.";
+
 /** "TOP face up, FRONT face against the fence, start end against the stop." */
 export function tubeSetupInstruction(face: TubeFaceName): string {
-  return `Put ${WHAT[face]} UP with the ${NAME[TUBE_FENCE_FACE[face]]} face against the fence and the start end against the stop. Clamp the SIDES only.`;
+  return `Put ${WHAT[face]} UP with the ${NAME[TUBE_FENCE_FACE[face]]} face against the fence and the start end against the stop. Clamp the SIDES only. The whole top face is cut.`;
 }
 
 /** How to get from the previous program's setup to this one. `from` = the face that was up before (null = first program). */
 export function tubeFlipInstruction(face: TubeFaceName, from: TubeFaceName | null): string {
   if (from === null) return tubeSetupInstruction(face);
+  return `${flipCore(face, from)} ${CLAMP_MOVE}`;
+}
+
+const CLAMP_MOVE = "If a clamp would land on a cut-out part of the wall, move the clamp to solid tube.";
+
+function flipCore(face: TubeFaceName, from: TubeFaceName): string {
   if (TUBE_FENCE_FACE[from] === face) {
     return `Roll the tube a quarter turn away from the fence (the ${NAME[face]} face was against the fence, now it comes up), start end still on the stop. ${tubeSetupInstruction(face)}`;
   }

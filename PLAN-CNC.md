@@ -125,8 +125,10 @@ tube programs verified per face (correct face, offsets, flip order). Independent
       rules, CAM, G-code check and spec sheet, so they pass exactly the same checks as uploads.
 - [ ] 6 generators (shared TS) · [ ] worker build op · [ ] server routes/pipeline/self-test · [ ] web editor + tube page
 - [ ] independent review · [ ] security audit · [ ] deploy + live self-test (now incl. one lightened plate + one tube)
-- Decisions: bolt boss = 0.30" radial web from the hole edge (same as the rules engine). Tube patterns leave a gap of
-  +-3" around each side clamp (the spindle boot can't reach next to a clamp); clamps sit on odd whole inches.
+- Decisions: bolt boss = 0.30" radial web from the hole edge (same as the rules engine). Tube patterns ignore the side clamps
+  (they press the tube's sides; the whole top face is cut). UNMEASURED: whether clamp bodies/bolts stand above a 1 in tube
+  and clear the 5.5 in spindle boot, so the setup note and spec sheet tell the student to check before the first run.
+  Clamps sit on odd whole inches.
 
 ### Phase 6 — LIVE 2026-12-17
 Plate lightening (/cnc/lighten/:jobId) and the tube generator (/cnc/tube) are deployed. They were merged from four builder

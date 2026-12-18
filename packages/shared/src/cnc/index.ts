@@ -9,3 +9,4 @@ export type { ProgramSpec, ThroughRegion } from "./verify/spec";
 export { buildCoupons, couponJson, FIT_STEPS } from "./cam/testCoupon";
 export type { Coupon, CouponFeature } from "./cam/testCoupon";
 export * from "./lighten";
+export { CLAMP_CHECK } from "./tubeSetup";

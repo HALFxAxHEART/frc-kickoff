@@ -137,7 +137,7 @@ def try_tube(shape: TopoDS_Shape, infos: list[FaceInfo], axes: tuple[np.ndarray,
 def _section(shape_a: TopoDS_Shape, geo: Geo):
     ax0, ay0, az0, ax1, ay1, az1 = bbox_mm(shape_a)
     length = az1 - az0
-    best = None
+    clean: list[tuple[float, Polygon, Polygon]] = []
     for f in STATIONS:
         try:
             rings = section_rings(shape_a, -(f * length), geo)
@@ -148,10 +148,18 @@ def _section(shape_a: TopoDS_Shape, geo: Geo):
         outer, inner = sorted((Polygon(r) for r in rings), key=lambda p: -p.area)
         if not outer.contains(inner):
             continue
-        area = outer.area - inner.area
-        if best is None or area > best[0] + 1e-9:
-            best = (area, outer, inner)
-    return None if best is None else (best[1], best[2])
+        clean.append((outer.area - inner.area, outer, inner))
+    if not clean:
+        return None
+    best = max(clean, key=lambda c: c[0])
+
+    def agrees(c: tuple[float, Polygon, Polygon]) -> bool:
+        return all(abs(p - q) <= WALL_TOL for p, q in zip(c[1].bounds + c[2].bounds, best[1].bounds + best[2].bounds))
+
+    # one clean station is not proof: a taper or a tilted cut can look right at a single place
+    if sum(1 for c in clean if agrees(c)) < 2:
+        return None
+    return best[1], best[2]
 
 
 def _same_holes(wall_shape: TopoDS_Shape, wall: float, geo: Geo, mid) -> bool:

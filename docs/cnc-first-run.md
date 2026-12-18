@@ -39,6 +39,7 @@ on, and run the whole program in the air. Watch that it:
 - never moves into the clamp strip,
 - ramps or spirals down for every feature (it never plunges straight down),
 - cuts holes and pockets **first** and the outside outline **last**.
+- For a tube: air-cut one program with a clamp next to a hole pattern and watch the boot clearance.
 Then re-probe Z on the sheet top for the real cut.
 
 ## 4. Cut the fit coupon (scrap)
@@ -104,8 +105,9 @@ If the scrap cut was clean (good chips, no squeal, bit cool), raise the speed in
      common mistake is harmless.)
    - Because Z0 is on the board, you only zero once per tube. Run the first program, flip the tube to the
      next face the PDF names, push it against the stop and the fence again, clamp, and run the next one.
-   - Clamps: the spindle boot is 5.5" wide, so a hole within about 3" of a clamp can't be reached while that
-     clamp is on. The PDF lists the hole X positions; put the clamps where there are no holes.
+   - Clamps press the tube's SIDES and the whole top face is cut. Before the first run, check that the spindle
+     clears every clamp (boot 5.5 in wide, clamp body and bolts). If anything stands above the tube, move the
+     clamp or stop. If a clamp would land on a cut-out part of the wall, move it to solid tube.
    - Keep holes out of the first 0.5" and the last 1" of the tube (the jig stop and the board edge).
 
 ## If something goes wrong

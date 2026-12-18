@@ -9,7 +9,9 @@ import { plateBuildRequest, tubeBuildRequest } from "./build";
 import { buildText, TEXT_MIN_HEIGHT, textPolys, thinnestStroke, thinnestWeb } from "./text";
 import { loopIsContinuous, sampleLoop } from "./arcs";
 import { offset, pointInPolys, signedArea } from "./geo";
+import type { Poly } from "./geo";
 import { mkPlate } from "./testPlates";
+import { planTexts } from "./textPlace";
 
 const item = (over: Partial<TextItem> = {}): TextItem => ({ text: "FRC 254", mode: "engraved", height: 0.6, at: [4, 3], angleDeg: 0, depth: 0.02, ...over });
 const errors = (r: { issues: { severity: string; code: string }[] }): string[] => r.issues.filter((i) => i.severity === "error").map((i) => i.code);
@@ -222,5 +224,30 @@ describe("text: gap rule (engraved letters never nearly touch)", () => {
   }
   test("TORQUENADOS and 5090 at engraved minimum height build with no problems", () => {
     for (const text of ["5090", "TORQUENADOS"]) expect(buildText(item({ text, height: 0.6 })).problems).toEqual([]);
+  });
+});
+
+describe("text placement: review fixes", () => {
+  const bigOk: Poly[] = [[[0, 0], [20, 0], [20, 10], [0, 10]]];
+  const th = (over: Partial<TextItem> = {}): TextItem => item({ mode: "through", height: 1, at: [2, 2], ...over });
+
+  test("two texts closer than the minimum rib are refused (0.1 in apart), 0.2 in apart are fine", () => {
+    const a = th({ text: "A", at: [2, 2] });
+    const xs = buildText(a).region.flatMap((p) => p.map((q) => q[0]));
+    const right = Math.max(...xs);
+    const left = Math.min(...xs);
+    const place = (gap: number) => planTexts([a, th({ text: "A", at: [right + gap - (left - 2), 2] })], bigOk, "");
+    expect(place(0.1).issues.map((i) => i.code)).toContain("text_overlap");
+    expect(place(0.2).issues).toEqual([]);
+  });
+
+  test("text that pokes a sliver outside the allowed area is blocked", () => {
+    const a = th({ text: "A", at: [2, 2] });
+    const ys = buildText(a).region.flatMap((p) => p.map((q) => q[1]));
+    const top = Math.max(...ys);
+    const ok: Poly[] = [[[0, 0], [20, 0], [20, top - 0.001], [0, top - 0.001]]];
+    expect(planTexts([a], ok, "").issues.map((i) => i.code)).toContain("text_blocked");
+    const roomy: Poly[] = [[[0, 0], [20, 0], [20, top + 0.05], [0, top + 0.05]]];
+    expect(planTexts([a], roomy, "").issues).toEqual([]);
   });
 });

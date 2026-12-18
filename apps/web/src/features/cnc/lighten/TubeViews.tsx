@@ -37,7 +37,7 @@ export function CrossSection({ spec }: { spec: Pick<TubeSpec, "width" | "height"
   );
 }
 
-/* -- the unfolded strip view with dimensions, end offsets, clamp gaps and draggable clamp markers -- */
+/* -- the unfolded strip view with dimensions, end offsets and draggable clamp markers -- */
 export function TubeStrip({ spec, result, onClamps, onTextMove, selectedText, onTextSelect }: { spec: TubeSpec; result: TubeResult | null; onClamps: (c: number[]) => void; onTextMove: (face: TubeFaceName, index: number, at: [number, number]) => void; selectedText: { face: TubeFaceName; index: number } | null; onTextSelect: (s: { face: TubeFaceName; index: number } | null) => void }) {
   const faces = FACE_ORDER.filter((f) => spec.faces.some((x) => x.face === f));
   const L = spec.length;
@@ -80,7 +80,7 @@ export function TubeStrip({ spec, result, onClamps, onTextMove, selectedText, on
       className="lt-strip"
       viewBox={`0 0 ${vbW} ${vbH}`}
       role="img"
-      aria-label="Unfolded view of the tube faces with the pattern, the end offsets and the clamp gaps"
+      aria-label="Unfolded view of the tube faces with the pattern, the end offsets and the side clamp positions"
       onPointerMove={(e) => {
         if (drag.current !== null) onClamps(moveClamp(spec.clampX, drag.current, toX(e), L));
         const td = textDrag.current;

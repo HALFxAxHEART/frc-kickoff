@@ -137,36 +137,38 @@ export function TubeGenerator() {
     if (!on) {
       if (spec.faces.length <= 1) return;
       const faces = spec.faces.filter((f) => f.face !== face);
-      update({ ...spec, faces });
+      update({ ...spec, vendorPreset: undefined, faces });
       if (active === face) setActive(faces[0]?.face ?? "top");
       return;
     }
     const donor: TubeFaceSpec | undefined = spec.faces.find((f) => f.face === active) ?? spec.faces[0];
     const fresh: TubeFaceSpec = donor ? { ...donor, texts: undefined, face } : { face, pattern: defaultPattern("grid_holes"), startOffset: 1, endOffset: 1, edgeMargin: 0.25 };
-    update({ ...spec, faces: [...spec.faces, fresh].sort((a, b) => FACE_ORDER.indexOf(a.face) - FACE_ORDER.indexOf(b.face)) });
+    update({ ...spec, vendorPreset: undefined, faces: [...spec.faces, fresh].sort((a, b) => FACE_ORDER.indexOf(a.face) - FACE_ORDER.indexOf(b.face)) });
     setActive(face);
   }
 
   const activeFace = spec.faces.find((f) => f.face === active) ?? spec.faces[0];
   function patchFace(patch: Partial<TubeFaceSpec>) {
     if (!activeFace) return;
-    update({ ...spec, faces: spec.faces.map((f) => (f.face === activeFace.face ? { ...f, ...patch } : f)) });
+    update({ ...spec, vendorPreset: undefined, faces: spec.faces.map((f) => (f.face === activeFace.face ? { ...f, ...patch } : f)) });
   }
 
   const [selText, setSelText] = useState<{ face: TubeFaceName; index: number } | null>(null);
-  const [vendor, setVendor] = useState<VendorTubeId | "">("");
+  const vendor: VendorTubeId | "" = spec.vendorPreset ?? "";
   function moveText(face: TubeFaceName, index: number, at: [number, number]) {
     setSpec((s) => ({ ...s, faces: s.faces.map((f) => (f.face === face ? { ...f, texts: (f.texts ?? []).map((t, k) => (k === index ? { ...t, at } : t)) } : f)) }));
   }
   function pickVendor(id: VendorTubeId | "") {
-    setVendor(id);
-    if (id === "") return;
+    if (id === "") {
+      setSpec((s) => ({ ...s, vendorPreset: undefined }));
+      return;
+    }
     // the vendor layout covers all four faces; texts already on a face stay
     const faces = vendorTubeFaces(id, spec).map((f) => {
       const old = spec.faces.find((o) => o.face === f.face);
       return old?.texts ? { ...f, texts: old.texts } : f;
     });
-    update({ ...spec, faces });
+    update({ ...spec, faces, vendorPreset: id });
     setActive(faces[0]?.face ?? "top");
   }
   const vendorInfo = vendor ? vendorTube(vendor) : null;
@@ -297,7 +299,7 @@ export function TubeGenerator() {
               }}>
                 {(Object.keys(PATTERN_LABEL) as TubePattern["kind"][]).map((k) => <option key={k} value={k}>{PATTERN_LABEL[k]}</option>)}
               </select>
-              <PatternFields pattern={activeFace.pattern} prefix="" onChange={(pattern) => { setVendor(""); patchFace({ pattern }); }} />
+              <PatternFields pattern={activeFace.pattern} prefix="" onChange={(pattern) => patchFace({ pattern })} />
               <Field label="From the start end" unit="in" value={activeFace.startOffset} min={0} max={48} step={0.25} onChange={(v) => patchFace({ startOffset: v })} hint="Solid tube before the first feature (the end against the jig stop)." />
               <Field label="From the far end" unit="in" value={activeFace.endOffset} min={0} max={48} step={0.25} onChange={(v) => patchFace({ endOffset: v })} hint="Solid tube after the last feature." />
               <Field label="Edge margin" unit="in" value={activeFace.edgeMargin} min={0.125} max={1} step={0.005} onChange={(v) => patchFace({ edgeMargin: v })} hint="Clear distance from the rounded corners." />

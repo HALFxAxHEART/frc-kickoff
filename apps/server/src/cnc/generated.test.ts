@@ -12,7 +12,7 @@ import { setAdmissionDeps } from "./admission";
 import { handleJobFile } from "./files";
 import { canonicalJson, generatedLimits } from "./generated";
 import { PatternError, runGeneratorInWorker } from "./generate-runner";
-import { defaultTubeSpec } from "@frckickoff/shared";
+import { defaultTubeSpec, tubeSpecSchema, vendorTube, VENDOR_TUBES } from "@frckickoff/shared";
 import { analyzeStep, buildPart, GeometryError, MAX_OUTPUT_DXF_BYTES, MAX_OUTPUT_STEP_BYTES } from "./geometry";
 import { FAKE_DXF, fixtureResponse, startMockWorker, type MockWorker } from "./mock-worker";
 import { dataRoot, jobDir, jobFile } from "./paths";
@@ -20,7 +20,7 @@ import { processJob } from "./pipeline";
 import { RateLimiter } from "./rate-limit";
 import * as repo from "./repo";
 import { recoverJobs } from "./service";
-import { buildSpecPdf, lightenSummary, tubePatternLines } from "./spec-pdf";
+import { buildSpecPdf, lightenSummary, tubePatternLines, vendorPresetLines } from "./spec-pdf";
 import { fakePlateSpec, fakeTubeSpec, installFakeGenerators, restoreGenerators } from "./test-generators";
 import { defaultUploadDeps, handleUpload, type UploadDeps } from "./upload";
 
@@ -488,6 +488,16 @@ describe("spec sheet words", () => {
     const lines = tubePatternLines({ kind: "tube", spec: fakeTubeSpec(), stats: { areaBefore: 1, areaAfter: 1, weightBefore: 1, weightAfter: 1, percentSaved: 0, minRib: null, minBorder: null, minBoss: null, pocketCount: 0, addedMinutes: 0 }, flipOrder: [] });
     expect(lines[0]).toContain("top: dia 0.201 in holes on the 1/2 in grid, 1 row, every 2 grid steps");
     expect(lines[1]).toContain("front: round holes, dia 0.4 in, every 2 in");
+  });
+  test("a vendor preset is flagged UNVERIFIED on the sheet, with its open items and no internal file names", () => {
+    const stats = { areaBefore: 1, areaAfter: 1, weightBefore: 1, weightAfter: 1, percentSaved: 0, minRib: null, minBorder: null, minBoss: null, pocketCount: 0, addedMinutes: 0 };
+    const plain = { kind: "tube" as const, spec: fakeTubeSpec(), stats, flipOrder: [] };
+    expect(vendorPresetLines(plain)).toEqual([]);
+    const spec = tubeSpecSchema.parse({ ...fakeTubeSpec(), vendorPreset: "rev_maxtube" });
+    const lines = vendorPresetLines({ ...plain, spec });
+    expect(lines[0]).toBe("Vendor layout (UNVERIFIED, check a real tube first): REV MAXTube (2 x 1)");
+    expect(lines.length).toBe(1 + vendorTube("rev_maxtube").unverified.length);
+    for (const v of VENDOR_TUBES) expect(v.sources.join(" ")).not.toContain("research.md");
   });
   test("text is named on the sheet (phase 7)", () => {
     const stats = { areaBefore: 24, areaAfter: 18, weightBefore: 0.6, weightAfter: 0.45, percentSaved: 25, minRib: 0.2, minBorder: 0.2, minBoss: 0.3, pocketCount: 3, addedMinutes: 2 };

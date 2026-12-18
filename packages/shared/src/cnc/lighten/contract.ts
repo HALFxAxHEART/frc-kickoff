@@ -294,9 +294,11 @@ export const tubeSpecSchema = z
     faces: z.array(tubeFaceSpecSchema).min(1).max(4),
     /**
      * where the side clamps go, inches from the stop face. A setup note only: the clamps press the tube's sides and
-     * nothing stands above the top face, so the pattern ignores them. Default: chosen by the generator (defaultClampX).
+     * the whole top face is cut, so the pattern ignores them (check the spindle clears every clamp before the first run). Default: chosen by the generator (defaultClampX).
      */
     clampX: z.array(z.number().min(0).max(47)).min(2).max(3),
+    /** set while the faces are an untouched vendor preset (UNVERIFIED layouts); the spec sheet says so */
+    vendorPreset: z.enum(["wcp_punched", "swyft_grid", "swyft_grid_bearing", "rev_maxtube", "andymark_predrilled"]).optional(),
   })
   .superRefine((s, ctx) => {
     if (new Set(s.faces.map((f) => f.face)).size !== s.faces.length) ctx.addIssue({ code: "custom", message: "each face at most once" });
