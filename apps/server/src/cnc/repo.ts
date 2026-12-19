@@ -2,7 +2,10 @@ import { and, asc, count, desc, eq, inArray, isNull, lt, or, sql } from "drizzle
 import { db, schema } from "@frckickoff/db";
 import {
   DEFAULT_FIT_OFFSETS,
+  DEFAULT_TUBE_VENDOR,
+  tubeVendorSchema,
   type FitOffsets,
+  type TubeVendorId,
 } from "@frckickoff/shared";
 import { jobOriginSchema, type JobOrigin } from "@frckickoff/shared";
 import { createLogger } from "../lib/logger";
@@ -194,16 +197,18 @@ export function readCamSummary(row: JobRow): CamSummary | null {
   return row.camSummary == null ? null : camSummarySchema.parse(parseJson(row.camSummary));
 }
 
-export async function getSettings(): Promise<{ fitOffsets: FitOffsets; speed: SpeedSettings; updatedAt: Date | null; updatedBy: string }> {
+export async function getSettings(): Promise<{ fitOffsets: FitOffsets; speed: SpeedSettings; tubeVendor: TubeVendorId; updatedAt: Date | null; updatedBy: string }> {
   const [row] = await db.select().from(schema.cncSettings).where(eq(schema.cncSettings.id, 1));
-  if (!row) return { fitOffsets: DEFAULT_FIT_OFFSETS, speed: {}, updatedAt: null, updatedBy: "" };
-  return { fitOffsets: fitOffsetsSchema.parse(parseJson(row.fitOffsets)), speed: speedSchema.parse(parseJson(row.speed)), updatedAt: row.updatedAt, updatedBy: row.updatedBy };
+  if (!row) return { fitOffsets: DEFAULT_FIT_OFFSETS, speed: {}, tubeVendor: DEFAULT_TUBE_VENDOR, updatedAt: null, updatedBy: "" };
+  const vendor = tubeVendorSchema.safeParse(row.tubeVendor);
+  return { fitOffsets: fitOffsetsSchema.parse(parseJson(row.fitOffsets)), speed: speedSchema.parse(parseJson(row.speed)), tubeVendor: vendor.success ? vendor.data : DEFAULT_TUBE_VENDOR, updatedAt: row.updatedAt, updatedBy: row.updatedBy };
 }
 
-export async function saveSettings(fitOffsets: FitOffsets, speed: SpeedSettings, updatedBy: string): Promise<void> {
+/** `tubeVendor` undefined = leave the team's vendor as it is. */
+export async function saveSettings(fitOffsets: FitOffsets, speed: SpeedSettings, updatedBy: string, tubeVendor?: TubeVendorId): Promise<void> {
   const now = new Date();
   await db
     .insert(schema.cncSettings)
-    .values({ id: 1, fitOffsets, speed, updatedAt: now, updatedBy })
-    .onConflictDoUpdate({ target: schema.cncSettings.id, set: { fitOffsets, speed, updatedAt: now, updatedBy } });
+    .values({ id: 1, fitOffsets, speed, ...(tubeVendor ? { tubeVendor } : {}), updatedAt: now, updatedBy })
+    .onConflictDoUpdate({ target: schema.cncSettings.id, set: { fitOffsets, speed, ...(tubeVendor ? { tubeVendor } : {}), updatedAt: now, updatedBy } });
 }

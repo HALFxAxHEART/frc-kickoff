@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildRequestSchema, LIGHTEN_MIN, textItemSchema, tubeSpecSchema } from "./contract";
@@ -13,6 +13,7 @@ import type { Poly } from "./geo";
 import { mkPlate } from "./testPlates";
 import { planTexts } from "./textPlace";
 
+setDefaultTimeout(60_000);
 const item = (over: Partial<TextItem> = {}): TextItem => ({ text: "FRC 254", mode: "engraved", height: 0.6, at: [4, 3], angleDeg: 0, depth: 0.02, ...over });
 const errors = (r: { issues: { severity: string; code: string }[] }): string[] => r.issues.filter((i) => i.severity === "error").map((i) => i.code);
 

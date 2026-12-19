@@ -11,7 +11,7 @@ import { createLogger } from "../lib/logger";
 import { reporter } from "./glitchtip";
 import * as repo from "./repo";
 import { jobQueue } from "./service";
-import { plateLightenSpecSchema, reportSchema, tubeSpecSchema } from "@frckickoff/shared";
+import { plateLightenSpecSchema, reportSchema, tubeSpecSchema, tubeVendorSchema } from "@frckickoff/shared";
 import { lightenSourceFor, submitLighten, submitTube } from "./generated";
 import { parseJson } from "./json";
 import { verdictOf } from "./pipeline";
@@ -91,8 +91,8 @@ async function jobView(row: repo.JobRow) {
   };
 }
 
-function describeChange(oldS: Awaited<ReturnType<typeof repo.getSettings>>, fit: z.infer<typeof fitOffsetsSchema>, speed: z.infer<typeof speedSchema>): string {
-  return `fit ${JSON.stringify(oldS.fitOffsets)} speed ${JSON.stringify(oldS.speed)} -> fit ${JSON.stringify(fit)} speed ${JSON.stringify(speed)}`;
+function describeChange(oldS: Awaited<ReturnType<typeof repo.getSettings>>, fit: z.infer<typeof fitOffsetsSchema>, speed: z.infer<typeof speedSchema>, vendor: string): string {
+  return `fit ${JSON.stringify(oldS.fitOffsets)} speed ${JSON.stringify(oldS.speed)} tube vendor ${oldS.tubeVendor} -> fit ${JSON.stringify(fit)} speed ${JSON.stringify(speed)} tube vendor ${vendor}`;
 }
 
 export const cncRouter = router({
@@ -130,21 +130,21 @@ export const cncRouter = router({
   settings: router({
     get: publicProcedure.query(async () => {
       const s = await repo.getSettings();
-      return { fitOffsets: s.fitOffsets, speed: s.speed, updatedAt: s.updatedAt, updatedBy: s.updatedBy, canChange: pinGuard.configured };
+      return { fitOffsets: s.fitOffsets, speed: s.speed, tubeVendor: s.tubeVendor, updatedAt: s.updatedAt, updatedBy: s.updatedBy, canChange: pinGuard.configured };
     }),
     set: publicProcedure
-      .input(z.object({ fitOffsets: fitOffsetsSchema, speed: speedSchema.default({}), by: z.string().trim().min(1, "Type your name.").max(40), pin: z.string().min(1).max(200) }))
+      .input(z.object({ fitOffsets: fitOffsetsSchema, speed: speedSchema.default({}), tubeVendor: tubeVendorSchema.optional(), by: z.string().trim().min(1, "Type your name.").max(40), pin: z.string().min(1).max(200) }))
       .mutation(async ({ input, ctx }) => {
         await pinGuard.verify(input.pin, ctx.ip);
         const old = await repo.getSettings();
         const by = sanitizeDisplay(input.by, 40) || "unknown";
-        await repo.saveSettings(input.fitOffsets, input.speed, by);
+        await repo.saveSettings(input.fitOffsets, input.speed, by, input.tubeVendor);
         // A settings change is never silent: it goes to the log and, through GlitchTip, to Discord.
-        const change = describeChange(old, input.fitOffsets, input.speed);
+        const change = describeChange(old, input.fitOffsets, input.speed, input.tubeVendor ?? old.tubeVendor);
         logger.warn("CNC settings changed", { by, ip: ctx.ip, change });
         void reporter.captureMessage(`CNC settings changed by ${by} (from ${ctx.ip}): ${change}`, { kind: "settings-change" });
         const now = await repo.getSettings();
-        return { fitOffsets: now.fitOffsets, speed: now.speed, updatedAt: now.updatedAt, updatedBy: now.updatedBy, canChange: pinGuard.configured };
+        return { fitOffsets: now.fitOffsets, speed: now.speed, tubeVendor: now.tubeVendor, updatedAt: now.updatedAt, updatedBy: now.updatedBy, canChange: pinGuard.configured };
       }),
   }),
 

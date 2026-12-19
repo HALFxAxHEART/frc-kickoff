@@ -18,8 +18,10 @@ import { MATERIALS } from "../materials";
 import type { Loop, Point2, TubeFaceName } from "../report";
 import { sortTubeFaces, tubeFlipInstruction } from "../tubeSetup";
 import { polyToLoop, roundedTriangleLoop, slotLoop } from "./arcs";
-import { difference, intersect, loopPoly, disc, offset, rectPoly, signedArea, strokes } from "./geo";
-import { planTexts } from "./textPlace";
+import { difference, intersect, loopPoly, disc, offset, rectPoly, signedArea, strokes, union } from "./geo";
+import { planTexts, tubeTextItem } from "./textPlace";
+import { PLUG_HOLE_FROM_END, PLUG_PARTS, PLUG_WALL_HOLE, plugBoltYs, plugFor } from "./plugData";
+import { vendorFitProblem } from "./vendorTubes";
 import type { Poly, Pt } from "./geo";
 import { CLAMP_GAP_MIN, DENSITY_LB_PER_IN3, LIGHTEN_LIMITS, LIGHTEN_MIN, tubeSpecSchema } from "./contract";
 import type { BuildTube, DefaultTubeSpec, LightenIssue, LightenStats, TextCut, TubeFaceFeatures, TubeFaceSpec, TubeSpec } from "./contract";
@@ -451,6 +453,44 @@ export const buildTube: BuildTube = (spec) => {
   if (s.wall + HEIGHTS.tubeOvercut + TOOL.radius > Math.min(s.width, s.height) / 2) {
     issues.push(issue("cavity_too_small", "error", `The wall is too thick for this tube: the bit goes ${HEIGHTS.tubeOvercut} in past the wall and would cut the far side. Use a bigger tube or a thinner wall.`));
   }
+  if (s.vendorPreset) {
+    const problem = vendorFitProblem(s.vendorPreset, s);
+    if (problem) issues.push(issue("vendor_size", "error", problem));
+  }
+  // Tube plug bolt holes (phase 8): per end, per face. They sit 0.5 in from the end (PLUG_HOLE_FROM_END) on the plug's hole grid.
+  const plugByFace = new Map<TubeFaceName, { center: Point2; diameter: number }[]>();
+  const plugPart = plugFor(s.width, s.height, s.wall);
+  for (const end of ["start", "end"] as const) {
+    const pe = s.plugs?.[end];
+    if (!pe || !pe.on) continue;
+    if (!plugPart) {
+      issues.push(issue("plug_size", "error", `There is no WCP tube plug for a ${s.width} x ${s.height} in tube (plugs exist for ${[...new Set(PLUG_PARTS.map((p) => `${p.tube.width} x ${p.tube.height}`))].join(", ")} in). Turn the ${end === "start" ? "start" : "far"}-end plug holes off.`));
+      continue;
+    }
+    if (Math.abs(plugPart.wall - s.wall) > 0.0006) {
+      issues.push(issue("plug_wall", "info", `${plugPart.part} is the plug for a ${plugPart.wall} in wall. The bolt holes are the same for other walls, but order the plug made for ${s.wall} in wall.`));
+    }
+    const x = end === "start" ? PLUG_HOLE_FROM_END : s.length - PLUG_HOLE_FROM_END;
+    for (const face of pe.faces) {
+      for (const y of plugBoltYs(plugPart, face, pe.bolts)) {
+        const list = plugByFace.get(face) ?? [];
+        list.push({ center: [round6(x), round6(y)], diameter: PLUG_WALL_HOLE });
+        plugByFace.set(face, list);
+      }
+    }
+  }
+  if (plugByFace.size > 0) {
+    issues.push(issue("plug_keepout", "info", `Plug holes are ${PLUG_HOLE_FROM_END} in from the tube end (assuming the plug is flush with the end). The far end is inside the jig's last ${MACHINE.tubeKeepOutEnd} in, so the program flags those holes ("drill by hand or move"); they are still cut.`));
+  }
+  // faces that only carry plug holes get an empty pattern
+  const patternless = new Set<TubeFaceName>();
+  const faceSpecs: TubeFaceSpec[] = [...s.faces];
+  for (const face of plugByFace.keys()) {
+    if (!faceSpecs.some((f) => f.face === face)) {
+      patternless.add(face);
+      faceSpecs.push({ face, pattern: { kind: "grid_holes", diameter: GRID_HOLE, rows: 1, every: 1 }, startOffset: 0, endOffset: 0, edgeMargin: 0.125 });
+    }
+  }
   const faces: TubeFaceFeatures[] = [];
   const webs: number[] = [];
   const borders: number[] = [];
@@ -462,37 +502,50 @@ export const buildTube: BuildTube = (spec) => {
   let textPieces = 0;
   const holesAll: { diameter: number }[] = [];
   const loopsAll: Loop[] = [];
-  for (const f of sortTubeFaces(s.faces)) {
+  for (const f of sortTubeFaces(faceSpecs)) {
     const fw = faceWidthOf(s, f.face);
-    const built = buildFace(s, f, fw, issues);
-    // text (phase 7): sits inside the usable box; pattern features that would touch it (closer than a rib) are left out
+    const built = patternless.has(f.face) ? ({ holes: [], loops: [], web: null, area: 0 } as FaceBuild) : buildFace(s, f, fw, issues);
+    const plugHoles = plugByFace.get(f.face) ?? [];
+    // pattern features stay a rib (LIGHTEN_MIN.rib) away from the plug holes
+    const dropFeatures = (blocked: Poly[], what: string): number => {
+      const clear = (ring: Poly): boolean => intersect(blocked, [ring]).length === 0;
+      const before = built.holes.length + built.loops.length;
+      built.holes = built.holes.filter((h) => clear(disc(h.center, h.diameter / 2)));
+      built.loops = built.loops.filter((l) => clear(loopPoly(l)));
+      const dropped = before - built.holes.length - built.loops.length;
+      if (dropped > 0) {
+        built.area = built.holes.reduce((sum, h) => sum + (Math.PI * h.diameter * h.diameter) / 4, 0) + built.loops.reduce((sum, l) => sum + l.area, 0);
+        issues.push(issue(what === "plug" ? "plug_cleared" : "text_cleared", "info", `${f.face} face: left out ${dropped} pattern feature${dropped === 1 ? "" : "s"} that were ${what === "plug" ? `closer than ${LIGHTEN_MIN.rib} in to a plug hole` : "inside a text's clear zone or closer than " + LIGHTEN_MIN.rib + " in to the text"}.`, null, f.face));
+      }
+      return dropped;
+    };
+    const plugBlock = plugHoles.length > 0 ? union(plugHoles.map((h) => offset([disc(h.center, h.diameter / 2)], LIGHTEN_MIN.rib)[0] as Poly)) : [];
+    if (plugBlock.length > 0) dropFeatures(plugBlock, "plug");
+    // text (phase 7, clear zone phase 8): sits inside the usable box and off the plug holes; pattern features inside the
+    // text's clear zone, or closer than a rib to the letters, are left out
     let textCuts: TextCut[] = [];
     if (f.texts && f.texts.length > 0) {
       const [ta, tb] = usableRange(s.length, f);
-      const plan = planTexts(f.texts, [rectPoly(ta, f.edgeMargin, tb, fw - f.edgeMargin)], `${f.face} face `, f.face, false);
+      // "along" / "across" decide the angle on a tube
+      const items = f.texts.map(tubeTextItem);
+      const ok = difference([rectPoly(ta, f.edgeMargin, tb, fw - f.edgeMargin)], plugBlock);
+      const plan = planTexts(items, ok, `${f.face} face `, f.face, false);
       issues.push(...plan.issues);
-      if (plan.region.length > 0) {
-        const near = offset(plan.region, LIGHTEN_MIN.rib);
-        const clear = (ring: Poly): boolean => intersect(near, [ring]).length === 0;
-        const before = built.holes.length + built.loops.length;
-        built.holes = built.holes.filter((h) => clear(disc(h.center, h.diameter / 2)));
-        built.loops = built.loops.filter((l) => clear(loopPoly(l)));
-        const dropped = before - built.holes.length - built.loops.length;
-        if (dropped > 0) issues.push(issue("text_cleared", "info", `${f.face} face: left out ${dropped} pattern feature${dropped === 1 ? "" : "s"} that were closer than ${LIGHTEN_MIN.rib} in to the text.`, null, f.face));
-        built.area = built.holes.reduce((sum, h) => sum + (Math.PI * h.diameter * h.diameter) / 4, 0) + built.loops.reduce((sum, l) => sum + l.area, 0);
-      }
+      if (plan.region.length > 0) dropFeatures(union(offset(plan.region, LIGHTEN_MIN.rib), plan.zones), "text");
       textCuts = plan.cuts;
       textThrough += plan.throughArea;
       textVolume += plan.engravedVolume;
       textPieces += plan.cuts.filter((c) => c.depth === null).length;
     }
+    built.holes.push(...plugHoles);
+    built.area += plugHoles.reduce((sum, h) => sum + (Math.PI * h.diameter * h.diameter) / 4, 0);
     if (built.holes.length + built.loops.length + textCuts.length === 0) {
       if (!issues.some((i) => i.face === f.face && i.severity === "error")) {
         issues.push(issue("no_features", "warning", `${f.face} face: no feature fits between the offsets and the ends, so this face is left uncut.`, null, f.face));
       }
       continue;
     }
-    faces.push({ face: f.face, faceWidth: fw, holes: built.holes, loops: built.loops, ...(textCuts.length > 0 ? { textCuts } : {}) });
+    faces.push({ face: f.face, faceWidth: fw, holes: built.holes, loops: built.loops, ...(textCuts.length > 0 ? { textCuts } : {}), ...(plugHoles.length > 0 ? { plugHoles } : {}) });
     if (built.web !== null) webs.push(built.web);
     borders.push(f.edgeMargin);
     cutArea += built.area;

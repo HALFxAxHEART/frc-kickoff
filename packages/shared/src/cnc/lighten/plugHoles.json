@@ -1,0 +1,334 @@
+{
+ "units": "inches",
+ "tapDiameter": 0.159,
+ "generatedBy": "apps/geometry/tools/measure_plugs.py --write",
+ "parts": [
+  {
+   "part": "WCP-0373",
+   "tube": {
+    "width": 2,
+    "height": 2
+   },
+   "wall": 0.125,
+   "body": {
+    "x": 1.735,
+    "y": 0.75,
+    "z": 1.735
+   },
+   "wideFace": [
+    -0.5,
+    0.0,
+    0.5
+   ],
+   "narrowFace": [
+    -0.5,
+    0.0,
+    0.5
+   ],
+   "holeFromOuterFace": 0.5,
+   "source": "frc-parts-library/vendor/wcp/tube-plugs/WCP-0373.step"
+  },
+  {
+   "part": "WCP-0374",
+   "tube": {
+    "width": 2,
+    "height": 1
+   },
+   "wall": 0.125,
+   "body": {
+    "x": 1.735,
+    "y": 0.75,
+    "z": 0.735
+   },
+   "wideFace": [
+    -0.5,
+    0.0,
+    0.5
+   ],
+   "narrowFace": [
+    0.0
+   ],
+   "holeFromOuterFace": 0.5,
+   "source": "frc-parts-library/vendor/wcp/tube-plugs/WCP-0374.step"
+  },
+  {
+   "part": "WCP-0375",
+   "tube": {
+    "width": 1.5,
+    "height": 1.5
+   },
+   "wall": 0.125,
+   "body": {
+    "x": 1.235,
+    "y": 0.75,
+    "z": 1.235
+   },
+   "wideFace": [
+    -0.25,
+    0.25
+   ],
+   "narrowFace": [
+    -0.25,
+    0.25
+   ],
+   "holeFromOuterFace": 0.5,
+   "source": "frc-parts-library/vendor/wcp/tube-plugs/WCP-0375.step"
+  },
+  {
+   "part": "WCP-2064",
+   "tube": {
+    "width": 1,
+    "height": 1
+   },
+   "wall": 0.125,
+   "body": {
+    "x": 0.74,
+    "y": 0.75,
+    "z": 0.74
+   },
+   "wideFace": [
+    0.0
+   ],
+   "narrowFace": [
+    0.0
+   ],
+   "holeFromOuterFace": 0.5,
+   "source": "frc-parts-library/vendor/wcp/tube-plugs/WCP-2064.step"
+  },
+  {
+   "part": "WCP-2065",
+   "tube": {
+    "width": 1,
+    "height": 1
+   },
+   "wall": 0.093,
+   "body": {
+    "x": 0.803,
+    "y": 0.75,
+    "z": 0.803
+   },
+   "wideFace": [
+    0.0
+   ],
+   "narrowFace": [
+    0.0
+   ],
+   "holeFromOuterFace": 0.5,
+   "source": "frc-parts-library/vendor/wcp/tube-plugs/WCP-2065.step"
+  },
+  {
+   "part": "WCP-2066",
+   "tube": {
+    "width": 1,
+    "height": 1
+   },
+   "wall": 0.062,
+   "body": {
+    "x": 0.865,
+    "y": 0.75,
+    "z": 0.865
+   },
+   "wideFace": [
+    0.0
+   ],
+   "narrowFace": [
+    0.0
+   ],
+   "holeFromOuterFace": 0.5,
+   "source": "frc-parts-library/vendor/wcp/tube-plugs/WCP-2066.step"
+  },
+  {
+   "part": "WCP-2070",
+   "tube": {
+    "width": 1.5,
+    "height": 1.5
+   },
+   "wall": 0.125,
+   "body": {
+    "x": 1.24,
+    "y": 0.75,
+    "z": 1.24
+   },
+   "wideFace": [
+    -0.25,
+    0.25
+   ],
+   "narrowFace": [
+    -0.25,
+    0.25
+   ],
+   "holeFromOuterFace": 0.5,
+   "source": "frc-parts-library/vendor/wcp/tube-plugs/WCP-2070.step"
+  },
+  {
+   "part": "WCP-2071",
+   "tube": {
+    "width": 1.5,
+    "height": 1.5
+   },
+   "wall": 0.062,
+   "body": {
+    "x": 1.365,
+    "y": 0.75,
+    "z": 1.365
+   },
+   "wideFace": [
+    -0.25,
+    0.25
+   ],
+   "narrowFace": [
+    -0.25,
+    0.25
+   ],
+   "holeFromOuterFace": 0.5,
+   "source": "frc-parts-library/vendor/wcp/tube-plugs/WCP-2071.step"
+  },
+  {
+   "part": "WCP-2107",
+   "tube": {
+    "width": 2,
+    "height": 2
+   },
+   "wall": 0.125,
+   "body": {
+    "x": 1.74,
+    "y": 0.75,
+    "z": 1.74
+   },
+   "wideFace": [
+    -0.5,
+    0.0,
+    0.5
+   ],
+   "narrowFace": [
+    -0.5,
+    0.0,
+    0.5
+   ],
+   "holeFromOuterFace": 0.5,
+   "source": "frc-parts-library/vendor/wcp/tube-plugs/WCP-2107.step"
+  },
+  {
+   "part": "WCP-2108",
+   "tube": {
+    "width": 2,
+    "height": 2
+   },
+   "wall": 0.093,
+   "body": {
+    "x": 1.803,
+    "y": 0.75,
+    "z": 1.802
+   },
+   "wideFace": [
+    -0.5,
+    0.0,
+    0.5
+   ],
+   "narrowFace": [
+    -0.5,
+    0.0,
+    0.5
+   ],
+   "holeFromOuterFace": 0.5,
+   "source": "frc-parts-library/vendor/wcp/tube-plugs/WCP-2108.step"
+  },
+  {
+   "part": "WCP-2109",
+   "tube": {
+    "width": 2,
+    "height": 2
+   },
+   "wall": 0.062,
+   "body": {
+    "x": 1.865,
+    "y": 0.75,
+    "z": 1.865
+   },
+   "wideFace": [
+    -0.5,
+    0.0,
+    0.5
+   ],
+   "narrowFace": [
+    -0.5,
+    0.0,
+    0.5
+   ],
+   "holeFromOuterFace": 0.5,
+   "source": "frc-parts-library/vendor/wcp/tube-plugs/WCP-2109.step"
+  }
+ ],
+ "sleeves": [
+  {
+   "part": "WCP-0377",
+   "body": {
+    "x": 1.86,
+    "y": 0.813,
+    "z": 1.86
+   },
+   "holes": 0,
+   "source": "frc-parts-library/vendor/wcp/tube-plugs/WCP-0377.step"
+  },
+  {
+   "part": "WCP-0378",
+   "body": {
+    "x": 1.79,
+    "y": 0.813,
+    "z": 0.79
+   },
+   "holes": 0,
+   "source": "frc-parts-library/vendor/wcp/tube-plugs/WCP-0378.step"
+  },
+  {
+   "part": "WCP-0379",
+   "body": {
+    "x": 1.86,
+    "y": 0.813,
+    "z": 0.86
+   },
+   "holes": 0,
+   "source": "frc-parts-library/vendor/wcp/tube-plugs/WCP-0379.step"
+  },
+  {
+   "part": "WCP-0380",
+   "body": {
+    "x": 1.885,
+    "y": 0.813,
+    "z": 0.885
+   },
+   "holes": 0,
+   "source": "frc-parts-library/vendor/wcp/tube-plugs/WCP-0380.step"
+  },
+  {
+   "part": "WCP-0381",
+   "body": {
+    "x": 1.365,
+    "y": 0.813,
+    "z": 1.365
+   },
+   "holes": 0,
+   "source": "frc-parts-library/vendor/wcp/tube-plugs/WCP-0381.step"
+  },
+  {
+   "part": "WCP-0382",
+   "body": {
+    "x": 0.785,
+    "y": 0.813,
+    "z": 0.785
+   },
+   "holes": 0,
+   "source": "frc-parts-library/vendor/wcp/tube-plugs/WCP-0382.step"
+  },
+  {
+   "part": "WCP-0383",
+   "body": {
+    "x": 0.86,
+    "y": 0.813,
+    "z": 0.86
+   },
+   "holes": 0,
+   "source": "frc-parts-library/vendor/wcp/tube-plugs/WCP-0383.step"
+  }
+ ]
+}

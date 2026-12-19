@@ -1,0 +1,1 @@
+ALTER TABLE "cnc_settings" ADD COLUMN "tube_vendor" text DEFAULT 'wcp_punched' NOT NULL;

@@ -9,3 +9,7 @@ dist
 .venv/
 __pycache__/
 .pytest_cache/
+
+# the team's own brand font (commercial, server data volume only, never committed)
+brand.ttf
+**/fonts/brand.*

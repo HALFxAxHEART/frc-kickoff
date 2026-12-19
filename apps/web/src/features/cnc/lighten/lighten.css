@@ -143,3 +143,9 @@
 .lt-vendor-note { border: 1px solid #ffb020; border-radius: 6px; padding: 6px 10px; margin: 6px 0; background: rgba(255,176,32,0.06); }
 .lt-vendor-note ul { margin: 4px 0 0; padding-left: 18px; }
 .lt-subh { margin: 14px 0 4px; }
+
+/* phase 8: the clear zone around a text, and the plug-hole note */
+.lt-zone { stroke: #ffd166; opacity: 0.85; }
+.lt-vendor-note ul { margin: 0.25rem 0 0.5rem 1.1rem; padding: 0; }
+.lt-plugs .lt-plug-end { border: 1px solid #2f4252; border-radius: 6px; padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
+.lt-plugs .lt-plug-end legend { padding: 0 0.35rem; font-weight: 600; }

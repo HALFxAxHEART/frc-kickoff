@@ -48,6 +48,8 @@ export const cncSettings = pgTable("cnc_settings", {
   fitOffsets: jsonb("fit_offsets").notNull(),
   // per material { feedScale, docScale }, set by the team after the scrap test
   speed: jsonb("speed").notNull().default({}),
+  // phase 8: the team's tube vendor (wcp_punched | swyft_grid_bearing); a job can override it
+  tubeVendor: text("tube_vendor").notNull().default("wcp_punched"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   updatedBy: text("updated_by").notNull().default(""),
 });

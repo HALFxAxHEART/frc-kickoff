@@ -20,7 +20,7 @@ import { processJob } from "./pipeline";
 import { RateLimiter } from "./rate-limit";
 import * as repo from "./repo";
 import { recoverJobs } from "./service";
-import { buildSpecPdf, lightenSummary, tubePatternLines, vendorPresetLines } from "./spec-pdf";
+import { buildSpecPdf, lightenSummary, plugLines, tubePatternLines, vendorPresetLines } from "./spec-pdf";
 import { fakePlateSpec, fakeTubeSpec, installFakeGenerators, restoreGenerators } from "./test-generators";
 import { defaultUploadDeps, handleUpload, type UploadDeps } from "./upload";
 
@@ -493,20 +493,32 @@ describe("spec sheet words", () => {
     const stats = { areaBefore: 1, areaAfter: 1, weightBefore: 1, weightAfter: 1, percentSaved: 0, minRib: null, minBorder: null, minBoss: null, pocketCount: 0, addedMinutes: 0 };
     const plain = { kind: "tube" as const, spec: fakeTubeSpec(), stats, flipOrder: [] };
     expect(vendorPresetLines(plain)).toEqual([]);
-    const spec = tubeSpecSchema.parse({ ...fakeTubeSpec(), vendorPreset: "rev_maxtube" });
+    const spec = tubeSpecSchema.parse({ ...fakeTubeSpec(), vendorPreset: "swyft_grid_bearing" });
     const lines = vendorPresetLines({ ...plain, spec });
-    expect(lines[0]).toBe("Vendor layout (UNVERIFIED, check a real tube first): REV MAXTube (2 x 1)");
-    expect(lines.length).toBe(1 + vendorTube("rev_maxtube").unverified.length);
+    expect(lines[0]).toBe("Vendor layout (UNVERIFIED, check a real tube first): SWYFT Grid + Bearing (2 x 1 only)");
+    expect(lines.length).toBe(1 + vendorTube("swyft_grid_bearing").unverified.length);
+    expect(lines.join(" ")).toContain("bearing hole spacing");
     for (const v of VENDOR_TUBES) expect(v.sources.join(" ")).not.toContain("research.md");
   });
   test("text is named on the sheet (phase 7)", () => {
     const stats = { areaBefore: 24, areaAfter: 18, weightBefore: 0.6, weightAfter: 0.45, percentSaved: 25, minRib: 0.2, minBorder: 0.2, minBoss: 0.3, pocketCount: 3, addedMinutes: 2 };
     const texts = [{ text: "FRC 254", mode: "engraved" as const, height: 0.6, at: [4, 3] as [number, number], angleDeg: 0, depth: 0.02 }, { text: "7", mode: "through" as const, height: 1, at: [2, 2] as [number, number], angleDeg: 0, depth: 0.02 }];
     const s = lightenSummary({ kind: "lighten", spec: fakePlateSpec("x", { texts }), stats }, "P");
-    expect(s).toContain('text "FRC 254", engraved 0.02 in deep, 0.6 in tall; text "7", cut through, 1 in tall');
+    expect(s).toContain('text "FRC 254", engraved 0.02 in deep, 0.6 in tall, Passion One Black, clear zone 0.25 in; text "7", cut through, 1 in tall, Passion One Black, clear zone 0.25 in');
     const base = fakeTubeSpec();
     const lines = tubePatternLines({ kind: "tube", spec: { ...base, faces: base.faces.map((f, i) => (i === 0 ? { ...f, texts: [texts[1]!] } : f)) }, stats, flipOrder: [] });
     expect(lines[0]).toContain('text "7", cut through, 1 in tall');
+    // phase 8: font, direction on a tube, clear zone, and the plug holes are named on the sheet
+    const t8 = { ...texts[1]!, font: "bebas_neue" as const, orientation: "across" as const, clearMargin: 0.5 };
+    expect(lightenSummary({ kind: "lighten", spec: fakePlateSpec("x", { texts: [{ ...t8, orientation: undefined, font: "brand" as const }] }), stats }, "P")).toContain("5090 brand (lookalike) (the cut uses the team's own font when the server has it)");
+    const tl = tubePatternLines({ kind: "tube", spec: { ...base, faces: base.faces.map((f, i) => (i === 0 ? { ...f, texts: [t8] } : f)) }, stats, flipOrder: [] });
+    expect(tl[0]).toContain('text "7", cut through, 1 in tall, Bebas Neue, across the tube, clear zone 0.5 in');
+    const withPlugs = tubeSpecSchema.parse({ ...base, plugs: { start: { on: true, faces: ["top", "bottom"], bolts: 2 }, end: { on: false, faces: ["top"], bolts: 1 } } });
+    const pl = plugLines({ kind: "tube", spec: withPlugs, stats, flipOrder: [] });
+    expect(pl.length).toBe(1);
+    expect(pl[0]).toContain("start (stop) end: top + bottom faces, 2 bolts per face");
+    expect(pl[0]).toContain("0.5 in from the tube end");
+    expect(pl[0]).toContain("WCP-0374");
   });
   test("a lightened-plate sheet and a tube sheet build, with the extra blocks", async () => {
     const report = (await fixtureResponse("plate-pocketed")).report;

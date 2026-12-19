@@ -24,6 +24,7 @@ import { z } from "zod";
 import { loopSchema, point2Schema, tubeFaceNameSchema } from "../report";
 import type { Loop, Point2, TubeFaceName } from "../report";
 import type { MaterialId } from "../types";
+import { FONT_IDS } from "./fonts";
 
 export const LIGHTEN_SCHEMA_VERSION = 1 as const;
 
@@ -79,6 +80,10 @@ export const platePatternSchema = z.enum(["truss", "isogrid", "hex", "radial", "
 export type PlatePattern = z.infer<typeof platePatternSchema>;
 export const RIB_PATTERNS: readonly PlatePattern[] = ["truss", "isogrid", "hex", "radial", "diamonds", "x_truss", "chevrons", "alt_triangles", "double_triangles", "nested_triangles"];
 
+/** Clear zone around each text (phase 8): default and top of the range, inches. */
+export const TEXT_CLEAR_DEFAULT = 0.25;
+export const TEXT_CLEAR_MAX = 1;
+
 /** Text cut into a plate or a tube face (phase 7). `at` = centre of the text; plate frame or tube face frame. */
 export const textItemSchema = z.object({
   /** letters, numbers, spaces and . , : ; ! ? + - / # & ( ) _ ' = * % @ */
@@ -91,9 +96,15 @@ export const textItemSchema = z.object({
   angleDeg: z.number().min(-180).max(180),
   /** engraved depth, inches (ignored for through) */
   depth: z.number().min(0.01).max(0.05),
+  /** which font (phase 8); absent = Passion One Black, what every phase 7 spec used */
+  font: z.enum(FONT_IDS).optional(),
+  /** clear zone (phase 8): no pattern hole or cutout inside the text's box grown by this many inches; absent = TEXT_CLEAR_DEFAULT */
+  clearMargin: z.number().min(0).max(TEXT_CLEAR_MAX).optional(),
+  /** tube faces only (phase 8): "along" reads along the tube, "across" is turned 90 degrees. Overrides angleDeg on a tube; absent = angleDeg is used */
+  orientation: z.enum(["along", "across"]).optional(),
 });
 export type TextItem = z.infer<typeof textItemSchema>;
-export const TEXT_DEFAULTS = { mode: "engraved", height: 0.5, angleDeg: 0, depth: 0.02 } as const;
+export const TEXT_DEFAULTS = { mode: "engraved", height: 0.5, angleDeg: 0, depth: 0.02, clearMargin: TEXT_CLEAR_DEFAULT } as const;
 
 export const plateLightenParamsSchema = z.object({
   pattern: platePatternSchema,
@@ -280,6 +291,20 @@ export const tubeFaceSpecSchema = z.object({
 });
 export type TubeFaceSpec = z.infer<typeof tubeFaceSpecSchema>;
 
+/** The vendors a team can buy its tube from (phase 8); the team's choice is a mentor setting, a job can override it. */
+export const TUBE_VENDOR_IDS = ["wcp_punched", "swyft_grid_bearing"] as const;
+export const tubeVendorSchema = z.enum(TUBE_VENDOR_IDS);
+export type TubeVendorId = z.infer<typeof tubeVendorSchema>;
+export const DEFAULT_TUBE_VENDOR: TubeVendorId = "wcp_punched";
+
+/** Bolt holes for a tube plug at one end (phase 8). Faces default to the two the plug bolts through (see plugData.ts). */
+export const plugEndSchema = z.object({
+  on: z.boolean(),
+  faces: z.array(tubeFaceNameSchema).min(1).max(4),
+  bolts: z.union([z.literal(1), z.literal(2)]),
+});
+export type PlugEnd = z.infer<typeof plugEndSchema>;
+
 export const tubeSpecSchema = z
   .object({
     version: z.literal(LIGHTEN_SCHEMA_VERSION),
@@ -298,7 +323,9 @@ export const tubeSpecSchema = z
      */
     clampX: z.array(z.number().min(0).max(47)).min(2).max(3),
     /** set while the faces are an untouched vendor preset (UNVERIFIED layouts); the spec sheet says so */
-    vendorPreset: z.enum(["wcp_punched", "swyft_grid", "swyft_grid_bearing", "rev_maxtube", "andymark_predrilled"]).optional(),
+    vendorPreset: tubeVendorSchema.optional().catch(undefined),
+    /** tube plug bolt holes at the start end (against the jig stop) and the far end (phase 8); absent = none */
+    plugs: z.object({ start: plugEndSchema.optional(), end: plugEndSchema.optional() }).optional(),
   })
   .superRefine((s, ctx) => {
     if (new Set(s.faces.map((f) => f.face)).size !== s.faces.length) ctx.addIssue({ code: "custom", message: "each face at most once" });
@@ -314,6 +341,10 @@ export const tubeSpecSchema = z
       if (prev !== undefined && cx - prev < CLAMP_GAP_MIN) ctx.addIssue({ code: "custom", message: `clamps must be at least ${CLAMP_GAP_MIN} in apart`, path: ["clampX"] });
     });
     if (s.wall * 2 >= Math.min(s.width, s.height)) ctx.addIssue({ code: "custom", message: "wall too thick for this tube" });
+    for (const end of ["start", "end"] as const) {
+      const p = s.plugs?.[end];
+      if (p && new Set(p.faces).size !== p.faces.length) ctx.addIssue({ code: "custom", message: "each plug face at most once", path: ["plugs", end, "faces"] });
+    }
   });
 export type TubeSpec = z.infer<typeof tubeSpecSchema>;
 
@@ -325,6 +356,8 @@ export interface TubeFaceFeatures {
   loops: Loop[];
   /** text pieces (phase 7), each with its own depth (null = through the wall); absent = no text */
   textCuts?: TextCut[];
+  /** the tube plug bolt holes (phase 8). They are also in `holes` (that is what gets cut); this list is for drawing them. */
+  plugHoles?: { center: Point2; diameter: number }[];
 }
 
 export interface TubeResult {

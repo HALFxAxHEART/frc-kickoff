@@ -50,6 +50,13 @@
       "when": 1797524278716,
       "tag": "0006_cnc_lighten",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797646488751,
+      "tag": "0007_cnc_tube_vendor",
+      "breakpoints": true
     }
   ]
 }

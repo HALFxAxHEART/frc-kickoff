@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MATERIALS, SPEED_SCALE_LIMITS, type MaterialId } from "@frckickoff/shared";
+import { MATERIALS, SPEED_SCALE_LIMITS, VENDOR_TUBES, type MaterialId, type TubeVendorId } from "@frckickoff/shared";
 import { useTRPC } from "../../lib/trpc";
 import { friendlyError } from "./errors";
 
@@ -29,6 +29,7 @@ export function SettingsDrawer({ onClose }: { onClose: () => void }) {
   const { data } = useQuery(trpc.cnc.settings.get.queryOptions());
   const [values, setValues] = useState<Record<Key, string> | null>(null);
   const [speed, setSpeed] = useState<SpeedText | null>(null);
+  const [vendor, setVendor] = useState<TubeVendorId | null>(null);
   const [by, setBy] = useState("");
   const [pin, setPin] = useState("");
   const first = useRef<HTMLInputElement>(null);
@@ -53,6 +54,9 @@ export function SettingsDrawer({ onClose }: { onClose: () => void }) {
       );
     }
   }, [data, speed]);
+  useEffect(() => {
+    if (data && vendor === null) setVendor(data.tubeVendor);
+  }, [data, vendor]);
   useEffect(() => {
     closeBtn.current?.focus();
     const onKey = (e: KeyboardEvent) => {
@@ -83,7 +87,7 @@ export function SettingsDrawer({ onClose }: { onClose: () => void }) {
     const speedOut = Object.fromEntries(
       MATERIAL_IDS.map((id) => [id, { feedScale: Number(speed[id].feed) / 100, docScale: Number(speed[id].doc) / 100 }]),
     );
-    save.mutate({ fitOffsets: fit, speed: speedOut, by: by.trim(), pin });
+    save.mutate({ fitOffsets: fit, speed: speedOut, ...(vendor ? { tubeVendor: vendor } : {}), by: by.trim(), pin });
   }
 
   return (
@@ -161,6 +165,17 @@ export function SettingsDrawer({ onClose }: { onClose: () => void }) {
             </fieldset>
           ))}
           {speedInvalid && <p className="cnc-error" role="alert">Feed must be {FEED_PCT[0]}-{FEED_PCT[1]}% and depth {DOC_PCT[0]}-{DOC_PCT[1]}%.</p>}
+          <h3 className="cnc-h3">Tube vendor</h3>
+          <p className="muted">
+            All the tube comes from one vendor. The tube generator starts with this vendor's hole layout on every face; a student can pick the other one for a single job.
+            Both layouts are still unverified against a real tube (the spec sheet says so).
+          </p>
+          <div className="field">
+            <label htmlFor="tube-vendor">Our tube vendor</label>
+            <select id="tube-vendor" value={vendor ?? ""} disabled={!vendor || data?.canChange === false} onChange={(e) => setVendor(e.target.value as TubeVendorId)}>
+              {VENDOR_TUBES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+            </select>
+          </div>
           <div className="field">
             <label htmlFor="fit-by">Your name (printed on spec sheets, so we know who changed it)</label>
             <input id="fit-by" type="text" maxLength={40} required value={by} onChange={(e) => setBy(e.target.value)} disabled={data?.canChange === false} />

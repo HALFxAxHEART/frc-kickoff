@@ -1,8 +1,9 @@
 import { useRef } from "react";
-import type { TubeFaceName, TubeResult, TubeSpec } from "@frckickoff/shared";
+import { type TubeFaceName, type TubeFaceSpec, type TubeResult, type TubeSpec } from "@frckickoff/shared";
 import { circlePoints, loopPoints, loopsPath } from "./svgPath";
 import { FACE_ORDER, faceToTube, faceWidthOf, moveClamp, normalVisible, project, usableRange } from "./tubeEdit";
 import { useSvgUnit } from "./useSvgUnit";
+import { textZonePath } from "./textSpot";
 
 export const FACE_LABEL: Record<TubeFaceName, string> = { top: "Top", bottom: "Bottom", front: "Front", back: "Back" };
 const FACE_COLOR: Record<TubeFaceName, string> = { top: "#3b5870", bottom: "#2c4153", front: "#35506a", back: "#2f485f" };
@@ -39,7 +40,8 @@ export function CrossSection({ spec }: { spec: Pick<TubeSpec, "width" | "height"
 
 /* -- the unfolded strip view with dimensions, end offsets and draggable clamp markers -- */
 export function TubeStrip({ spec, result, onClamps, onTextMove, selectedText, onTextSelect }: { spec: TubeSpec; result: TubeResult | null; onClamps: (c: number[]) => void; onTextMove: (face: TubeFaceName, index: number, at: [number, number]) => void; selectedText: { face: TubeFaceName; index: number } | null; onTextSelect: (s: { face: TubeFaceName; index: number } | null) => void }) {
-  const faces = FACE_ORDER.filter((f) => spec.faces.some((x) => x.face === f));
+  // faces with a pattern, plus faces that only carry plug holes
+  const faces = FACE_ORDER.filter((f) => spec.faces.some((x) => x.face === f) || result?.faces.some((x) => x.face === f));
   const L = spec.length;
   const probe = useSvgUnit(L + 2);
   // room for the face names on the left: about 64 screen pixels, whatever the zoom
@@ -95,7 +97,7 @@ export function TubeStrip({ spec, result, onClamps, onTextMove, selectedText, on
     >
       <g transform={`translate(${padL} 0)`}>
         {rows.map(({ face, y0, h }) => {
-          const fs = spec.faces.find((x) => x.face === face)!;
+          const fs: TubeFaceSpec = spec.faces.find((x) => x.face === face) ?? { face, pattern: { kind: "grid_holes", diameter: 0.201, rows: 1, every: 1 }, startOffset: 0, endOffset: 0, edgeMargin: 0.125 };
           const feat = result?.faces.find((x) => x.face === face);
           const [from, to] = usableRange(L, fs);
           const yy = (v: number) => y0 + h - v; // face y (from the front edge) up
@@ -104,9 +106,14 @@ export function TubeStrip({ spec, result, onClamps, onTextMove, selectedText, on
               <rect x={0} y={y0} width={L} height={h} fill={FACE_COLOR[face]} stroke="#9fb7c9" strokeWidth={u * 1.2} />
               <rect x={0} y={y0 + (h - Math.max(0, h - 2 * fs.edgeMargin)) / 2 - 0} width={L} height={Math.max(0, h - 2 * fs.edgeMargin)} fill="none" stroke="#9fb7c9" strokeWidth={u} strokeDasharray={`${u * 3} ${u * 3}`} opacity="0.5" />
               <path d={`M0 ${y0}H${from}V${y0 + h}H0Z M${to} ${y0}H${L}V${y0 + h}H${to}Z`} fill="rgba(232,184,74,0.18)" />
-              {feat?.holes.map((hole, i) => (
-                <circle key={i} cx={hole.center[0]} cy={yy(hole.center[1])} r={hole.diameter / 2} fill="#0d1216" stroke="#bfe7ff" strokeWidth={u} />
-              ))}
+              {feat?.holes.map((hole, i) => {
+                const plug = feat.plugHoles?.some((p) => p.center[0] === hole.center[0] && p.center[1] === hole.center[1]);
+                return <circle key={i} cx={hole.center[0]} cy={yy(hole.center[1])} r={hole.diameter / 2} fill="#0d1216" stroke={plug ? "#ff9f43" : "#bfe7ff"} strokeWidth={plug ? u * 2 : u} data-plug={plug ? "1" : undefined} />;
+              })}
+              {(fs.texts ?? []).map((t, i) => {
+                const zone = textZonePath(t, y0 + h, true);
+                return zone ? <path key={`z${i}`} d={zone} className="lt-zone" fill="none" strokeWidth={u * 1.4} strokeDasharray={`${u * 5} ${u * 4}`} pointerEvents="none" /> : null;
+              })}
               {feat && feat.loops.length > 0 && <path d={loopsPath({ top: y0 + h }, feat.loops).replace(/NaN/g, "0")} fill="#0d1216" stroke="#bfe7ff" strokeWidth={u} />}
               {feat?.textCuts && feat.textCuts.length > 0 && (
                 <path d={loopsPath({ top: y0 + h }, feat.textCuts.flatMap((c) => [c.loop, ...c.islands])).replace(/NaN/g, "0")} fillRule="evenodd" fill="#0d1216" stroke="#bfe7ff" strokeWidth={u} pointerEvents="none" />
@@ -221,7 +228,7 @@ export function TubeIso({ spec, result, yaw: turn }: { spec: TubeSpec; result: T
           <g key={f}>
             <polygon points={pts(faceSurface(f))} fill={FACE_COLOR[f]} stroke="#9fb7c9" strokeWidth={unit * 1.2} />
             {feat?.holes.map((h, i) => (
-              <polygon key={`h${i}`} points={poly(circlePoints(h.center, h.diameter, 18))} fill="#0d1216" stroke="#bfe7ff" strokeWidth={unit * 0.8} />
+              <polygon key={`h${i}`} points={poly(circlePoints(h.center, h.diameter, 18))} fill="#0d1216" stroke={feat.plugHoles?.some((p) => p.center[0] === h.center[0] && p.center[1] === h.center[1]) ? "#ff9f43" : "#bfe7ff"} strokeWidth={unit * 0.8} />
             ))}
             {feat?.loops.map((l, i) => (
               <polygon key={`l${i}`} points={poly(loopPoints(l))} fill="#0d1216" stroke="#bfe7ff" strokeWidth={unit * 0.8} />

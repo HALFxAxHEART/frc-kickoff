@@ -43,7 +43,7 @@ import type {
   RibGraph,
 } from "./contract";
 import { circleLoop, loopIsContinuous, polyToLoop, slotLoop } from "./arcs";
-import { planTexts } from "./textPlace";
+import { planTexts, textClearZone } from "./textPlace";
 import { buildTextCached } from "./text";
 import { delaunay } from "./delaunay";
 import {
@@ -208,11 +208,15 @@ function regionsFor(source: LightenSource, params: PlateLightenParams): Regions 
   // text (phase 7): its cut area, and a rib around it, is not for the pattern. Text that is invalid or outside the area is
   // reported by buildPlatePockets; here it only keeps the pattern off.
   const textRegion: Poly[] = [];
+  const textZones: Poly[] = [];
   for (const t of params.texts ?? []) {
     const b = buildTextCached(t);
-    if (b.problems.length === 0) textRegion.push(...b.region);
+    if (b.problems.length === 0) {
+      textRegion.push(...b.region);
+      textZones.push(...textClearZone(t, b.region)); // phase 8: the clear zone, no pattern pocket inside it
+    }
   }
-  const allowed = textRegion.length > 0 ? difference(allowedBase, offset(textRegion, params.ribWidth)) : allowedBase;
+  const allowed = textRegion.length > 0 ? difference(allowedBase, union(offset(textRegion, params.ribWidth), textZones)) : allowedBase;
   return { outline, inset, cutGrown, ribRegion, ribRegionTol: offset(ribRegion, REGION_TOL), allowed, allowedBase, textRegion, holeReach };
 }
 

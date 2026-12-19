@@ -1,7 +1,12 @@
 export * from "./contract";
 export { autoLayout, buildPlatePockets, defaultPlateParams } from "./plate";
 export { buildTube, defaultClampX, defaultTubeSpec } from "./tube";
-export { VENDOR_TUBES, vendorTube, vendorTubeFaces } from "./vendorTubes";
+export { VENDOR_TUBES, vendorFitProblem, vendorTube, vendorTubeFaces } from "./vendorTubes";
+export { DEFAULT_PLUG_FACES, PLUG_HOLE_FROM_END, PLUG_PARTS, PLUG_SLEEVES, PLUG_TAP_DIAMETER, PLUG_WALL_HOLE, plugBoltYs, plugFor } from "./plugData";
+export type { PlugPart } from "./plugData";
+export { DEFAULT_FONT, FONT_IDS, FONTS } from "./fonts";
+export type { FontId, FontInfo } from "./fonts";
 export type { VendorTube, VendorTubeId } from "./vendorTubes";
 export { BuildRequestError, lightenSourceFromReport, plateBuildRequest, tubeBuildRequest } from "./build";
-export { buildText, buildTextCached, TEXT_CHARS, TEXT_MIN, TEXT_MIN_HEIGHT, textPolys } from "./text";
+export { brandFontIsReal, buildText, buildTextCached, clearBrandFont, setBrandFont, TEXT_CHARS, TEXT_MIN, TEXT_MIN_HEIGHT, TEXT_MIN_HEIGHTS, textMinHeight, textPolys } from "./text";
+export { textClearZone, tubeTextItem } from "./textPlace";

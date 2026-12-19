@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { CutShape, LightenIssue, LightenSource, PlateLayout, PlateLightenParams, PlateLightenResult, Point2 } from "@frckickoff/shared";
 import { loopsBox, loopsPath, slotPath, type Frame } from "./svgPath";
+import { textZonePath } from "./textSpot";
 import { addRib, deleteNode, deleteRib, moveNode, moveShape, nearestOnSegment, rectKeepOut, shapeCenter, splitRib, type KeepOut } from "./layoutEdit";
 
 export type Mode = "select" | "addRib" | "keepOut";
@@ -343,6 +344,10 @@ export function PlateCanvas(p: Props) {
         )}
         {shapes?.map((s) => <ShapeView key={s.id} s={s} frame={frame} u={u} selected={selection?.kind === "shape" && selection.id === s.id} />)}
 
+        {(params.texts ?? []).map((t, i) => {
+          const zone = textZonePath(t, frame.top);
+          return zone ? <path key={`zone${i}`} d={zone} className="lt-zone" fill="none" strokeWidth={px(1.2)} strokeDasharray={`${px(5)} ${px(4)}`} pointerEvents="none" /> : null;
+        })}
         {(params.texts ?? []).map((t, i) => (
           <g key={`text${i}`} data-hit={`text:${i}`} className="lt-node lt-texthandle">
             <circle cx={t.at[0]} cy={frame.top - t.at[1]} r={px(16)} fill="transparent" />

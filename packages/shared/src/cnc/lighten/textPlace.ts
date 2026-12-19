@@ -2,12 +2,48 @@
  * Putting the text of a plate or a tube face on its allowed area (phase 7): checks and the cuts to send to the worker.
  */
 import type { Point2 } from "../report";
-import { LIGHTEN_MIN } from "./contract";
+import { LIGHTEN_MIN, TEXT_CLEAR_DEFAULT } from "./contract";
 import type { LightenIssue, TextCut, TextItem } from "./contract";
 import { difference, intersect, netArea, offset } from "./geo";
-import type { Poly } from "./geo";
+import type { Poly, Pt } from "./geo";
 import { buildTextCached } from "./text";
 import type { TextBuild } from "./text";
+
+/**
+ * The clear zone of a text (phase 8): its bounding box, measured along the text's own direction, grown by the item's
+ * clearMargin (default TEXT_CLEAR_DEFAULT). No pattern hole or cutout may touch it. `region` = the text's cut area.
+ */
+export function textClearZone(item: Pick<TextItem, "at" | "angleDeg" | "clearMargin">, region: readonly Poly[]): Poly[] {
+  if (region.length === 0) return [];
+  const a = (item.angleDeg * Math.PI) / 180;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const ring of region) {
+    for (const [px, py] of ring) {
+      // into the text's own frame (undo the rotation about `at`)
+      const dx = px - item.at[0];
+      const dy = py - item.at[1];
+      const u = c * dx + s * dy;
+      const v = -s * dx + c * dy;
+      x0 = Math.min(x0, u);
+      x1 = Math.max(x1, u);
+      y0 = Math.min(y0, v);
+      y1 = Math.max(y1, v);
+    }
+  }
+  const m = item.clearMargin ?? TEXT_CLEAR_DEFAULT;
+  const box: Pt[] = [[x0 - m, y0 - m], [x1 + m, y0 - m], [x1 + m, y1 + m], [x0 - m, y1 + m]];
+  return [box.map(([u, v]): Pt => [item.at[0] + c * u - s * v, item.at[1] + s * u + c * v])];
+}
+
+/** A text as it is cut on a tube face: "along" reads along the tube (0 deg), "across" is turned 90 deg. No orientation = angleDeg as given. */
+export function tubeTextItem(t: TextItem): TextItem {
+  return t.orientation ? { ...t, angleDeg: t.orientation === "across" ? 90 : 0 } : t;
+}
 
 export interface PlacedText {
   item: TextItem;
@@ -18,6 +54,8 @@ export interface TextPlan {
   placed: PlacedText[];
   /** the cut regions of all the text, as polygons */
   region: Poly[];
+  /** the clear zones of the texts that were placed (phase 8), as polygons */
+  zones: Poly[];
   cuts: TextCut[];
   /** area removed all the way through / engraved, sq in */
   throughArea: number;
@@ -32,7 +70,7 @@ export interface TextPlan {
  * inside it (never clipped silently) and texts must keep LIGHTEN_MIN.rib apart (a rib between letters).
  */
 export function planTexts(items: readonly TextItem[] | undefined, ok: Poly[], where: string, face?: LightenIssue["face"], allowEngraved = true): TextPlan {
-  const plan: TextPlan = { placed: [], region: [], cuts: [], throughArea: 0, engravedArea: 0, engravedVolume: 0, issues: [] };
+  const plan: TextPlan = { placed: [], region: [], zones: [], cuts: [], throughArea: 0, engravedArea: 0, engravedVolume: 0, issues: [] };
   const add = (code: string, message: string, at: Point2): void => {
     plan.issues.push(face ? { code, severity: "error", message, at, face } : { code, severity: "error", message, at });
   };
@@ -56,6 +94,7 @@ export function planTexts(items: readonly TextItem[] | undefined, ok: Poly[], wh
     }
     plan.placed.push({ item, build });
     plan.region.push(...build.region);
+    plan.zones.push(...textClearZone(item, build.region));
     const depth = item.mode === "engraved" ? item.depth : null;
     for (const piece of build.pieces) plan.cuts.push({ loop: piece.loop, islands: piece.islands, depth });
     if (item.mode === "through") plan.throughArea += build.area;

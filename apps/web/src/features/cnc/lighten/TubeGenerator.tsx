@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { buildTube, defaultClampX, defaultTubeSpec, VENDOR_TUBES, vendorTube, vendorTubeFaces, type TextItem, type TubeFaceSpec, type TubePattern, type TubeSpec, type VendorTubeId } from "@frckickoff/shared";
+import { buildTube, DEFAULT_PLUG_FACES, DEFAULT_TUBE_VENDOR, defaultClampX, defaultTubeSpec, PLUG_HOLE_FROM_END, plugFor, VENDOR_TUBES, vendorFitProblem, vendorTube, vendorTubeFaces, type PlugEnd, type TextItem, type TubeFaceSpec, type TubePattern, type TubeSpec, type VendorTubeId } from "@frckickoff/shared";
 import type { TubeFaceName } from "@frckickoff/shared";
 import { useTRPC } from "../../../lib/trpc";
 import { friendlyError } from "../errors";
@@ -153,6 +153,7 @@ export function TubeGenerator() {
     update({ ...spec, vendorPreset: undefined, faces: spec.faces.map((f) => (f.face === activeFace.face ? { ...f, ...patch } : f)) });
   }
 
+  const { data: settings } = useQuery(trpc.cnc.settings.get.queryOptions());
   const [selText, setSelText] = useState<{ face: TubeFaceName; index: number } | null>(null);
   const vendor: VendorTubeId | "" = spec.vendorPreset ?? "";
   function moveText(face: TubeFaceName, index: number, at: [number, number]) {
@@ -163,13 +164,35 @@ export function TubeGenerator() {
       setSpec((s) => ({ ...s, vendorPreset: undefined }));
       return;
     }
-    // the vendor layout covers all four faces; texts already on a face stay
-    const faces = vendorTubeFaces(id, spec).map((f) => {
-      const old = spec.faces.find((o) => o.face === f.face);
-      return old?.texts ? { ...f, texts: old.texts } : f;
-    });
-    update({ ...spec, faces, vendorPreset: id });
+    const v = vendorTube(id);
+    let base = spec;
+    // a vendor that only makes some sizes / walls moves the tube to one it makes
+    if (vendorFitProblem(id, base) !== null) {
+      if (v.sizes && !v.sizes.some((z) => Math.abs(z.width - base.width) < 0.01 && Math.abs(z.height - base.height) < 0.01)) {
+        const first = v.sizes[0]!;
+        base = { ...base, width: first.width, height: first.height };
+        setSize(first.width === 2 && first.height === 1 ? "2x1" : "custom");
+      }
+      if (v.walls && !v.walls.some((w) => Math.abs(w - base.wall) < 0.0006)) base = { ...base, wall: v.walls[0]! };
+    }
+    // the vendor layout covers all four faces; texts already on a face stay (vendorTubeFaces keeps them)
+    const faces = vendorTubeFaces(id, base);
+    update({ ...base, faces, vendorPreset: id });
     setActive(faces[0]?.face ?? "top");
+  }
+  const teamVendor: VendorTubeId = settings?.tubeVendor ?? DEFAULT_TUBE_VENDOR;
+  const appliedTeam = useRef(false);
+  useEffect(() => {
+    // first load: the team's vendor (a mentor setting) fills the faces, once, unless the student already changed something
+    if (!settings || appliedTeam.current) return;
+    appliedTeam.current = true;
+    pickVendor(settings.tubeVendor);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings]);
+  function patchPlug(end: "start" | "end", patch: Partial<PlugEnd> | null) {
+    const cur: PlugEnd = spec.plugs?.[end] ?? { on: false, faces: [...DEFAULT_PLUG_FACES], bolts: 2 };
+    const next = patch === null ? undefined : { ...cur, ...patch };
+    setSpec((sp) => ({ ...sp, plugs: { ...sp.plugs, [end]: next } }));
   }
   const vendorInfo = vendor ? vendorTube(vendor) : null;
   const faceTexts: TextItem[] = activeFace?.texts ?? [];
@@ -281,15 +304,17 @@ export function TubeGenerator() {
           </div>
           {activeFace && (
             <div role="tabpanel" aria-label={`${FACE_LABEL[activeFace.face]} face settings`}>
-              <label htmlFor="lt-vendor">Vendor tube preset</label>
+              <label htmlFor="lt-vendor">Tube vendor</label>
               <select id="lt-vendor" value={vendor} onChange={(e) => pickVendor(e.target.value as VendorTubeId | "")}>
-                <option value="">None (my own pattern)</option>
-                {VENDOR_TUBES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+                {vendor === "" && <option value="">Custom (you edited a face)</option>}
+                {VENDOR_TUBES.map((v) => <option key={v.id} value={v.id}>{v.label}{v.id === teamVendor ? " (team default)" : ""}</option>)}
               </select>
+              <p className="muted cnc-small">The team's vendor is a mentor setting. Choosing one here changes only this job and fills all four faces with that vendor's holes.</p>
               {vendorInfo && (
                 <div className="lt-vendor-note cnc-small" role="note">
-                  <p><strong>{vendorInfo.vendor}.</strong> Fills all four faces with the hole layout of this tube. {vendorInfo.measured ? "Measured from the vendor drawing." : "These numbers are NOT measured. Check a real tube before you cut:"}</p>
+                  <p><strong>{vendorInfo.vendor}.</strong> {vendorInfo.measured ? "Measured from the vendor drawing." : "These numbers are NOT measured. Check a real tube before you cut:"}</p>
                   <ul>{vendorInfo.unverified.map((u) => <li key={u}>Not confirmed: {u}</li>)}</ul>
+                  <p className="muted">Known: {vendorInfo.known.join("; ")}.</p>
                 </div>
               )}
               <label htmlFor="lt-pat">Pattern</label>
@@ -304,9 +329,10 @@ export function TubeGenerator() {
               <Field label="From the far end" unit="in" value={activeFace.endOffset} min={0} max={48} step={0.25} onChange={(v) => patchFace({ endOffset: v })} hint="Solid tube after the last feature." />
               <Field label="Edge margin" unit="in" value={activeFace.edgeMargin} min={0.125} max={1} step={0.005} onChange={(v) => patchFace({ edgeMargin: v })} hint="Clear distance from the rounded corners." />
               <h4 className="lt-subh">Text on the {FACE_LABEL[activeFace.face].toLowerCase()} face</h4>
-              <p className="muted cnc-small">Engraved text is not available on tube faces yet (the machine program reader only handles cuts through the wall). Use "Cut through", or engrave a plate.</p>
+              <p className="muted cnc-small">Text on a tube is cut through (engraving a tube face is not available yet). New text starts centred on the face. "Along" reads along the tube, "across" is turned 90 degrees.</p>
               <TextEditor
                 where={`tube-${activeFace.face}`}
+                tube
                 texts={faceTexts}
                 onChange={(t) => patchFace({ texts: t.length > 0 ? t : undefined })}
                 issues={faceTextIssues}
@@ -318,6 +344,45 @@ export function TubeGenerator() {
               <button type="button" disabled={spec.faces.length < 2} onClick={() => update({ ...spec, faces: copyFaceToAll(spec.faces, activeFace.face) })}>Copy the {FACE_LABEL[activeFace.face].toLowerCase()} face settings to all faces</button>
             </div>
           )}
+        </section>
+
+        <section className="card lt-plugs" aria-label="Tube plugs">
+          <h3 className="cnc-h2">Tube plug holes</h3>
+          {(() => {
+            const plug = plugFor(spec.width, spec.height, spec.wall);
+            return plug ? (
+              <p className="muted cnc-small">Bolt holes for the WCP tube plug {plug.part} (#10-32), {PLUG_HOLE_FROM_END} in from the tube end. The spacing is measured from the WCP STEP file; that the plug sits flush with the tube end is an assumption.</p>
+            ) : (
+              <p className="lt-warn cnc-small" role="status">WCP makes no tube plug for a {spec.width} x {spec.height} in tube, so plug holes are not available.</p>
+            );
+          })()}
+          {(["start", "end"] as const).map((end) => {
+            const p = spec.plugs?.[end];
+            const on = p?.on ?? false;
+            const faces = p?.faces ?? [...DEFAULT_PLUG_FACES];
+            return (
+              <fieldset className="lt-plug-end" key={end}>
+                <legend>{end === "start" ? "Start end (against the jig stop)" : "Far end"}</legend>
+                <label className="cnc-check"><input type="checkbox" checked={on} onChange={(e) => patchPlug(end, { on: e.target.checked })} /> Plug holes at this end</label>
+                {on && (
+                  <>
+                    <div className="lt-faces" role="group" aria-label={`${end} end plug faces`}>
+                      {FACE_ORDER.map((f) => (
+                        <label key={f} className="cnc-check">
+                          <input type="checkbox" checked={faces.includes(f)} disabled={faces.includes(f) && faces.length === 1} onChange={(e) => patchPlug(end, { faces: e.target.checked ? [...faces, f] : faces.filter((x) => x !== f) })} /> {FACE_LABEL[f]}
+                        </label>
+                      ))}
+                    </div>
+                    <div className="lt-seg" role="radiogroup" aria-label={`${end} end bolts per face`}>
+                      {([1, 2] as const).map((n) => (
+                        <button key={n} type="button" role="radio" aria-checked={(p?.bolts ?? 2) === n} aria-pressed={(p?.bolts ?? 2) === n} onClick={() => patchPlug(end, { bolts: n })}>{n} bolt{n === 1 ? "" : "s"} per face</button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </fieldset>
+            );
+          })}
         </section>
 
         <section className="card lt-submit" aria-label="Make the programs">

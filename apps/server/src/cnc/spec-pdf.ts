@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
-import { CLAMP_CHECK, vendorTube } from "@frckickoff/shared";
-import type { GeometryReport, JobOrigin, MaterialId, Point2, ToolpathPreview, Verdict } from "@frckickoff/shared";
+import { CLAMP_CHECK, DEFAULT_FONT, FONTS, PLUG_HOLE_FROM_END, PLUG_WALL_HOLE, plugFor, TEXT_CLEAR_DEFAULT, vendorTube } from "@frckickoff/shared";
+import type { FontId, GeometryReport, JobOrigin, MaterialId, Point2, ToolpathPreview, Verdict } from "@frckickoff/shared";
 import { feedRow } from "./feeds";
 import { MATERIAL_LABELS, type CamSummary, type StoredCheck } from "./model";
 
@@ -69,11 +69,12 @@ function lb(v: number): string {
   return (Math.round(v * 100) / 100).toFixed(2);
 }
 
-type TextSpec = { text: string; mode: "engraved" | "through"; height: number; depth: number };
+type TextSpec = { text: string; mode: "engraved" | "through"; height: number; depth: number; font?: FontId; orientation?: "along" | "across"; clearMargin?: number };
 
-/** "text "FRC 254" engraved 0.02 in deep, 0.6 in tall" for the spec sheet (phase 7). */
+/** "text "FRC 254", engraved 0.02 in deep, 0.6 in tall, Passion One Black, clear zone 0.25 in" for the spec sheet (phases 7 and 8). */
 export function textLine(t: TextSpec): string {
-  return `text "${t.text}", ${t.mode === "engraved" ? `engraved ${fmtIn(t.depth)} in deep` : "cut through"}, ${fmtIn(t.height)} in tall`;
+  const font = FONTS[t.font ?? DEFAULT_FONT];
+  return `text "${t.text}", ${t.mode === "engraved" ? `engraved ${fmtIn(t.depth)} in deep` : "cut through"}, ${fmtIn(t.height)} in tall, ${font.label}${t.font === "brand" ? " (the cut uses the team's own font when the server has it)" : ""}${t.orientation ? `, ${t.orientation === "along" ? "along the tube" : "across the tube"}` : ""}, clear zone ${fmtIn(t.clearMargin ?? TEXT_CLEAR_DEFAULT)} in`;
 }
 
 /** The one-sentence summary printed on a lightened plate's spec sheet. */
@@ -118,6 +119,18 @@ export function vendorPresetLines(origin: TubeOrigin): string[] {
   if (!id) return [];
   const v = vendorTube(id);
   return [`Vendor layout (UNVERIFIED, check a real tube first): ${v.label}`, ...v.unverified.map((u) => `Not confirmed: ${u}`)];
+}
+
+/** Tube plug bolt holes, one line per end that has them (phase 8). */
+export function plugLines(origin: TubeOrigin): string[] {
+  const out: string[] = [];
+  for (const end of ["start", "end"] as const) {
+    const p = origin.spec.plugs?.[end];
+    if (!p || !p.on) continue;
+    const part = plugFor(origin.spec.width, origin.spec.height, origin.spec.wall);
+    out.push(`Plug holes, ${end === "start" ? "start (stop) end" : "far end"}: ${p.faces.join(" + ")} face${p.faces.length === 1 ? "" : "s"}, ${p.bolts} bolt${p.bolts === 1 ? "" : "s"} per face, ${fmtIn(PLUG_WALL_HOLE)} in clearance holes ${fmtIn(PLUG_HOLE_FROM_END)} in from the tube end${part ? ` (hole layout measured from ${part.part}; assumes the plug is seated flush with the tube end)` : ""}.`);
+  }
+  return out;
 }
 
 /** One line per patterned face of a generated tube. */
@@ -396,6 +409,7 @@ export async function buildSpecPdf(input: SpecInput): Promise<Uint8Array> {
     const t = origin.spec;
     sheet.para(`${fmtIn(t.width)} x ${fmtIn(t.height)} tube, ${fmtIn(t.wall)} wall, ${fmtIn(t.length)} in long. Weight ${lb(origin.stats.weightBefore)} -> ${lb(origin.stats.weightAfter)} lb (-${(Math.round(origin.stats.percentSaved * 10) / 10).toFixed(1)} %). No FEA: re-check stress spots.`, { size: 10 });
     for (const line of tubePatternLines(origin)) sheet.para(line, { size: 9.5, gap: 2 });
+    for (const line of plugLines(origin)) sheet.para(line, { size: 9.5, gap: 2 });
     for (const line of vendorPresetLines(origin)) sheet.para(line, { size: 9.5, gap: 2, font: bold });
   }
 

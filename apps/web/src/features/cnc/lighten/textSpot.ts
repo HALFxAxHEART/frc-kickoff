@@ -1,4 +1,4 @@
-import { buildTextCached, type Loop, type Point2, type TextItem } from "@frckickoff/shared";
+import { buildTextCached, textClearZone, tubeTextItem, type Loop, type Point2, type TextItem } from "@frckickoff/shared";
 import { loopPoints } from "./svgPath";
 
 function insideRing(pt: Point2, ring: readonly Point2[]): boolean {
@@ -50,4 +50,17 @@ export function findTextSpot(item: TextItem, allowed: readonly Loop[], existing:
     if (samples.every((s) => insideLoops([c[0] + s[0], c[1] + s[1]], rings))) return [Math.round(c[0] * 100) / 100, Math.round(c[1] * 100) / 100];
   }
   return null;
+}
+
+/**
+ * SVG path of the clear zone around a text (the text's box grown by its margin): no pattern hole or cutout comes inside.
+ * `top` = the drawing frame's top (y flips on screen). Null while the text has no valid letters. `tube` applies along / across.
+ */
+export function textZonePath(item: TextItem, top: number, tube = false): string | null {
+  const it = tube ? tubeTextItem(item) : item;
+  const b = buildTextCached(it);
+  if (b.problems.length > 0 || b.region.length === 0) return null;
+  const zone = textClearZone(it, b.region);
+  const r = (v: number): string => (Math.round(v * 1000) / 1000).toString();
+  return zone.map((ring) => `M${ring.map(([x, y]) => `${r(x)} ${r(top - y)}`).join("L")}Z`).join("");
 }

@@ -149,3 +149,17 @@ through the same rules, G-code and spec sheet as an upload.
   are in `apps/geometry/selftest/selftest-lighten.expected.json` and `selftest-tube.expected.json`.
 - Outputs from the worker are untrusted: a symlinked, non-regular or oversized `output.step` (50 MB) / `output.dxf`
   (20 MB) is refused.
+
+## Phase 8: tube vendor, plug holes, fonts
+
+- **Tube vendor** is a mentor setting (CNC settings drawer, behind the PIN): `WCP punched grid` (default) or `SWYFT Grid + Bearing`.
+  Stored in `cnc_settings.tube_vendor` (migration `0007_cnc_tube_vendor`, additive, default `wcp_punched`). A tube job can override it. Every
+  change goes to the log and GlitchTip like the other settings.
+- **The team's own 5090 brand font** (optional). The brand wordmark font is commercial and is not in git. To use it, copy it to
+  `<CNC_DATA_DIR>/fonts/brand.ttf` (default `/data/cnc/fonts/brand.ttf`) on the server. The generator picks it up on the next build (no
+  restart): the "5090 brand" font entry is then cut with that file instead of the free lookalike (Cinzel Black). Delete the file to go back.
+  There is no upload page and the file is never sent to browsers (the browser preview keeps showing the lookalike). The file is
+  checked before use (regular file, not a symlink, 1 KB to 4 MB, parses, has A and 0, draws something); a bad file is skipped
+  with one log line ("brand font ignored ...") and the lookalike is used. The real font gets the lookalike's minimum letter heights
+  plus the generator's own stroke and gap checks, so a letter that cannot be cut is still refused.
+- Fonts in the app are OFL files vendored under `packages/shared/src/cnc/lighten/fonts/` with their licence texts.

@@ -15,7 +15,9 @@
 import opentype from "opentype.js";
 import type { Loop, Point2 } from "../report";
 import { polyToLoop } from "./arcs";
-import { PASSION_ONE_BLACK_BASE64 } from "./fonts/passionOneBlack";
+import { fontBase64, DEFAULT_FONT } from "./fonts";
+import { TEXT_MIN_TABLE } from "./textMinTable";
+import type { FontId } from "./fonts";
 import { LIGHTEN_MIN } from "./contract";
 import type { TextItem } from "./contract";
 import { difference, offset, signedArea, strokes, union } from "./geo";
@@ -31,26 +33,73 @@ export const TEXT_MIN = {
 /** Characters the vendored font covers (checked at build time against the font's own glyphs). */
 export const TEXT_CHARS = /^[A-Za-z0-9 .,:;!?+\-/#&()_'=*%@]*$/;
 
-let cached: opentype.Font | null = null;
-function font(): opentype.Font {
-  if (cached) return cached;
-  const bin = atob(PASSION_ONE_BLACK_BASE64);
+const parsedFonts = new Map<FontId, opentype.Font>();
+/** The team's own brand font (server only, from the data volume), when one was loaded and passed the checks. */
+let brandReal: opentype.Font | null = null;
+let brandRevision = 0;
+
+function decode(b64: string): ArrayBuffer {
+  const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  cached = opentype.parse(bytes.buffer);
-  return cached;
+  return bytes.buffer;
 }
 
-/** Test hook: measure another font (null = back to the vendored one). Not used in the app. */
-export function useFontBytes(bytes: ArrayBuffer | null): void {
-  cached = bytes ? opentype.parse(bytes) : null;
+/** The parsed font for an id (undefined = the default font). "brand" is the team's real font when one was installed. */
+function font(id: FontId = DEFAULT_FONT): opentype.Font {
+  if (id === "brand" && brandReal) return brandReal;
+  const hit = parsedFonts.get(id);
+  if (hit) return hit;
+  const f = opentype.parse(decode(fontBase64(id)));
+  parsedFonts.set(id, f);
+  return f;
 }
+
+/** Test hook: measure another font in place of the default one (null = back to the vendored one). Not used in the app. */
+export function useFontBytes(bytes: ArrayBuffer | null): void {
+  if (bytes) parsedFonts.set(DEFAULT_FONT, opentype.parse(bytes));
+  else parsedFonts.delete(DEFAULT_FONT);
+}
+
+const BRAND_MAX_BYTES = 4 * 1024 * 1024;
+
+/**
+ * Server only: use the team's real brand font (data volume, never in git) for the "brand" entry instead of the lookalike.
+ * The bytes are untrusted, so everything is checked and nothing throws: a bad file is refused with a reason and the
+ * lookalike stays in use.
+ */
+export function setBrandFont(bytes: ArrayBuffer | Uint8Array): { ok: true } | { ok: false; error: string } {
+  try {
+    const buf = bytes instanceof Uint8Array ? bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) : bytes;
+    if (buf.byteLength < 1000 || buf.byteLength > BRAND_MAX_BYTES) return { ok: false, error: `the file is ${buf.byteLength} bytes (accepted: 1000 to ${BRAND_MAX_BYTES})` };
+    const f = opentype.parse(buf as ArrayBuffer);
+    if (!(f.unitsPerEm >= 16 && f.unitsPerEm <= 16384)) return { ok: false, error: "the font's units per em is not sane" };
+    if (f.numGlyphs > 20000) return { ok: false, error: "the font has too many glyphs" };
+    for (const ch of "A0") if (f.charToGlyphIndex(ch) === 0) return { ok: false, error: `the font has no "${ch}"` };
+    const test = f.getPath("5090 A", 0, 0, 100).commands.length;
+    if (test < 10) return { ok: false, error: "the font draws nothing for the test text" };
+    brandReal = f;
+    brandRevision++;
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Go back to the lookalike. */
+export function clearBrandFont(): void {
+  brandReal = null;
+  brandRevision++;
+}
+
+/** True when the brand entry is the team's real font (so the lookalike's measured limits are only a floor). */
+export const brandFontIsReal = (): boolean => brandReal !== null;
 
 const CURVE_STEPS = 16;
 
 /** Raw outline rings of the string at cap height `height`, left end at x = 0, baseline y = 0, y up. */
-function rings(text: string, height: number, spacingEm = 0): Poly[] {
-  const f = font();
+function rings(text: string, height: number, spacingEm = 0, fontId?: FontId): Poly[] {
+  const f = font(fontId);
   const cap = (f.tables.os2 as { sCapHeight?: number } | undefined)?.sCapHeight ?? f.ascender * 0.7;
   const size = (height * f.unitsPerEm) / cap;
   const path = f.getPath(text, 0, 0, size, { kerning: true, letterSpacing: spacingEm });
@@ -111,8 +160,8 @@ const bbox = (polys: Poly[]): [number, number, number, number] => {
 };
 
 /** Does the string only use characters the font has? Returns the first one it lacks. */
-export function missingGlyph(text: string): string | null {
-  const f = font();
+export function missingGlyph(text: string, fontId?: FontId): string | null {
+  const f = font(fontId);
   for (const ch of text) if (ch !== " " && f.charToGlyphIndex(ch) === 0) return ch;
   return null;
 }
@@ -121,8 +170,8 @@ export function missingGlyph(text: string): string | null {
  * The text as polygons (outer rings CCW, counters CW), centred on `at` after turning `angleDeg`.
  * Even-odd nesting decides which rings are counters, so the font's own winding does not matter.
  */
-export function textPolys(item: Pick<TextItem, "text" | "height" | "at" | "angleDeg">, spacingEm = 0): Poly[] {
-  const raw = rings(item.text, item.height, spacingEm);
+export function textPolys(item: Pick<TextItem, "text" | "height" | "at" | "angleDeg" | "font">, spacingEm = 0): Poly[] {
+  const raw = rings(item.text, item.height, spacingEm, item.font);
   if (raw.length === 0) return [];
   const [x0, y0, x1, y1] = bbox(raw);
   const cx = (x0 + x1) / 2;
@@ -183,12 +232,12 @@ export function buildText(item: TextItem): TextBuild {
     problems.push({ code: "text_chars", message: "Text can use letters, numbers, spaces and . , : ; ! ? + - / # & ( ) _ ' = * % @ only." });
     return empty;
   }
-  const bad = missingGlyph(item.text);
+  const bad = missingGlyph(item.text, item.font);
   if (bad !== null) {
     problems.push({ code: "text_chars", message: `The font has no letter "${bad}".` });
     return empty;
   }
-  const min = item.mode === "engraved" ? TEXT_MIN_HEIGHT.engraved : TEXT_MIN_HEIGHT.through;
+  const min = textMinHeight(item.font, item.mode);
   if (item.height + 1e-9 < min) {
     problems.push({ code: "text_small", message: `${item.mode === "engraved" ? "Engraved" : "Through-cut"} letters must be at least ${min} in tall; ${item.height} in is too small to cut with the 1/8 in bit.` });
     return empty;
@@ -202,7 +251,7 @@ export function buildText(item: TextItem): TextBuild {
     // Gap rule (both modes): open every gap between letters to a rib width by letter spacing (em; the font size in inches
     // is height * upm / cap height). Engraved letters used to come out 0.004 in apart (kerning pairs), a hairline ridge
     // the rules check rejects and the bit cannot leave standing; 0.14 in is wider than the bit, so the ridge is real.
-    const f = font();
+    const f = font(item.font);
     const cap = (f.tables.os2 as { sCapHeight?: number } | undefined)?.sCapHeight ?? f.ascender * 0.7;
     const emInches = (item.height * f.unitsPerEm) / cap;
     let spacing = 0;
@@ -213,6 +262,16 @@ export function buildText(item: TextItem): TextBuild {
       polys = textPolys(item, spacing);
     }
     if (item.mode === "through") polys = tieCounters(polys, LIGHTEN_MIN.rib);
+    // Stencil faces have thin bridges inside a letter that letter spacing cannot widen. Shrink the cut area a little so
+    // every web between two pieces is a full rib (the strokes get thinner by the same amount, and text_thin below
+    // catches a font that cannot afford it at this height).
+    for (let pass = 0; pass < 3; pass++) {
+      const web = thinnestWeb(polys);
+      if (web === null || web >= LIGHTEN_MIN.rib + 0.002) break;
+      const eroded = offset(polys, -(LIGHTEN_MIN.rib + 0.006 - web) / 2);
+      if (eroded.length === 0) break;
+      polys = eroded;
+    }
   }
   const fillet = item.mode === "engraved" ? TEXT_MIN.engravedFillet : LIGHTEN_MIN.fillet;
   const eroded = offset(polys, -fillet);
@@ -278,8 +337,19 @@ function tieCounters(polys: Poly[], width: number): Poly[] {
   return difference(polys, strokes(bridges, width / 2));
 }
 
-/** Minimum letter heights, found by test (text.test.ts prints the measurements these come from). */
-export const TEXT_MIN_HEIGHT = { engraved: 0.55, through: 0.85 } as const;
+/**
+ * Minimum letter heights (cap height, inches) per font and mode, found by scanning (scripts/cnc/measure-text-min.ts, the same
+ * way the first Passion One numbers were found: the lowest height, in 0.025 in steps, at which every letter A-Z, digit 0-9
+ * and five sample words build with no problem, and the next heights up also do). text.test.ts re-checks every number.
+ */
+export const TEXT_MIN_HEIGHTS: Record<FontId, { engraved: number; through: number }> = TEXT_MIN_TABLE;
+/** The default font's numbers (kept for code written before fonts were choosable). */
+export const TEXT_MIN_HEIGHT = TEXT_MIN_HEIGHTS[DEFAULT_FONT];
+
+/** The minimum letter height for this font and mode. */
+export function textMinHeight(fontId: FontId | undefined, mode: "engraved" | "through"): number {
+  return TEXT_MIN_HEIGHTS[fontId ?? DEFAULT_FONT][mode];
+}
 
 const netArea = (polys: Poly[]): number => polys.reduce((s, p) => s + signedArea(p), 0);
 
@@ -351,7 +421,7 @@ const buildCache = new Map<string, TextBuild>();
 
 /** buildText, remembered by the item's numbers (the editor asks again on every drag frame). */
 export function buildTextCached(item: TextItem): TextBuild {
-  const key = JSON.stringify([item.text, item.mode, item.height, item.at, item.angleDeg, item.depth]);
+  const key = JSON.stringify([item.text, item.mode, item.height, item.at, item.angleDeg, item.depth, item.font ?? DEFAULT_FONT, brandRevision]);
   const hit = buildCache.get(key);
   if (hit) return hit;
   const built = buildText(item);

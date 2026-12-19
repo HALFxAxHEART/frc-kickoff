@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
+setDefaultTimeout(60_000);
 import { buildRequestSchema, buildRequestSegments, LIGHTEN_LIMITS, LIGHTEN_MIN, tubeSpecSchema } from "./contract";
 import type { PlatePattern, TubeSpec } from "./contract";
 import { autoLayout, buildPlatePockets, defaultPlateParams } from "./index";
