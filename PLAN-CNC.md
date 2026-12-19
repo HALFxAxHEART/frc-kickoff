@@ -170,3 +170,29 @@ lightening patterns, engraved and through text, WCP / SWYFT vendor tube presets 
 sheet), tube reader fixes (triangle pattern on tube works). Also fixes a phase 6 bug: plates with pockets too small for the 1/8 in bit
 came out "can't machine"; pockets now must hold a 0.375 in circle. Live self-test passes (plate, lighten, tube).
 Open for Michel: confirm clamp bodies sit below the tube top; measure real WCP/SWYFT tube to verify the presets; air cut (phase 5).
+
+## Phase 8 — tube vendor, plug holes, text placement, fonts (planned 2026-12-18)
+Michel's requests:
+- **Tube vendor is a team choice, not a per-face preset.** All 5090 tube comes from one vendor. Offer exactly two:
+  - WCP punched grid (#10 on a 0.5 in grid).
+  - SWYFT Grid + Bearing (10-32 on a 0.5 in grid plus 1.125 in milled bearing holes).
+    Source: swyftrobotics.com/structure/swyft-super-tube?variant=50935967908134, SKU SR-TUBE-125-GRIDBRG-2X1-47,
+    2x1 only, 0.125 or 0.0625 wall. Bearing spacing, rows and end offset are not on the page, so they stay UNVERIFIED.
+  - The vendor choice is a mentor Setting (PIN) with a per-job override. It fills every face. Remove the other presets.
+- **Tube plug holes at the ends.** Option: bolt holes near each end so a tube plug can be bolted in.
+  - Measure the WCP tube plug STEPs in /workspace/frc-parts-library/vendor/wcp/tube-plugs (WCP-0373..0383) for the
+    hole spacing and the distance from the end. Use 1x1 and 2x1 plugs where they exist.
+  - Per end: on/off; which faces (default the two side faces the plug bolts through); 1 or 2 bolts.
+  - Plug holes are kept clear of the pattern (no pattern feature within a rib of them).
+- **Text placement.**
+  - New text defaults to centred on the top face.
+  - Text has a clear zone: no pattern holes or cutouts inside the text's box grown by a margin (default 0.25 in).
+  - Orientation choice: along the tube (horizontal, reads along the length) or across it (vertical, 90 deg).
+  - Plates keep the free angle.
+- **Fonts.** Several fonts good for cutting and engraving, all OFL, vendored with licences. Through mode keeps bridging any
+  font, and stencil fonts are marked "best for cut-through".
+  - Stencil: Allerta Stencil, Saira Stencil One, Big Shoulders Stencil.
+  - Bold sans: Russo One, Black Ops One, Oswald Bold, Bebas Neue.
+  - The 5090 brand wordmark is Copperplate Gothic Bold style, which is commercial and can't be shipped in a public repo.
+    Ship the closest OFL lookalike as "5090 brand (lookalike)", and let a mentor upload the real font file in Settings
+    (stored on the server, never in git). The minimum letter height is re-measured per font.
