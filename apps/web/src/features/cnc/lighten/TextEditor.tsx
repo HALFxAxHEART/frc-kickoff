@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { buildTextCached, DEFAULT_FONT, FONT_IDS, FONTS, TEXT_CLEAR_DEFAULT, TEXT_CLEAR_MAX, textMinHeight, tubeEngraveMax, TEXT_MIN_HEIGHT, type FontId, type LightenIssue, type Point2, type TextItem } from "@frckickoff/shared";
+import { buildTextCached, DEFAULT_FONT, FONT_IDS, FONTS, TEXT_CLEAR_DEFAULT, TEXT_CLEAR_MAX, textDefaultHeight, textMinHeight, textRuleMin, tubeEngraveMax, TEXT_MIN_HEIGHT, type FontId, type LightenIssue, type Point2, type TextItem } from "@frckickoff/shared";
 import { Field } from "./Field";
 import { loopsPath } from "./svgPath";
 
@@ -8,14 +8,12 @@ export const MAX_TEXTS = 4;
 /** A new text, placed at `at`. Heights start just above the minimum for the mode and font. */
 export function newText(at: Point2, mode: TextItem["mode"] = "engraved", tube = false): TextItem {
   const font: FontId = DEFAULT_FONT;
-  const min = textMinHeight(font, mode);
-  return { text: "5090", mode, height: Math.max(mode === "engraved" ? 0.6 : 1, Math.round((min + 0.05) * 100) / 100), at, angleDeg: 0, depth: 0.02, font, clearMargin: TEXT_CLEAR_DEFAULT, ...(tube ? { orientation: "along" as const } : {}) };
+  return { text: "5090", mode, height: textDefaultHeight(font, mode), at, angleDeg: 0, depth: 0.02, font, clearMargin: TEXT_CLEAR_DEFAULT, ...(tube ? { orientation: "along" as const } : {}) };
 }
 
 /** Raise the height to the minimum of this font and mode (switching mode or font must keep the letters legal). */
 function legalHeight(t: TextItem): number {
-  const min = textMinHeight(t.font, t.mode);
-  return t.height < min ? Math.round((min + 0.05) * 100) / 100 : t.height;
+  return t.height < textMinHeight(t.font, t.mode) ? textDefaultHeight(t.font, t.mode) : t.height;
 }
 
 /** Switching mode keeps the letters legal: a through-cut text is taller than an engraved one. */
@@ -89,7 +87,7 @@ export function TextEditor({ texts, onChange, issues, defaultAt, selected, onSel
               </optgroup>
             </select>
             <p className="muted cnc-small">{fontInfo.hint}{fontInfo.stencil ? "" : " Cut-through text gets bridges added automatically so no letter drops out."}</p>
-            <Field label="Letter height" unit="in" value={t.height} min={0.25} max={6} step={0.05} onChange={(v) => set(i, { height: v })} hint={`Smallest that cuts well in ${fontInfo.label}: ${textMinHeight(t.font, "engraved")} in engraved, ${textMinHeight(t.font, "through")} in cut through (the 1/8 in bit).`} />
+            <Field label="Letter height" unit="in" value={t.height} min={0.25} max={6} step={0.05} onChange={(v) => set(i, { height: v })} hint={`${fontInfo.label}, ${t.mode === "engraved" ? "engraved" : "cut through"}: cuts from ${textMinHeight(t.font, t.mode)} in, meets 5090 rules from ${textRuleMin(t.font, t.mode)} in.`} />
             {t.mode === "engraved" && <Field label="Engraving depth" unit="in" value={t.depth} min={0.01} max={tube && wall !== undefined ? tubeEngraveMax(wall) : 0.05} step={0.005} onChange={(v) => set(i, { depth: v })} hint={tube ? "On a tube: 0.01 to 0.03 in, and 0.03 in of wall must stay under the letters." : undefined} />}
             {tube ? (
               <div className="lt-seg" role="radiogroup" aria-label={`Text ${i + 1} direction`}>

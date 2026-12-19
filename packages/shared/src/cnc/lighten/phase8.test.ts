@@ -1,14 +1,14 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildRequestSchema, LIGHTEN_MIN, TEXT_CLEAR_DEFAULT, textItemSchema, tubeSpecSchema } from "./contract";
+import { buildRequestSchema, jobOriginSchema, PLUG_MIN_TUBE_LENGTH, LEGACY_VENDOR_LABELS, LIGHTEN_MIN, TEXT_CLEAR_DEFAULT, TEXT_DEFAULTS, textItemSchema, tubeSpecSchema } from "./contract";
 import type { TextItem, TubeSpec } from "./contract";
 import { autoLayout, buildPlatePockets, defaultPlateParams } from "./index";
 import { FONT_IDS, FONTS } from "./fonts";
 import type { FontId } from "./fonts";
 import { PLUG_HOLE_FROM_END, PLUG_PARTS, PLUG_SLEEVES, PLUG_WALL_HOLE, plugBoltYs, plugFor } from "./plugData";
 import plugHoles from "./plugHoles.json";
-import { brandFontIsReal, buildText, clearBrandFont, setBrandFont, TEXT_MIN_HEIGHTS, textMinHeight, textPolys } from "./text";
+import { brandFontIsReal, buildText, clearBrandFont, setBrandFont, TEXT_MIN_HEIGHTS, textDefaultHeight, textMinHeight, textPolys, textRuleMin, thinnestCounterStroke } from "./text";
 import { mkPlate } from "./testPlates";
 import { planTexts, textClearZone, tubeTextItem } from "./textPlace";
 import { buildTube, defaultTubeSpec } from "./tube";
@@ -182,10 +182,90 @@ describe("phase 8: vendors", () => {
     expect(errors(buildTube({ ...one, faces: vendorTubeFaces("wcp_punched", one), vendorPreset: "wcp_punched" }))).toEqual([]);
   });
 
-  test("a spec saved with one of the five old vendor ids still loads (the preset is just dropped)", () => {
-    const s = tubeSpecSchema.parse({ ...defaultTubeSpec("2x1", 30), vendorPreset: "rev_maxtube" });
-    expect(s.vendorPreset).toBeUndefined();
+  test("new input is strict: an unknown or retired vendor id is an error, not silently dropped", () => {
+    for (const id of ["rev_maxtube", "swyft_grid", "andymark_predrilled", "nonsense"]) {
+      expect(tubeSpecSchema.safeParse({ ...defaultTubeSpec("2x1", 30), vendorPreset: id }).success).toBe(false);
+    }
     expect(tubeSpecSchema.parse({ ...defaultTubeSpec("2x1", 30), vendorPreset: "wcp_punched" }).vendorPreset).toBe("wcp_punched");
+    expect(tubeSpecSchema.parse(defaultTubeSpec("2x1", 30)).vendorPreset).toBeUndefined();
+  });
+  test("a STORED job with a retired vendor id still loads: the id moves to legacyVendor (spec sheet keeps the UNVERIFIED lines)", () => {
+    const stored = (id: string) => ({ kind: "tube", spec: { ...defaultTubeSpec("2x1", 30), vendorPreset: id }, stats: {}, flipOrder: [] });
+    for (const id of ["swyft_grid", "rev_maxtube", "andymark_predrilled"]) {
+      const o = jobOriginSchema.parse(stored(id));
+      if (o.kind !== "tube") throw new Error("tube expected");
+      expect(o.legacyVendor).toBe(id as never);
+      expect(o.spec.vendorPreset).toBeUndefined();
+      expect(LEGACY_VENDOR_LABELS[o.legacyVendor!]).toContain("retired preset");
+    }
+    const current = jobOriginSchema.parse(stored("swyft_grid_bearing"));
+    expect(current.kind === "tube" && current.spec.vendorPreset).toBe("swyft_grid_bearing");
+    expect(jobOriginSchema.safeParse(stored("nonsense")).success).toBe(false); // unknown ids are still refused on read
+  });
+});
+
+describe("phase 8 fix: default text height meets the 5090 rib rule", () => {
+  const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".split("");
+  test("the default height is max(cuts-from, ruleMin) rounded up to 0.05, per font and mode", () => {
+    for (const id of FONT_IDS) {
+      for (const mode of ["engraved", "through"] as const) {
+        const d = textDefaultHeight(id, mode);
+        expect(d).toBeGreaterThanOrEqual(Math.max(textMinHeight(id, mode), textRuleMin(id, mode)) - 1e-9);
+        expect(d - Math.max(textMinHeight(id, mode), textRuleMin(id, mode))).toBeLessThan(0.05 + 1e-9);
+        expect(Math.abs(d / 0.05 - Math.round(d / 0.05))).toBeLessThan(1e-6);
+      }
+    }
+    expect(textDefaultHeight("passion_one", "engraved")).toBe(0.75);
+    expect(textDefaultHeight("passion_one", "through")).toBe(0.85);
+  });
+  test("at the default height every glyph builds clean and its thinnest stroke is at least 0.14 in; ruleMin is not padded", () => {
+    for (const id of ["passion_one", "russo_one", "oswald_bold", "bebas_neue"] as FontId[]) {
+      const h = textDefaultHeight(id, "engraved");
+      for (const g of GLYPHS) {
+        const b = buildText({ text: g, mode: "engraved", height: h, at: [15, 1], angleDeg: 0, depth: 0.02, font: id });
+        expect(b.problems).toEqual([]);
+        const s = thinnestCounterStroke(b);
+        if (s !== null) expect(s).toBeGreaterThanOrEqual(LIGHTEN_MIN.rib - 1e-6);
+      }
+      // ruleMin is the first height that passes: a tenth of an inch lower some letter is thinner than the rule (only where ruleMin > cuts-from)
+      if (textRuleMin(id, "engraved") > textMinHeight(id, "engraved") + 0.1) {
+        const low = textRuleMin(id, "engraved") - 0.1;
+        const strokes = GLYPHS.map((g) => thinnestCounterStroke(buildText({ text: g, mode: "engraved", height: low, at: [15, 1], angleDeg: 0, depth: 0.02, font: id }))).filter((x): x is number => x !== null);
+        expect(Math.min(...strokes)).toBeLessThan(LIGHTEN_MIN.rib);
+      }
+    }
+  });
+  test("the old 0.6 in default was too thin: 5090 in Passion One has a 0.09 in stroke there", () => {
+    const b = buildText({ text: "5090", mode: "engraved", height: 0.6, at: [15, 1], angleDeg: 0, depth: 0.02, font: "passion_one" });
+    expect(thinnestCounterStroke(b)!).toBeLessThan(LIGHTEN_MIN.rib);
+  });
+  test("the default text fits a 2 in tube face along the tube; across it does not for 4 characters (any font), 2 characters do", () => {
+    const place = (text: string, orientation: "along" | "across") => {
+      const base = defaultTubeSpec("2x1", 30);
+      const t: TextItem = { text, mode: "engraved", height: textDefaultHeight("passion_one", "engraved"), at: [15, 1], angleDeg: 0, depth: 0.02, font: "passion_one", orientation };
+      return buildTube({ ...base, faces: base.faces.filter((f) => f.face === "top").map((f) => ({ ...f, texts: [t] })) }).issues.filter((i) => i.severity === "error").map((i) => i.code);
+    };
+    expect(place("5090", "along")).toEqual([]);
+    expect(place("5090", "across")).toContain("text_blocked");
+    expect(place("50", "across")).toEqual([]);
+  });
+  test("TEXT_DEFAULTS has no dead height any more", () => {
+    expect("height" in TEXT_DEFAULTS).toBe(false);
+  });
+});
+
+describe("phase 8 fix: plug holes need a tube of at least 3 in", () => {
+  // the clamp rules need their own room, so only a refusal (not acceptance) is checked at 2.5 in; the plug message is among the issues
+  const withPlugs = (length: number, plugs: TubeSpec["plugs"]) => tubeSpecSchema.safeParse({ ...defaultTubeSpec("1x1", 12), length, ...(length < 12 ? { clampX: [1, 3] } : {}), plugs });
+  const messages = (r: ReturnType<typeof withPlugs>) => (r.success ? "" : r.error.issues.map((i) => i.message).join(" | "));
+  test("refused with a clear message when a plug end is on, accepted from 3 in, and fine with plugs off", () => {
+    const on = { start: { on: true, faces: ["top"], bolts: 1 } };
+    expect(messages(withPlugs(2.5, on as TubeSpec["plugs"]))).toContain("With plug holes on, the tube must be at least 3 in long");
+    expect(messages(withPlugs(2.5, { end: { on: true, faces: ["top"], bolts: 1 } } as TubeSpec["plugs"]))).toContain("at least 3 in long");
+    expect(messages(withPlugs(2.5, { start: { on: false, faces: ["top"], bolts: 1 } } as TubeSpec["plugs"]))).not.toContain("plug holes on");
+    expect(messages(withPlugs(2.5, undefined))).not.toContain("plug holes on");
+    expect(withPlugs(12, on as TubeSpec["plugs"]).success).toBe(true);
+    expect(PLUG_MIN_TUBE_LENGTH).toBe(3);
   });
 });
 

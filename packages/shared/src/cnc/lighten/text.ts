@@ -14,9 +14,9 @@
  */
 import opentype from "opentype.js";
 import type { Loop, Point2 } from "../report";
-import { polyToLoop } from "./arcs";
+import { polyToLoop, sampleLoop } from "./arcs";
 import { fontBase64, DEFAULT_FONT } from "./fonts";
-import { TEXT_MIN_TABLE } from "./textMinTable";
+import { TEXT_MIN_TABLE, TEXT_RULE_MIN } from "./textMinTable";
 import type { FontId } from "./fonts";
 import { LIGHTEN_MIN } from "./contract";
 import type { TextItem } from "./contract";
@@ -347,6 +347,17 @@ export const TEXT_MIN_HEIGHTS: Record<FontId, { engraved: number; through: numbe
 export const TEXT_MIN_HEIGHT = TEXT_MIN_HEIGHTS[DEFAULT_FONT];
 
 /** The minimum letter height for this font and mode. */
+/** Height that also meets the 5090 rib rule (thinnest stroke >= 0.14 in), never below textMinHeight. Measured. */
+export function textRuleMin(fontId: FontId | undefined, mode: "engraved" | "through"): number {
+  const id = fontId ?? DEFAULT_FONT;
+  return Math.max(TEXT_MIN_HEIGHTS[id][mode], TEXT_RULE_MIN[id][mode]);
+}
+
+/** Default height of a new text: the larger of the two minimums, rounded UP to 0.05 in, so the first-click job does not warn. */
+export function textDefaultHeight(fontId: FontId | undefined, mode: "engraved" | "through"): number {
+  return Math.round(Math.ceil(textRuleMin(fontId, mode) / 0.05 - 1e-9) * 0.05 * 1000) / 1000;
+}
+
 export function textMinHeight(fontId: FontId | undefined, mode: "engraved" | "through"): number {
   return TEXT_MIN_HEIGHTS[fontId ?? DEFAULT_FONT][mode];
 }
@@ -413,6 +424,20 @@ export function thinnestStroke(polys: Poly[]): number {
 export function thinnestWeb(polys: Poly[]): number | null {
   const outers = polys.filter((p) => signedArea(p) > 0);
   return outers.length > 1 ? minRingDistance(outers) : null;
+}
+
+/**
+ * Thinnest stroke the CAM's rib rule sees: the distance between the outer boundary of a letter and each of its islands
+ * (the ring of "0", "9", "A" ...). The CAM measures the metal between a pocket's boundary and its island, which is exactly
+ * the width of the letter stroke. null = no letter has a counter. (thinnestStroke above is a different, area-based number.)
+ */
+export function thinnestCounterStroke(b: TextBuild): number | null {
+  let best = Infinity;
+  for (const p of b.pieces) {
+    const outer = sampleLoop(p.loop, 0.01) as Poly;
+    for (const il of p.islands) best = Math.min(best, minRingDistance([outer, sampleLoop(il, 0.01) as Poly]));
+  }
+  return Number.isFinite(best) ? best : null;
 }
 
 export type { Point2 };

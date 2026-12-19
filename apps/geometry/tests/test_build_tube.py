@@ -255,3 +255,42 @@ def test_tube_pocket_that_breaks_out_at_the_face_edge_is_not_silently_dropped(tm
     rep = report_of(tmp_path / "t.step", tube_axes=TUBE_AXES)
     assert rep.kind == "not_machinable" and rep.blockers, rep.kind
     assert "edge of the face" in rep.blockers[0].detail
+
+
+ENGRAVE_BOXES = {  # (x0, y0, x1, y1) in the face frame; the 1 in faces (front/back of a 2x1, every face of a 1x1) are only 1 in wide
+    2.0: (2.0, 0.5, 3.4, 1.5),
+    1.0: (2.0, 0.3, 3.4, 0.7),
+}
+
+
+def _engraved_on(tmp_path: Path, face: str, depth: float, width: float, height: float, wall: float):
+    fw = width if face in ("top", "bottom") else height
+    x0, y0, x1, y1 = ENGRAVE_BOXES[fw]
+    text = {"loop": F.rounded_rect_cw(x0, y0, x1, y1, 0.0625), "depth": depth}
+    faces = [{"face": face, "holes": [], "loops": [], "texts": [text]}]
+    built = B.build_tube(tube_req(width, height, faces, wall=wall, length=12.0, r=0.125))
+    B.write_step(built.shape, tmp_path / "t.step", built.unit)
+    return report_of(tmp_path / "t.step", tube_axes=TUBE_AXES), (x0, y0, x1, y1)
+
+
+@pytest.mark.parametrize("width,height,wall", [(2.0, 1.0, 0.125), (2.0, 1.0, 0.0625), (1.0, 1.0, 0.0625)])
+@pytest.mark.parametrize("face", ["top", "bottom", "front", "back"])
+def test_engraved_pocket_on_every_face_is_read_at_the_right_place_and_depth(tmp_path: Path, face: str, width: float, height: float, wall: float) -> None:
+    """Phase 8 fix: the reader finds the pocket on each of the four faces, in that face's own frame (same x, y as asked), 0.02 deep."""
+    rep, box = _engraved_on(tmp_path, face, 0.02, width, height, wall)
+    assert rep.kind == "tube" and rep.tube is not None, [b.detail for b in rep.blockers]
+    got = next(f for f in rep.tube.faces if f.face == face)
+    assert len(got.features.pockets) == 1 and not got.features.holes and not got.features.cutouts
+    pk = got.features.pockets[0]
+    assert abs(pk.depth - 0.02) < 1e-3 and pk.topDepth == 0.0
+    assert pk.boundary.bbox == pytest.approx(box, abs=2e-3)
+    assert [f.face for f in rep.tube.faces] == [face]  # nothing leaked onto the other faces
+
+
+@pytest.mark.parametrize("width,height,wall", [(2.0, 1.0, 0.125), (2.0, 1.0, 0.0625), (1.0, 1.0, 0.0625)])
+@pytest.mark.parametrize("face", ["top", "bottom", "front", "back"])
+def test_engraved_pocket_0p04_deep_is_refused_on_every_face(tmp_path: Path, face: str, width: float, height: float, wall: float) -> None:
+    rep, _ = _engraved_on(tmp_path, face, 0.04, width, height, wall)
+    assert rep.kind == "not_machinable" and rep.tube is None
+    assert [b.code for b in rep.blockers] == ["non_planar_face"]
+    assert f"in the {face} wall" in rep.blockers[0].detail and "0.040 in deep" in rep.blockers[0].detail

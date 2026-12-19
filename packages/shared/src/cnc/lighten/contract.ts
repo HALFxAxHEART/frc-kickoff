@@ -104,7 +104,8 @@ export const textItemSchema = z.object({
   orientation: z.enum(["along", "across"]).optional(),
 });
 export type TextItem = z.infer<typeof textItemSchema>;
-export const TEXT_DEFAULTS = { mode: "engraved", height: 0.5, angleDeg: 0, depth: 0.02, clearMargin: TEXT_CLEAR_DEFAULT } as const;
+/** Defaults for a new text. The height is per font and mode: see textDefaultHeight() in text.ts (the old fixed 0.5 was below every font's minimum). */
+export const TEXT_DEFAULTS = { mode: "engraved", angleDeg: 0, depth: 0.02, clearMargin: TEXT_CLEAR_DEFAULT } as const;
 
 export const plateLightenParamsSchema = z.object({
   pattern: platePatternSchema,
@@ -292,6 +293,8 @@ export const tubeFaceSpecSchema = z.object({
 export type TubeFaceSpec = z.infer<typeof tubeFaceSpecSchema>;
 
 /** The vendors a team can buy its tube from (phase 8); the team's choice is a mentor setting, a job can override it. */
+/** Shortest tube that may have plug holes (phase 8 fix). */
+export const PLUG_MIN_TUBE_LENGTH = 3;
 export const TUBE_VENDOR_IDS = ["wcp_punched", "swyft_grid_bearing"] as const;
 export const tubeVendorSchema = z.enum(TUBE_VENDOR_IDS);
 export type TubeVendorId = z.infer<typeof tubeVendorSchema>;
@@ -323,7 +326,7 @@ export const tubeSpecSchema = z
      */
     clampX: z.array(z.number().min(0).max(47)).min(2).max(3),
     /** set while the faces are an untouched vendor preset (UNVERIFIED layouts); the spec sheet says so */
-    vendorPreset: tubeVendorSchema.optional().catch(undefined),
+    vendorPreset: tubeVendorSchema.optional(),
     /** tube plug bolt holes at the start end (against the jig stop) and the far end (phase 8); absent = none */
     plugs: z.object({ start: plugEndSchema.optional(), end: plugEndSchema.optional() }).optional(),
   })
@@ -341,6 +344,9 @@ export const tubeSpecSchema = z
       if (prev !== undefined && cx - prev < CLAMP_GAP_MIN) ctx.addIssue({ code: "custom", message: `clamps must be at least ${CLAMP_GAP_MIN} in apart`, path: ["clampX"] });
     });
     if (s.wall * 2 >= Math.min(s.width, s.height)) ctx.addIssue({ code: "custom", message: "wall too thick for this tube" });
+    if ((s.plugs?.start?.on || s.plugs?.end?.on) && s.length < PLUG_MIN_TUBE_LENGTH) {
+      ctx.addIssue({ code: "custom", message: `With plug holes on, the tube must be at least ${PLUG_MIN_TUBE_LENGTH} in long (the plug holes sit 0.5 in from each end and the far-end holes are cut after an end-swap).`, path: ["length"] });
+    }
     for (const end of ["start", "end"] as const) {
       const p = s.plugs?.[end];
       if (p && new Set(p.faces).size !== p.faces.length) ctx.addIssue({ code: "custom", message: "each plug face at most once", path: ["plugs", end, "faces"] });
@@ -465,10 +471,35 @@ export function buildRequestSegments(req: BuildRequest): number {
  * Stored so the result page and spec sheet can say "lightened from <job>" / print the tube flip order, and so the
  * editor can be re-opened on the same spec.
  */
-export const jobOriginSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("lighten"), spec: plateLightenSpecSchema, stats: z.custom<LightenStats>() }),
-  z.object({ kind: z.literal("tube"), spec: tubeSpecSchema, stats: z.custom<LightenStats>(), flipOrder: z.array(z.object({ face: tubeFaceNameSchema, instruction: z.string(), farEnd: z.boolean().optional() })) }),
-]);
+/**
+ * Phase 7 jobs stored one of five vendor ids; phase 8 offers two. New input is strict (an unknown id is an error). On the STORED-job
+ * read path only, the three retired ids are moved out of the spec into `legacyVendor`, so the stored job still loads and its spec
+ * sheet still prints the UNVERIFIED lines (those layouts were never measured). Re-opening such a job starts with no vendor.
+ */
+export const LEGACY_VENDOR_LABELS = {
+  swyft_grid: "SWYFT Grid (retired preset)",
+  rev_maxtube: "REV MAXTube (retired preset)",
+  andymark_predrilled: "AndyMark pre-drilled tube (retired preset)",
+} as const;
+export const legacyVendorSchema = z.enum(["swyft_grid", "rev_maxtube", "andymark_predrilled"]);
+export type LegacyVendorId = z.infer<typeof legacyVendorSchema>;
+
+function moveLegacyVendor(raw: unknown): unknown {
+  if (typeof raw !== "object" || raw === null) return raw;
+  const o = raw as { kind?: unknown; spec?: unknown };
+  if (o.kind !== "tube" || typeof o.spec !== "object" || o.spec === null) return raw;
+  const { vendorPreset, ...rest } = o.spec as { vendorPreset?: unknown };
+  const legacy = legacyVendorSchema.safeParse(vendorPreset);
+  return legacy.success ? { ...o, spec: rest, legacyVendor: legacy.data } : raw;
+}
+
+export const jobOriginSchema = z.preprocess(
+  moveLegacyVendor,
+  z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("lighten"), spec: plateLightenSpecSchema, stats: z.custom<LightenStats>() }),
+    z.object({ kind: z.literal("tube"), spec: tubeSpecSchema, stats: z.custom<LightenStats>(), flipOrder: z.array(z.object({ face: tubeFaceNameSchema, instruction: z.string(), farEnd: z.boolean().optional() })), legacyVendor: legacyVendorSchema.optional() }),
+  ]),
+);
 export type JobOrigin = z.infer<typeof jobOriginSchema>;
 
 /* ------------------------------------------------------------------------------------------------------------------

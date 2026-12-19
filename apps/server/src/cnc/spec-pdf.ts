@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
-import { CLAMP_CHECK, DEFAULT_FONT, FONTS, PLUG_HOLE_FROM_END, PLUG_WALL_HOLE, plugFor, TEXT_CLEAR_DEFAULT, vendorTube } from "@frckickoff/shared";
+import { CLAMP_CHECK, DEFAULT_FONT, FONTS, LEGACY_VENDOR_LABELS, PLUG_HOLE_FROM_END, PLUG_WALL_HOLE, plugFor, TEXT_CLEAR_DEFAULT, vendorTube } from "@frckickoff/shared";
 import type { FontId, GeometryReport, JobOrigin, MaterialId, Point2, ToolpathPreview, Verdict } from "@frckickoff/shared";
 import { feedRow } from "./feeds";
 import { MATERIAL_LABELS, type CamSummary, type StoredCheck } from "./model";
@@ -116,6 +116,9 @@ function tubePatternText(f: TubeOrigin["spec"]["faces"][number]): string {
 /** Vendor preset warning: those hole layouts are not measured from a real tube. */
 export function vendorPresetLines(origin: TubeOrigin): string[] {
   const id = origin.spec.vendorPreset;
+  if (!id && origin.legacyVendor) {
+    return [`Vendor layout (UNVERIFIED, check a real tube first): ${LEGACY_VENDOR_LABELS[origin.legacyVendor]}`, "Not confirmed: every number of that layout (hole size, rows, first-hole offset, spacing) was an assumption, and the preset has since been removed."];
+  }
   if (!id) return [];
   const v = vendorTube(id);
   return [`Vendor layout (UNVERIFIED, check a real tube first): ${v.label}`, ...v.unverified.map((u) => `Not confirmed: ${u}`)];

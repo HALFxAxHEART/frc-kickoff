@@ -17,6 +17,8 @@ export function brandFontPath(root: string = process.env.CNC_DATA_DIR ?? "/data/
 }
 
 let signature = "";
+/** What the last call for `signature` answered, so a repeat call (same path, size and mtime) gives the same answer, rejection included. */
+let lastResult: BrandFontStatus = { status: "absent" };
 
 /** Read the file (if any) and install it; call before building text. Cheap when nothing changed (one stat). */
 export function loadBrandFont(root?: string, warn: (message: string) => void = (m) => console.warn(m)): BrandFontStatus {
@@ -29,13 +31,19 @@ export function loadBrandFont(root?: string, warn: (message: string) => void = (
     if (signature !== "absent") {
       clearBrandFont();
       signature = "absent";
+      lastResult = { status: "absent" };
     }
-    return { status: "absent" };
+    return lastResult;
   }
   const sig = `${path}:${st.size}:${st.mtimeMs}`;
-  if (sig === signature) return st.isFile() && st.size <= MAX_BYTES ? { status: "loaded", bytes: st.size } : { status: "absent" };
+  if (sig === signature) return lastResult;
   clearBrandFont();
   signature = sig;
+  lastResult = loadFresh(path, st, warn);
+  return lastResult;
+}
+
+function loadFresh(path: string, st: { isFile(): boolean; size: number }, warn: (message: string) => void): BrandFontStatus {
   if (!st.isFile()) {
     warn(`brand font ignored: ${path} is not a regular file`);
     return { status: "rejected", error: "not a regular file" };
@@ -62,5 +70,6 @@ export function loadBrandFont(root?: string, warn: (message: string) => void = (
 /** Test hook: forget what was loaded. */
 export function resetBrandFontForTests(): void {
   signature = "";
+  lastResult = { status: "absent" };
   clearBrandFont();
 }

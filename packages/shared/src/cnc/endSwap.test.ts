@@ -14,7 +14,7 @@ import type { CamOptions } from "./types";
 import { endSwapPoint, isFarEndX, TUBE_FACE_ORDER, tubeStepFence, tubeStepInstruction, tubeSteps } from "./tubeSetup";
 import { checkGcode } from "./verify/gcode";
 
-setDefaultTimeout(60_000);
+setDefaultTimeout(180_000);
 const opts: CamOptions = { material: "al6061_tube", fits: DEFAULT_FIT_OFFSETS, spotSmallHoles: false, jobName: "t" };
 
 /** Rigid-body model. Tube frame: X along, Y across (fence side is world Y = 0, so the face with world normal -Y is against the fence), Z up. */

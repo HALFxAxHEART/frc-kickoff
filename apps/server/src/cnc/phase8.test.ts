@@ -76,9 +76,25 @@ describe("the team's own brand font (data volume)", () => {
     expect(brandFontIsReal()).toBe(false);
     expect(warnings.length).toBe(1);
     expect(buildText(item()).problems).toEqual([]);
-    // unchanged file: no second log line
-    load();
+    // unchanged file: no second log line, and the SAME answer (a rejected file is not reported as loaded)
+    expect(load()).toEqual(r);
+    expect(load()).toEqual(r);
+    expect(load().status).toBe("rejected");
+    expect(brandFontIsReal()).toBe(false);
     expect(warnings.length).toBe(1);
+  });
+
+  test("a good file keeps answering loaded with its size, and a symlink or oversize file keeps answering rejected on repeat calls", async () => {
+    await writeFile(join(dir, "fonts", "brand.ttf"), goodFont());
+    const first = load();
+    expect(first.status).toBe("loaded");
+    expect(load()).toEqual(first);
+    await rm(join(dir, "fonts", "brand.ttf"));
+    await writeFile(join(dir, "fonts", "brand.ttf"), new Uint8Array(4 * 1024 * 1024 + 10));
+    const big = load();
+    expect(big).toEqual({ status: "rejected", error: "file too big" });
+    expect(load()).toEqual(big);
+    await rm(join(dir, "fonts", "brand.ttf"));
   });
 
   test("a real font file is picked up, used by the generator for the brand entry, and removing it goes back", async () => {
