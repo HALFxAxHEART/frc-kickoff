@@ -196,3 +196,9 @@ Michel's requests:
   - The 5090 brand wordmark is Copperplate Gothic Bold style, which is commercial and can't be shipped in a public repo.
     Ship the closest OFL lookalike as "5090 brand (lookalike)", and if the team owns the real font, it is dropped on the server's data
     volume (/data/cnc/fonts/brand.ttf, never in git) and replaces the lookalike. There is no upload page (less attack surface). The minimum letter height is re-measured per font.
+
+### Phase 8 — LIVE 2026-12-19
+Tube vendor = mentor setting (WCP grid / SWYFT Grid+Bearing, UNVERIFIED layouts), WCP plug holes at the ends (far-end holes run
+in their own end-swap programs, referenced from the stop), text centred with a clear zone, along/across on tube, engraved text on
+tube (0.01-0.03 deep), 7 OFL fonts + brand lookalike (Cinzel Black; real brand.ttf on the data volume replaces it if added).
+Live self-test passes. Open (Michel): verify SWYFT/WCP layouts and plug seat depth on real parts; air-cut an end-swap.
