@@ -9,4 +9,4 @@ export type { FontId, FontInfo } from "./fonts";
 export type { VendorTube, VendorTubeId } from "./vendorTubes";
 export { BuildRequestError, lightenSourceFromReport, plateBuildRequest, tubeBuildRequest } from "./build";
 export { brandFontIsReal, buildText, buildTextCached, clearBrandFont, setBrandFont, TEXT_CHARS, TEXT_MIN, TEXT_MIN_HEIGHT, TEXT_MIN_HEIGHTS, textMinHeight, textPolys } from "./text";
-export { textClearZone, tubeTextItem } from "./textPlace";
+export { textClearZone, TUBE_ENGRAVE_KEEP, TUBE_ENGRAVE_MAX, TUBE_ENGRAVE_MIN, tubeEngraveMax, tubeTextItem } from "./textPlace";

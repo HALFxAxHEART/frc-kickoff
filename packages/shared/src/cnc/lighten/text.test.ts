@@ -11,7 +11,7 @@ import { loopIsContinuous, sampleLoop } from "./arcs";
 import { offset, pointInPolys, signedArea } from "./geo";
 import type { Poly } from "./geo";
 import { mkPlate } from "./testPlates";
-import { planTexts } from "./textPlace";
+import { planTexts, tubeEngraveMax } from "./textPlace";
 
 setDefaultTimeout(60_000);
 const item = (over: Partial<TextItem> = {}): TextItem => ({ text: "FRC 254", mode: "engraved", height: 0.6, at: [4, 3], angleDeg: 0, depth: 0.02, ...over });
@@ -198,8 +198,26 @@ describe("text on a tube face", () => {
     }
   });
 
-  test("engraved text on a tube is refused in plain words; text taller than the face is blocked", () => {
-    expect(errors(buildTube(withText([item({ mode: "engraved", at: [15, 1] })])))).toContain("text_engraved_tube");
+  test("engraved text on a tube (phase 8): shallow blind pieces on the outside; too deep or too shallow is refused in plain words; text taller than the face is blocked", () => {
+    const ok = buildTube(withText([item({ mode: "engraved", at: [15, 1], depth: 0.02 })]));
+    expect(errors(ok)).toEqual([]);
+    const cuts = ok.faces.find((f) => f.face === "top")!.textCuts!;
+    expect(cuts.length).toBeGreaterThan(0);
+    expect(cuts.every((c) => c.depth === 0.02)).toBe(true);
+    const spec0 = withText([item({ mode: "engraved", at: [15, 1], depth: 0.02 })]);
+    const req0 = tubeBuildRequest(spec0, ok);
+    expect(buildRequestSchema.safeParse(req0).success).toBe(true);
+    if (req0.kind !== "tube") throw new Error("tube expected");
+    expect(req0.faces[0]!.texts!.every((t) => t.depth === 0.02)).toBe(true);
+    for (const wall of [0.0625, 0.125]) {
+      const spec = { ...withText([item({ mode: "engraved", at: [15, 1], depth: 0.03 })]), wall };
+      expect(errors(buildTube(spec))).toEqual([]);
+      const deep = buildTube({ ...spec, faces: spec.faces.map((f) => ({ ...f, texts: [item({ mode: "engraved", at: [15, 1], depth: 0.04 })] })) });
+      expect(errors(deep)).toContain("text_depth_tube");
+      expect(deep.issues.find((i) => i.code === "text_depth_tube")!.message).toContain("0.01 to 0.03 in deep");
+    }
+    expect(tubeEngraveMax(0.0625)).toBe(0.03);
+    expect(tubeEngraveMax(0.05)).toBe(0.02);
     expect(errors(buildTube(withText([item({ mode: "through", height: 1.9, at: [15, 1] })])))).toContain("text_blocked");
   });
 });

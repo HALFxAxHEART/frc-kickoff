@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { buildTextCached, DEFAULT_FONT, FONT_IDS, FONTS, TEXT_CLEAR_DEFAULT, TEXT_CLEAR_MAX, textMinHeight, TEXT_MIN_HEIGHT, type FontId, type LightenIssue, type Point2, type TextItem } from "@frckickoff/shared";
+import { buildTextCached, DEFAULT_FONT, FONT_IDS, FONTS, TEXT_CLEAR_DEFAULT, TEXT_CLEAR_MAX, textMinHeight, tubeEngraveMax, TEXT_MIN_HEIGHT, type FontId, type LightenIssue, type Point2, type TextItem } from "@frckickoff/shared";
 import { Field } from "./Field";
 import { loopsPath } from "./svgPath";
 
@@ -61,7 +61,7 @@ function Preview({ item }: { item: TextItem }) {
   );
 }
 
-export function TextEditor({ texts, onChange, issues, defaultAt, selected, onSelect, where, spotFor, tube = false }: { tube?: boolean; texts: readonly TextItem[]; onChange: (t: TextItem[]) => void; issues: readonly LightenIssue[]; defaultAt: Point2; selected: number | null; onSelect: (i: number | null) => void; where: string; spotFor?: (item: TextItem, existing: readonly TextItem[]) => Point2 | null }) {
+export function TextEditor({ texts, onChange, issues, defaultAt, selected, onSelect, where, spotFor, tube = false, wall }: { tube?: boolean; wall?: number; texts: readonly TextItem[]; onChange: (t: TextItem[]) => void; issues: readonly LightenIssue[]; defaultAt: Point2; selected: number | null; onSelect: (i: number | null) => void; where: string; spotFor?: (item: TextItem, existing: readonly TextItem[]) => Point2 | null }) {
   const set = (i: number, patch: Partial<TextItem>) => onChange(texts.map((t, k) => (k === i ? { ...t, ...patch } : t)));
   return (
     <div className="lt-texts">
@@ -76,7 +76,7 @@ export function TextEditor({ texts, onChange, issues, defaultAt, selected, onSel
             <label htmlFor={`lt-text-${where}-${i}`}>Words</label>
             <input id={`lt-text-${where}-${i}`} value={t.text} maxLength={32} onChange={(e) => set(i, { text: e.target.value })} />
             <div className="lt-seg" role="radiogroup" aria-label={`Text ${i + 1} mode`}>
-              {!tube && <button type="button" role="radio" aria-checked={t.mode === "engraved"} aria-pressed={t.mode === "engraved"} onClick={() => onChange(texts.map((x, k) => (k === i ? withMode(x, "engraved") : x)))}>Engraved</button>}
+              <button type="button" role="radio" aria-checked={t.mode === "engraved"} aria-pressed={t.mode === "engraved"} onClick={() => onChange(texts.map((x, k) => (k === i ? withMode(x, "engraved") : x)))}>Engraved</button>
               <button type="button" role="radio" aria-checked={t.mode === "through"} aria-pressed={t.mode === "through"} onClick={() => onChange(texts.map((x, k) => (k === i ? withMode(x, "through") : x)))}>Cut through</button>
             </div>
             <label htmlFor={`lt-font-${where}-${i}`}>Font</label>
@@ -90,7 +90,7 @@ export function TextEditor({ texts, onChange, issues, defaultAt, selected, onSel
             </select>
             <p className="muted cnc-small">{fontInfo.hint}{fontInfo.stencil ? "" : " Cut-through text gets bridges added automatically so no letter drops out."}</p>
             <Field label="Letter height" unit="in" value={t.height} min={0.25} max={6} step={0.05} onChange={(v) => set(i, { height: v })} hint={`Smallest that cuts well in ${fontInfo.label}: ${textMinHeight(t.font, "engraved")} in engraved, ${textMinHeight(t.font, "through")} in cut through (the 1/8 in bit).`} />
-            {t.mode === "engraved" && <Field label="Engraving depth" unit="in" value={t.depth} min={0.01} max={0.05} step={0.005} onChange={(v) => set(i, { depth: v })} />}
+            {t.mode === "engraved" && <Field label="Engraving depth" unit="in" value={t.depth} min={0.01} max={tube && wall !== undefined ? tubeEngraveMax(wall) : 0.05} step={0.005} onChange={(v) => set(i, { depth: v })} hint={tube ? "On a tube: 0.01 to 0.03 in, and 0.03 in of wall must stay under the letters." : undefined} />}
             {tube ? (
               <div className="lt-seg" role="radiogroup" aria-label={`Text ${i + 1} direction`}>
                 <button type="button" role="radio" aria-checked={(t.orientation ?? "along") === "along"} aria-pressed={(t.orientation ?? "along") === "along"} onClick={() => set(i, { orientation: "along" })}>Along the tube</button>
@@ -114,7 +114,7 @@ export function TextEditor({ texts, onChange, issues, defaultAt, selected, onSel
         );
       })}
       <div className="lt-seg" role="group" aria-label="Add text">
-        {(tube ? (["through"] as const) : (["engraved", "through"] as const)).map((m) => (
+        {(["engraved", "through"] as const).map((m) => (
           <button key={m} type="button" disabled={texts.length >= MAX_TEXTS} onClick={() => { const fresh = newText(defaultAt, m, tube); onChange([...texts, { ...fresh, at: spotFor?.(fresh, texts) ?? defaultAt }]); onSelect(texts.length); }}>
             {m === "engraved" ? "Add engraved text" : "Add cut-through text"}
           </button>

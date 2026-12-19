@@ -236,7 +236,7 @@ describe("generateCam", () => {
   });
   test("tube: one program per face, Z0 = tube board, through = wall + 0.03", () => {
     const r = generateCamPlan(fixture("tube-2x1.json"), opts("al6061_tube")).result;
-    expect(r.programs.map((p) => p.setup)).toEqual(["top", "front"]);
+    expect(r.programs.map((p) => p.setup)).toEqual(["top", "front", "top (far end)"]); // the fixture has a hole in the last 1 in: it runs after the end-swap
     // 2 x 1 tube: the top face lies 1.0 above the board, the front face (tube on its side) 2.0
     expect(r.programs[0]!.stats.minZ).toBeCloseTo(1 - 0.0625 - 0.03, 4);
     expect(r.programs[1]!.stats.minZ).toBeCloseTo(2 - 0.0625 - 0.03, 4);
@@ -253,8 +253,12 @@ describe("generateCam", () => {
     const defaults = generateCamPlan(fixture("tube-2x1.json"), opts("al6061_tube")).result.programs[0]!.setupNotes.join(" ");
     expect(defaults).toContain("they start at X = 11, 23, 43 in from the stop");
   });
-  test("tube feature in the jig keep-out is a finding", () => {
-    const r = generateCamPlan(fixture("tube-2x1.json"), opts("al6061_tube")).result;
+  test("tube feature in the jig keep-out is a finding (start end hole, far-end cutout), far-end holes are not", () => {
+    const base = fixture("tube-2x1.json");
+    expect(generateCamPlan(base, opts("al6061_tube")).result.findings.some((f) => f.code === "tube_keepout")).toBe(false);
+    const top = base.tube!.faces.find((f) => f.face === "top")!;
+    const nearStart = { ...top.features, holes: [...top.features.holes, { ...top.features.holes[0]!, id: "early", center: [0.2, 1] as [number, number] }] };
+    const r = generateCamPlan({ ...base, tube: { ...base.tube!, faces: base.tube!.faces.map((f) => (f.face === "top" ? { ...f, features: nearStart } : f)) } }, opts("al6061_tube")).result;
     expect(r.findings.some((f) => f.code === "tube_keepout")).toBe(true);
     const ok = generateCamPlan(tubeReport(), opts("al6061_tube")).result;
     expect(ok.findings.some((f) => f.code === "tube_keepout")).toBe(false);

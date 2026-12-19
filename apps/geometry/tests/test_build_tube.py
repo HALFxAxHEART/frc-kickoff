@@ -134,15 +134,75 @@ def test_tube_text_through_wall(tmp_path: Path) -> None:
     assert len(top.features.cutouts) == 1
 
 
-def test_tube_engraved_text_builds_but_the_reader_refuses_it(tmp_path: Path) -> None:
-    """Known limit (phase 7): blind features in a tube wall are not machinable (tube.py reads through-wall cuts only), so
-    the generator refuses engraved tube text; the worker can still build the shape."""
-    engraved = {"loop": F.rounded_rect_cw(2.0, 0.4, 3.4, 1.6, 0.0625), "depth": 0.02, "islands": [F.rounded_rect_cw(2.4, 0.7, 3.0, 1.3, 0.0625)]}
+def _engraved_report(tmp_path: Path, depth: float, wall: float, width: float = 2.0, height: float = 1.0):
+    """A tube with one engraved text piece (a rounded box with an uncut island, like the counter of an O) on the top face."""
+    engraved = {"loop": F.rounded_rect_cw(2.0, 0.4, 3.4, 1.6, 0.0625), "depth": depth, "islands": [F.rounded_rect_cw(2.4, 0.7, 3.0, 1.3, 0.0625)]}
     faces = [{"face": "top", "holes": [], "loops": [], "texts": [engraved]}]
-    built = B.build_tube(tube_req(2.0, 1.0, faces, wall=0.0625, length=12.0, r=0.125))
+    built = B.build_tube(tube_req(width, height, faces, wall=wall, length=12.0, r=0.125))
+    B.write_step(built.shape, tmp_path / "t.step", built.unit)
+    return report_of(tmp_path / "t.step", tube_axes=TUBE_AXES)
+
+
+@pytest.mark.parametrize("wall,depth", [(0.0625, 0.01), (0.0625, 0.02), (0.0625, 0.03), (0.125, 0.01), (0.125, 0.02), (0.125, 0.03)])
+def test_tube_engraved_text_is_read_as_a_shallow_pocket(tmp_path: Path, wall: float, depth: float) -> None:
+    """Phase 8: a blind pocket 0.01 to 0.03 deep on the OUTSIDE of a wall comes back as a pocket (with its island) at the
+    right depth, opening on the outer skin; the through-wall reading of the same tube is unchanged."""
+    rep = _engraved_report(tmp_path, depth, wall)
+    assert rep.status == "ok" and rep.kind == "tube", (rep.status, rep.kind, [b.detail for b in rep.blockers])
+    assert rep.tube is not None and abs(rep.tube.wall - wall) < 1e-3
+    top = next(f for f in rep.tube.faces if f.face == "top")
+    assert len(top.features.pockets) == 1 and not top.features.cutouts and not top.features.holes
+    pk = top.features.pockets[0]
+    assert abs(pk.depth - depth) < 1e-3 and pk.topDepth == 0.0
+    assert len(pk.islands) == 1
+    assert pk.boundary.bbox == pytest.approx((2.0, 0.4, 3.4, 1.6), abs=2e-3)  # same x, y as the request (face frame)
+    assert pk.islands[0].bbox == pytest.approx((2.4, 0.7, 3.0, 1.3), abs=2e-3)
+
+
+@pytest.mark.parametrize("wall,depth", [(0.125, 0.04), (0.125, 0.05), (0.0625, 0.04), (0.0625, 0.005), (0.125, 0.005)])
+def test_tube_blind_pocket_outside_the_engraving_range_is_refused(tmp_path: Path, wall: float, depth: float) -> None:
+    """Too deep (the floor would be thinner than 0.03 in, or the pocket deeper than 0.03) or too shallow: refused with a reason."""
+    if depth >= wall - 0.01:
+        pytest.skip("the builder itself refuses a pocket this close to the inner skin")
+    rep = _engraved_report(tmp_path, depth, wall)
+    assert rep.kind == "not_machinable" and rep.tube is None
+    assert [b.code for b in rep.blockers] == ["non_planar_face"]
+    assert "blind pocket" in rep.blockers[0].detail and "deep" in rep.blockers[0].detail
+
+
+def test_tube_pocket_on_the_inside_of_a_wall_is_refused(tmp_path: Path) -> None:
+    """A shallow pocket in the inner skin (opens into the hollow) can't be cut from the outside."""
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from OCP.gp import gp_Pnt
+
+    req = tube_req(2.0, 1.0, [{"face": "top", "holes": [], "loops": []}], wall=0.125, length=12.0, r=0.125)
+    body = B.build_tube_body(req)
+    mm = B.MM
+    # in the tube frame the top wall is Z from 0.875 to 1.0; cut 0.02 into its INNER side (Z 0.875 .. 0.895)
+    box = BRepPrimAPI_MakeBox(gp_Pnt(3.0 * mm, 0.6 * mm, 0.85 * mm), 2.0 * mm, 0.6 * mm, (0.895 - 0.85) * mm).Shape()
+    shape = B.cut_all(body, [box])
+    B.write_step(shape, tmp_path / "t.step", "INCH")
+    rep = report_of(tmp_path / "t.step", tube_axes=TUBE_AXES)
+    assert rep.kind == "not_machinable" and rep.tube is None
+    assert rep.blockers and "inside" in rep.blockers[0].detail
+
+
+def test_tube_engraved_text_and_a_through_hole_together(tmp_path: Path) -> None:
+    """Pocket + plug-style through hole on one face, and a through slot on another: all three kinds in one read."""
+    engraved = {"loop": F.rounded_rect_cw(2.0, 0.4, 3.4, 1.6, 0.0625), "depth": 0.02}
+    faces = [
+        {"face": "top", "holes": [{"center": [0.5, 1.0], "diameter": 0.201}], "loops": [], "texts": [engraved]},
+        {"face": "front", "holes": [{"center": [6.0, 0.5], "diameter": 0.2}], "loops": []},
+    ]
+    built = B.build_tube(tube_req(2.0, 1.0, faces, wall=0.125, length=12.0, r=0.125))
     B.write_step(built.shape, tmp_path / "t.step", built.unit)
     rep = report_of(tmp_path / "t.step", tube_axes=TUBE_AXES)
-    assert rep.kind == "not_machinable"
+    assert rep.kind == "tube", [b.detail for b in rep.blockers]
+    top = next(f for f in rep.tube.faces if f.face == "top")
+    assert [(h.center, h.through) for h in top.features.holes] == [((0.5, 1.0), True)]
+    assert len(top.features.pockets) == 1
+    front = next(f for f in rep.tube.faces if f.face == "front")
+    assert len(front.features.holes) == 1 and not front.features.pockets
 
 
 def test_tube_text_too_deep_is_refused() -> None:
@@ -184,3 +244,14 @@ def test_a_grid_drilled_tube_is_read_even_when_every_round_station_hits_a_hole(t
     rep = report_of(tmp_path / "t.step", tube_axes=TUBE_AXES)
     assert rep.status == "ok" and rep.kind == "tube", (rep.status, rep.kind, [b.detail for b in rep.blockers])
     assert len(next(f for f in rep.tube.faces if f.face == "top").features.holes) == len(holes)
+
+
+def test_tube_pocket_that_breaks_out_at_the_face_edge_is_not_silently_dropped(tmp_path: Path) -> None:
+    """The reader must never lose a pocket that reaches the edge of the face: refused (or read), never ignored."""
+    edge = {"loop": F.rounded_rect_cw(2.0, 0.0, 3.4, 0.8, 0.0625), "depth": 0.02}
+    faces = [{"face": "top", "holes": [], "loops": [], "texts": [edge]}]
+    built = B.build_tube(tube_req(2.0, 1.0, faces, wall=0.125, length=12.0, r=0.125))
+    B.write_step(built.shape, tmp_path / "t.step", built.unit)
+    rep = report_of(tmp_path / "t.step", tube_axes=TUBE_AXES)
+    assert rep.kind == "not_machinable" and rep.blockers, rep.kind
+    assert "edge of the face" in rep.blockers[0].detail

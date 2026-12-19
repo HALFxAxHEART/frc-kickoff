@@ -472,7 +472,7 @@ export async function buildSpecPdf(input: SpecInput): Promise<Uint8Array> {
     if (origin?.kind === "tube" && origin.flipOrder.length > 0) {
       sheet.heading("FLIP ORDER");
       origin.flipOrder.forEach((step, i) => {
-        sheet.para(`${i + 1}. ${step.face}: ${step.instruction}`, { size: 10, font: bold, gap: 3 });
+        sheet.para(`${i + 1}. ${step.face}${step.farEnd ? " (far end, after the END-SWAP)" : ""}: ${step.instruction}`, { size: 10, font: bold, gap: 3 });
       });
     }
 

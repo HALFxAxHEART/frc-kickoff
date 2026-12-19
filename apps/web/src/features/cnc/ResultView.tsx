@@ -136,17 +136,17 @@ function OriginBanner({ job }: { job: CncJob }) {
   );
 }
 
-function FlipOrder({ steps }: { steps: { face: string; instruction: string }[] }) {
+function FlipOrder({ steps }: { steps: { face: string; instruction: string; farEnd?: boolean }[] }) {
   if (steps.length === 0) return null;
   return (
     <div className="card lt-flip" aria-label="Run order">
       <h3>Run the programs in this order</h3>
       <ol className="lt-flip-list">
         {steps.map((s, i) => (
-          <li key={s.face}>
+          <li key={`${s.face}${s.farEnd ? "-far" : ""}`}>
             <span className="lt-flip-n">{i + 1}</span>
             <div>
-              <strong>{s.face.charAt(0).toUpperCase() + s.face.slice(1)} face</strong>
+              <strong>{s.face.charAt(0).toUpperCase() + s.face.slice(1)} face{s.farEnd ? ", far end (after the end-swap)" : ""}</strong>
               <p>{s.instruction}</p>
             </div>
           </li>

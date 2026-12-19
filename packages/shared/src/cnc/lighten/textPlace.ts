@@ -69,16 +69,28 @@ export interface TextPlan {
  * `ok` = where text may go (inside the border, off the bosses, clear of the existing cuts). Each text must lie wholly
  * inside it (never clipped silently) and texts must keep LIGHTEN_MIN.rib apart (a rib between letters).
  */
-export function planTexts(items: readonly TextItem[] | undefined, ok: Poly[], where: string, face?: LightenIssue["face"], allowEngraved = true): TextPlan {
+/** Engraving on a tube wall (phase 8): 0.01 to 0.03 in deep, and never closer than 0.03 in to the inner skin. Same numbers as tube.py. */
+export const TUBE_ENGRAVE_MIN = 0.01;
+export const TUBE_ENGRAVE_MAX = 0.03;
+export const TUBE_ENGRAVE_KEEP = 0.03;
+export function tubeEngraveMax(wall: number): number {
+  return Math.round(Math.min(TUBE_ENGRAVE_MAX, wall - TUBE_ENGRAVE_KEEP) * 1e6) / 1e6;
+}
+
+export function planTexts(items: readonly TextItem[] | undefined, ok: Poly[], where: string, face?: LightenIssue["face"], tubeWall?: number): TextPlan {
   const plan: TextPlan = { placed: [], region: [], zones: [], cuts: [], throughArea: 0, engravedArea: 0, engravedVolume: 0, issues: [] };
   const add = (code: string, message: string, at: Point2): void => {
     plan.issues.push(face ? { code, severity: "error", message, at, face } : { code, severity: "error", message, at });
   };
   (items ?? []).forEach((item, n) => {
     const name = `${where}text ${n + 1} ("${item.text.length > 12 ? `${item.text.slice(0, 12)}...` : item.text}")`;
-    if (item.mode === "engraved" && !allowEngraved) {
-      add("text_engraved_tube", `${name} is engraved, and engraved text is not available on tube faces yet (the tube reader only handles cuts all the way through the wall). Use through-cut text, or put the text on a plate.`, item.at);
-      return;
+    if (item.mode === "engraved" && tubeWall !== undefined) {
+      // a tube wall is only engraved shallow, on the outside, leaving wall under the floor (the tube reader enforces the same numbers)
+      const max = tubeEngraveMax(tubeWall);
+      if (item.depth < TUBE_ENGRAVE_MIN - 1e-9 || item.depth > max + 1e-9) {
+        add("text_depth_tube", `${name} is engraved ${item.depth} in deep. On a tube wall engraving must be ${TUBE_ENGRAVE_MIN} to ${max} in deep (the wall is ${tubeWall} in; ${TUBE_ENGRAVE_KEEP} in of it must stay under the letters).`, item.at);
+        return;
+      }
     }
     const build = buildTextCached(item);
     for (const p of build.problems) add(p.code, `${name}: ${p.message}`, item.at);

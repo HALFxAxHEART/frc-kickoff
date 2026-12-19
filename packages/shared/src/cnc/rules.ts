@@ -66,10 +66,13 @@ function blockerFinding(b: Blocker): Finding {
     case "non_planar_face": {
       const conical = /conical|countersink/.test(b.detail);
       const blind = /blind or tapered/.test(b.detail);
-      const fix = conical
+      const engrave = /blind pocket/.test(b.detail);
+      const fix = engrave
+        ? "Engrave only on the OUTSIDE of a tube wall, 0.01 to 0.03 in deep (and at least 0.03 in less than the wall), away from the edge of the face. Or cut it all the way through the wall."
+        : conical
         ? "Make it a plain straight hole with no countersink, and countersink it by hand after cutting."
         : blind
-          ? "Make it a through hole or cutout in the tube wall (the router cuts the whole wall), or leave it off and do it by hand."
+          ? "Make it a through hole or cutout in the tube wall (the router cuts the whole wall), a shallow engraving (0.01 to 0.03 in deep) on the outside, or leave it off and do it by hand."
           : "Remove the 3D fillet/chamfer from the model, or deburr the edge by hand after cutting.";
       return f(code, "error", `Can't machine this: ${b.detail}. The router can't cut curved 3D surfaces such as fillets, cones or domes.`, fix, rule, at);
     }

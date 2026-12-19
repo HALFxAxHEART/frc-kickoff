@@ -5,12 +5,13 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
+import shapely
 from OCP.TopoDS import TopoDS_Shape
 from shapely.geometry import Polygon
 from shapely.geometry.polygon import orient
 
 from .errors import AnalysisError
-from .features import build_features, real_polys
+from .features import LEVEL_TOL, build_features, real_polys
 from .loops import Geo, loop_model, ring_to_segments  # noqa: F401
 from .measure import inside_corners
 from .occ import MM, FaceInfo, bbox_mm, face_info, faces_of, frame_trsf, section_rings, transform
@@ -22,6 +23,12 @@ from .shapes import Sliced, reframe, ring_polys, webs_for
 # clamp gaps went away in phase 7) has holes at every round x, and a plane through a hole is not a clean 2-ring section.
 STATIONS = (0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9, 0.03, 0.97, 0.4137, 0.5863, 0.3141, 0.6859, 0.2318, 0.7682, 0.1523, 0.8477, 0.0711, 0.9289)
 WALL_TOL = 0.004  # inches
+# Shallow blind pockets on the OUTSIDE of a wall (engraved text, phase 8). Depth from the outer skin, inches.
+ENGRAVE_MIN = 0.01
+ENGRAVE_MAX = 0.03
+ENGRAVE_KEEP = 0.03  # at least this much wall stays under the floor, so a pocket never breaks through
+ENGRAVE_TOL = 0.001
+VOID_NEST_TOL = 2e-4  # in^2
 
 
 @dataclass
@@ -111,24 +118,40 @@ def try_tube(shape: TopoDS_Shape, infos: list[FaceInfo], axes: tuple[np.ndarray,
         up = np.cross(n, np.array([1.0, 0, 0]))
         wall_shape, _ = reframe(tube_shape, np.array([1.0, 0, 0]), up, n)
         face_width = ty if name in ("top", "bottom") else tz
-        rings = section_rings(wall_shape, -wall * MM / 2, geo)
-        if not rings:
+        levels = _wall_levels(tube_infos, n, (tz if name in ("top", "bottom") else ty) * MM, wall * MM, name)
+        mats = []
+        for i in range(len(levels) - 1):
+            mid = (levels[i] + levels[i + 1]) / 2
+            mats.append(ring_polys(section_rings(wall_shape, -mid * MM, geo)))
+        if any(m.is_empty for m in mats):
             continue
-        mat = ring_polys(rings)
-        if not _same_holes(wall_shape, wall, geo, mat):
-            return None, [Blocker(code="non_planar_face", detail=f"a blind or tapered feature in the {name} wall (it is not the same near the outside and the inside)", at=None)]  # type: ignore[arg-type]
-        ps = real_polys(mat)
+        bad = _blind_problem(wall_shape, wall, geo, levels, mats, name)
+        if bad is not None:
+            return None, [Blocker(code="non_planar_face", detail=bad, at=None)]  # type: ignore[arg-type]
+        ps = real_polys(shapely.union_all(mats))
         if not ps:
             continue
         outline = orient(Polygon(max(ps, key=lambda p: p.area).exterior), 1.0)
-        sl = Sliced([0.0, wall], [mat], outline)
-        b = build_features(geo, outline, [0.0, wall], [mat], prefix=f"{name}/")
-        if not (b.holes or b.cutouts):
+        if len(levels) > 2:
+            # Near the outer skin the rounded tube corners make a slab's outline a little smaller than the deepest slab's: that
+            # strip is not an opening. Fill it, but only if each slab's own outline is still convex (a pocket that breaks out
+            # at the edge of the face would be filled too, and silently lost).
+            filled = _fill_corner_strips(mats, outline)
+            if filled is None:
+                return None, [Blocker(code="non_planar_face", detail=f"a blind pocket in the {name} wall reaches the edge of the face", at=None)]  # type: ignore[arg-type]
+            mats = filled
+        sl = Sliced(levels, mats, outline)
+        b = build_features(geo, outline, levels, mats, prefix=f"{name}/")
+        # engraved pockets (and blind round holes) must be shallow, on the outside, and leave wall under the floor
+        deep = _depth_problem(b, wall, name)
+        if deep is not None:
+            return None, [Blocker(code="non_planar_face", detail=deep, at=None)]  # type: ignore[arg-type]
+        if not (b.holes or b.cutouts or b.pockets):
             continue
         outline_ring = [(float(p), float(q)) for p, q in outline.exterior.coords][:-1]
         corners = b.corners
         webs = webs_for(sl, b, outline_ring)
-        faces.append(TubeFace(face=name, faceWidth=round(face_width, 4), features=Features(holes=b.holes, cutouts=b.cutouts, pockets=[], insideCorners=corners, webs=webs)))  # type: ignore[arg-type]
+        faces.append(TubeFace(face=name, faceWidth=round(face_width, 4), features=Features(holes=b.holes, cutouts=b.cutouts, pockets=b.pockets, insideCorners=corners, webs=webs)))  # type: ignore[arg-type]
     ends, end_features = _ends(tube_infos, tx * MM)
     tube = Tube(width=round(ty, 4), height=round(tz, 4), wall=round(wall, 4), length=round(tx, 4), faces=faces, ends=ends, endFeatures=end_features)  # type: ignore[arg-type]
     return TubeResult(tube, tube_shape, (tx, ty, tz)), []
@@ -162,18 +185,75 @@ def _section(shape_a: TopoDS_Shape, geo: Geo):
     return best[1], best[2]
 
 
-def _same_holes(wall_shape: TopoDS_Shape, wall: float, geo: Geo, mid) -> bool:
-    """The openings in a wall must be the same just under the outer skin and just above the inner skin
-    (a blind or tapered feature fails this)."""
-    def holes_area(m) -> float:
-        return sum(Polygon(r).area for p in real_polys(m) for r in p.interiors)
+def _wall_levels(infos: list[FaceInfo], n: np.ndarray, size_mm: float, wall_mm: float, name: str) -> list[float]:
+    """Depths (inches from the outer skin, 0 .. wall) of the flat floors inside this wall: [0, ..., wall]. Only horizontal
+    planes between the skins count, so a plain tube gives [0, wall] (one slab)."""
+    s_outer = size_mm if float(n[1]) + float(n[2]) > 0 else 0.0  # outward coordinate of the outer skin along n
+    ds = [0.0, wall_mm / MM]
+    for fi in infos:
+        if fi.kind != "plane" or fi.normal is None or abs(abs(float(np.dot(fi.normal, n))) - 1) > 1e-4:
+            continue
+        d = (s_outer - float(np.dot(fi.center, n))) / MM
+        if LEVEL_TOL < d < wall_mm / MM - LEVEL_TOL:
+            ds.append(d)
+    ds.sort()
+    out: list[float] = []
+    for d in ds:
+        if not out or d - out[-1] > LEVEL_TOL:
+            out.append(d)
+    out[-1] = wall_mm / MM
+    return out
 
-    ref = holes_area(mid)
-    for frac in (0.2, 0.8):
-        m = ring_polys(section_rings(wall_shape, -wall * MM * frac, geo))
-        if abs(holes_area(m) - ref) > 0.01 * max(ref, 1e-6) + 2e-4:
-            return False
-    return True
+
+def _fill_corner_strips(mats: list, outline: Polygon) -> list | None:
+    """Each slab's material plus the strip between its own outer boundary and the face outline. None if a slab's own
+    outer boundary is not convex (something breaks out at the edge)."""
+    out = []
+    for m in mats:
+        ps = real_polys(m)
+        if not ps:
+            return None
+        hull = Polygon(max(ps, key=lambda p: p.area).exterior)
+        if hull.convex_hull.area - hull.area > 1e-4:
+            return None
+        out.append(shapely.union_all([m, outline.difference(hull)]))
+    return out
+
+
+def _void(mat) -> shapely.Geometry:
+    """The openings of a slab section: its holes (closed rings inside the material)."""
+    return shapely.union_all([Polygon(r) for p in real_polys(mat) for r in p.interiors] or [Polygon()])
+
+
+def _blind_problem(wall_shape: TopoDS_Shape, wall: float, geo: Geo, levels: list[float], mats: list, name: str) -> str | None:
+    """None if every opening is straight-sided inside its slab and the openings only SHRINK going in from the outside
+    (a through hole, or a pocket that opens on the outer skin). A tapered or tilted feature, or a blind feature that opens
+    on the INSIDE of the wall (an undercut), is refused."""
+    for i, m in enumerate(mats):
+        ref = _void(m).area
+        for frac in (0.2, 0.8):
+            at = levels[i] + frac * (levels[i + 1] - levels[i])
+            a = _void(ring_polys(section_rings(wall_shape, -at * MM, geo))).area
+            if abs(a - ref) > 0.01 * max(ref, 1e-6) + 2e-4:
+                return f"a blind or tapered feature in the {name} wall (it is not the same near the outside and the inside)"
+    for i in range(len(mats) - 1):
+        grown = _void(mats[i + 1]).difference(_void(mats[i]))
+        if grown.area > VOID_NEST_TOL:
+            return f"a blind or tapered feature in the {name} wall that opens on the inside of the wall (only a pocket open on the outside can be cut)"
+    return None
+
+
+def _depth_problem(b, wall: float, name: str) -> str | None:
+    """Blind pockets and blind round holes: 0.01 to 0.03 in deep, and at most wall - 0.03 so they never break through."""
+    limit = min(ENGRAVE_MAX, wall - ENGRAVE_KEEP)
+    blind = [(p.id, p.depth) for p in b.pockets] + [(h.id, h.bottomDepth) for h in b.holes if not h.through]
+    for fid, depth in blind:
+        if depth < ENGRAVE_MIN - ENGRAVE_TOL or depth > limit + ENGRAVE_TOL:
+            return (
+                f"a blind pocket in the {name} wall ({fid}) is {depth:.3f} in deep: the router can only engrave "
+                f"{ENGRAVE_MIN:.2f} to {limit:.3f} in deep on the outside of a {wall:.4f} in wall, leaving {ENGRAVE_KEEP:.2f} in of wall"
+            )
+    return None
 
 
 def classify_tube_faces(infos: list[FaceInfo], length_mm: float, wall_mm: float = 0.0, width_mm: float = 0.0, height_mm: float = 0.0) -> list[Blocker]:

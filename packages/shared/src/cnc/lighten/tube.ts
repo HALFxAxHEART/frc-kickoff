@@ -16,7 +16,8 @@
 import { CLEAR_CUTOUT_MAX_AREA, HEIGHTS, MACHINE, TOOL } from "../machine";
 import { MATERIALS } from "../materials";
 import type { Loop, Point2, TubeFaceName } from "../report";
-import { sortTubeFaces, tubeFlipInstruction } from "../tubeSetup";
+import { isFarEndX, sortTubeFaces, tubeStepInstruction, tubeSteps } from "../tubeSetup";
+import type { TubeStep } from "../tubeSetup";
 import { polyToLoop, roundedTriangleLoop, slotLoop } from "./arcs";
 import { difference, intersect, loopPoly, disc, offset, rectPoly, signedArea, strokes, union } from "./geo";
 import { planTexts, tubeTextItem } from "./textPlace";
@@ -480,7 +481,7 @@ export const buildTube: BuildTube = (spec) => {
     }
   }
   if (plugByFace.size > 0) {
-    issues.push(issue("plug_keepout", "info", `Plug holes are ${PLUG_HOLE_FROM_END} in from the tube end (assuming the plug is flush with the end). The far end is inside the jig's last ${MACHINE.tubeKeepOutEnd} in, so the program flags those holes ("drill by hand or move"); they are still cut.`));
+    issues.push(issue("plug_keepout", "info", `Plug holes are ${PLUG_HOLE_FROM_END} in from the tube end (assuming the plug is flush with the end). The far-end holes are in the jig's last ${MACHINE.tubeKeepOutEnd} in, so they are cut after an END-SWAP (tube turned end for end, far end on the stop) and measured from the stop. The keep-out is unchanged.`));
   }
   // faces that only carry plug holes get an empty pattern
   const patternless = new Set<TubeFaceName>();
@@ -529,7 +530,7 @@ export const buildTube: BuildTube = (spec) => {
       // "along" / "across" decide the angle on a tube
       const items = f.texts.map(tubeTextItem);
       const ok = difference([rectPoly(ta, f.edgeMargin, tb, fw - f.edgeMargin)], plugBlock);
-      const plan = planTexts(items, ok, `${f.face} face `, f.face, false);
+      const plan = planTexts(items, ok, `${f.face} face `, f.face, s.wall);
       issues.push(...plan.issues);
       if (plan.region.length > 0) dropFeatures(union(offset(plan.region, LIGHTEN_MIN.rib), plan.zones), "text");
       textCuts = plan.cuts;
@@ -562,12 +563,15 @@ export const buildTube: BuildTube = (spec) => {
     }
   }
 
-  // flip order: only faces that have features, always top, front, bottom, back
-  const flipOrder: { face: TubeFaceName; instruction: string }[] = [];
-  let prev: TubeFaceName | null = null;
-  for (const f of faces) {
-    flipOrder.push({ face: f.face, instruction: tubeFlipInstruction(f.face, prev) });
-    prev = f.face;
+  // run order: only faces that have features. Holes in the last MACHINE.tubeKeepOutEnd (the far-end plug holes) are cut in
+  // their own programs after an END-SWAP, with the far end on the stop (tubeSetup.ts).
+  const nearFaces = faces.filter((f) => f.holes.some((h) => !isFarEndX(h.center[0], s.length)) || f.loops.length > 0 || (f.textCuts?.length ?? 0) > 0).map((f) => f.face);
+  const farFaces = faces.filter((f) => f.holes.some((h) => isFarEndX(h.center[0], s.length))).map((f) => f.face);
+  const flipOrder: { face: TubeFaceName; instruction: string; farEnd?: boolean }[] = [];
+  let prev: TubeStep | null = null;
+  for (const st of tubeSteps(nearFaces, farFaces)) {
+    flipOrder.push({ face: st.face, instruction: tubeStepInstruction(st, prev), ...(st.farEnd ? { farEnd: true } : {}) });
+    prev = st;
   }
 
   const volume = crossSection(s.width, s.height, s.wall) * s.length;

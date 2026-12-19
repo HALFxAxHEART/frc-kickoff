@@ -365,7 +365,7 @@ export interface TubeResult {
   /** clamp gaps actually left, [fromX, toX] */
   clampGaps: [number, number][];
   /** the order the programs run in, with the flip between them (same words the spec sheet prints) */
-  flipOrder: { face: TubeFaceName; instruction: string }[];
+  flipOrder: { face: TubeFaceName; instruction: string; farEnd?: boolean }[];
   stats: LightenStats;
   issues: LightenIssue[];
 }
@@ -467,7 +467,7 @@ export function buildRequestSegments(req: BuildRequest): number {
  */
 export const jobOriginSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("lighten"), spec: plateLightenSpecSchema, stats: z.custom<LightenStats>() }),
-  z.object({ kind: z.literal("tube"), spec: tubeSpecSchema, stats: z.custom<LightenStats>(), flipOrder: z.array(z.object({ face: tubeFaceNameSchema, instruction: z.string() })) }),
+  z.object({ kind: z.literal("tube"), spec: tubeSpecSchema, stats: z.custom<LightenStats>(), flipOrder: z.array(z.object({ face: tubeFaceNameSchema, instruction: z.string(), farEnd: z.boolean().optional() })) }),
 ]);
 export type JobOrigin = z.infer<typeof jobOriginSchema>;
 

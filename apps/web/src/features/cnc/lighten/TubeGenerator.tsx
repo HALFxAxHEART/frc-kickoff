@@ -247,9 +247,9 @@ export function TubeGenerator() {
             <h3 className="cnc-h2">Run order on the machine</h3>
             <ol className="lt-flip-list">
               {result.flipOrder.map((s, i) => (
-                <li key={s.face}>
+                <li key={`${s.face}${s.farEnd ? "-far" : ""}`}>
                   <span className="lt-flip-n">{i + 1}</span>
-                  <div><strong>{FACE_LABEL[s.face]} face</strong><p>{s.instruction}</p></div>
+                  <div><strong>{FACE_LABEL[s.face]} face{s.farEnd ? ", far end (after the end-swap)" : ""}</strong><p>{s.instruction}</p></div>
                 </li>
               ))}
             </ol>
@@ -333,6 +333,7 @@ export function TubeGenerator() {
               <TextEditor
                 where={`tube-${activeFace.face}`}
                 tube
+                wall={spec.wall}
                 texts={faceTexts}
                 onChange={(t) => patchFace({ texts: t.length > 0 ? t : undefined })}
                 issues={faceTextIssues}

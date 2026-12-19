@@ -22,8 +22,8 @@ import type { OpEnv } from "./ops";
 import { emptyPlan, fmtIn } from "./plate";
 import type { CamPlan } from "./plate";
 import { GCODE_EXTENSION, post } from "./post";
-import { CLAMP_CHECK, sortTubeFaces, tubeFlipInstruction, tubeSetupShort } from "../tubeSetup";
-import type { TubeFaceName } from "../report";
+import { CLAMP_CHECK, endSwapPoint, isFarEndX, tubeStepInstruction, tubeSteps, tubeSetupShort } from "../tubeSetup";
+import type { TubeStep } from "../tubeSetup";
 
 const n3 = (x: number): string => x.toFixed(3);
 /** Rounded tube corners: keep features this far from a face edge. DERIVED: 1x2 tube outer radius is about 1/8. */
@@ -73,12 +73,32 @@ export function camTube(report: GeometryReport, options: CamOptions): CamPlan {
   const zThrough = -(tube.wall + HEIGHTS.tubeOvercut);
   const filenames = new Set<string>();
 
-  // Programs always run in the fixed order top, front, bottom, back (tubeSetup.ts), whatever order the report lists them in.
-  let prevFace: TubeFaceName | null = null;
-  for (const face of sortTubeFaces(tube.faces)) {
+  // Holes whose centre is in the last tubeKeepOutEnd of the tube are cut in their OWN programs after an END-SWAP (the tube
+  // turned end for end, the far end on the stop), so they are measured from the stop like start-end holes (tubeSetup.ts).
+  // The keep-out is not relaxed: a hand-cut tube is not the exact length, so those holes are never cut from the start stop.
+  interface Job { step: TubeStep; face: (typeof tube.faces)[number]; features: Features }
+  const nearJobs: Job[] = [];
+  const farJobs: Job[] = [];
+  for (const face of tube.faces) {
+    const far = face.features.holes.filter((h) => isFarEndX(h.center[0], tube.length));
+    const near: Features = { ...face.features, holes: face.features.holes.filter((h) => !isFarEndX(h.center[0], tube.length)) };
+    const nearEmpty = near.holes.length + near.cutouts.length + near.pockets.length === 0;
+    if (!nearEmpty || far.length === 0) nearJobs.push({ step: { face: face.face, farEnd: false }, face, features: near });
+    if (far.length > 0) {
+      const holes = far.map((h) => ({ ...h, center: endSwapPoint(h.center, tube.length, face.faceWidth) }));
+      farJobs.push({ step: { face: face.face, farEnd: true }, face, features: { ...face.features, holes, cutouts: [], pockets: [] } });
+    }
+  }
+  const order = tubeSteps(nearJobs.map((j) => j.step.face), farJobs.map((j) => j.step.face));
+  const jobs: Job[] = order.map((st) => (st.farEnd ? farJobs : nearJobs).find((j) => j.step.face === st.face) as Job);
+
+  // Programs always run in the fixed order (tubeSetup.ts), whatever order the report lists them in.
+  let prevStep: TubeStep | null = null;
+  for (const { step, face, features: f } of jobs) {
     const b = new PathBuilder(mat.feed, mat.feed);
     const env: OpEnv = { b, mat };
-    const f = face.features;
+    const farEnd = step.farEnd;
+    const label = farEnd ? `${face.face} (far end)` : face.face;
     const regions: ThroughRegion[] = [];
     const loops: Pt[][] = [];
     let cornersLeft = 0;
@@ -92,10 +112,10 @@ export function camTube(report: GeometryReport, options: CamOptions): CamPlan {
       if (bx.min[1] < FACE_EDGE_MARGIN || bx.max[1] > face.faceWidth - FACE_EDGE_MARGIN) nearCorner.push(bx.label);
     }
     if (keepOut.length > 0) {
-      findings.push(mkFinding("tube_keepout", "warning", `${face.face} face: ${keepOut.length} feature${keepOut.length === 1 ? "" : "s"} (${nameList(keepOut)}) reach${keepOut.length === 1 ? "es" : ""} into the jig keep-out (first ${MACHINE.tubeKeepOutStart} in or last ${MACHINE.tubeKeepOutEnd} in of the tube).`, "Move them inward, or drill them by hand.", null, null));
+      findings.push(mkFinding("tube_keepout", "warning", `${label} face: ${keepOut.length} feature${keepOut.length === 1 ? "" : "s"} (${nameList(keepOut)}) reach${keepOut.length === 1 ? "es" : ""} into the jig keep-out (first ${MACHINE.tubeKeepOutStart} in or last ${MACHINE.tubeKeepOutEnd} in of the tube).`, "Move them inward, or drill them by hand.", null, null));
     }
     if (nearCorner.length > 0) {
-      findings.push(mkFinding("tube_near_corner", "warning", `${face.face} face: ${nearCorner.length} feature${nearCorner.length === 1 ? " is" : "s are"} (${nameList(nearCorner)}) closer than ${FACE_EDGE_MARGIN} in to the rounded tube corner; the bit will ride off the flat.`, "Move them toward the middle of the face.", null, null));
+      findings.push(mkFinding("tube_near_corner", "warning", `${label} face: ${nearCorner.length} feature${nearCorner.length === 1 ? " is" : "s are"} (${nameList(nearCorner)}) closer than ${FACE_EDGE_MARGIN} in to the rounded tube corner; the bit will ride off the flat.`, "Move them toward the middle of the face.", null, null));
     }
     const tasks: Task[] = [];
     for (const hole of f.holes) {
@@ -110,8 +130,8 @@ export function camTube(report: GeometryReport, options: CamOptions): CamPlan {
           run: () => {
             findings.push(
               options.spotSmallHoles || Math.abs(dia - TAP_8_32_DIAMETER) <= TAP_8_32_TOLERANCE
-                ? mkFinding("cam_hand_drill", "warning", `${face.face} face hole ${hole.id} (Ø${n3(dia)} in) is too small for the 1/8 in bit: the program only marks the spot. Drill it by hand.`, "Drill it by hand at the dimple.", c, hole.id)
-                : mkFinding("cam_narrower_than_bit", "error", `Can't be machined: ${face.face} face hole ${hole.id} (Ø${n3(dia)} in) is narrower than the 1/8 in bit.`, "Drill it by hand.", c, hole.id),
+                ? mkFinding("cam_hand_drill", "warning", `${label} face hole ${hole.id} (Ø${n3(dia)} in) is too small for the 1/8 in bit: the program only marks the spot. Drill it by hand.`, "Drill it by hand at the dimple.", c, hole.id)
+                : mkFinding("cam_narrower_than_bit", "error", `Can't be machined: ${label} face hole ${hole.id} (Ø${n3(dia)} in) is narrower than the 1/8 in bit.`, "Drill it by hand.", c, hole.id),
             );
             if (options.spotSmallHoles) spotMark(env, c);
           },
@@ -120,7 +140,7 @@ export function camTube(report: GeometryReport, options: CamOptions): CamPlan {
       }
       const rFinal = (dia - TOOL.diameter) / 2;
       if (dia <= HELIX_ONLY_MAX_DIAMETER && helixRevs(rFinal, -zb, mat) > MAX_HELIX_REVS) {
-        findings.push(mkFinding("cam_hole_too_small_deep", "error", `Can't be machined safely: ${face.face} face hole ${hole.id} (Ø${n3(dia)} in) is so close to the bit size that the ramp angle would take ${helixRevs(rFinal, -zb, mat)} turns.`, "Make the hole at least Ø0.17 in, or drill it by hand.", c, hole.id));
+        findings.push(mkFinding("cam_hole_too_small_deep", "error", `Can't be machined safely: ${label} face hole ${hole.id} (Ø${n3(dia)} in) is so close to the bit size that the ramp angle would take ${helixRevs(rFinal, -zb, mat)} turns.`, "Make the hole at least Ø0.17 in, or drill it by hand.", c, hole.id));
         continue;
       }
       if (hole.through) regions.push({ id: hole.id, polygon: circlePoly(c, dia / 2), mode: "clear" });
@@ -144,9 +164,9 @@ export function camTube(report: GeometryReport, options: CamOptions): CamPlan {
         run: () => {
           b.comment(`CUTOUT ${co.id} ${co.hint}`);
           const lo = leftover(region);
-          if (lo.unreachable) findings.push(mkFinding("cam_narrower_than_bit", "error", `Can't be machined: ${face.face} face cutout ${co.id} is narrower than the 1/8 in bit.`, "Make it wider than 0.14 in.", anchor, co.id));
+          if (lo.unreachable) findings.push(mkFinding("cam_narrower_than_bit", "error", `Can't be machined: ${label} face cutout ${co.id} is narrower than the 1/8 in bit.`, "Make it wider than 0.14 in.", anchor, co.id));
           else {
-            if (lo.bigLeftover > CAM_TOL.leftoverArea) findings.push(mkFinding("cam_uncut_material", "warning", `Part of ${face.face} face cutout ${co.id} (${lo.bigLeftover.toFixed(4)} sq in) is narrower than the bit and stays uncut.`, "Widen the narrow part.", anchor, co.id));
+            if (lo.bigLeftover > CAM_TOL.leftoverArea) findings.push(mkFinding("cam_uncut_material", "warning", `Part of ${label} face cutout ${co.id} (${lo.bigLeftover.toFixed(4)} sq in) is narrower than the bit and stays uncut.`, "Widen the narrow part.", anchor, co.id));
             cornersLeft += lo.corners;
             clearRegion(env, region, zThrough, "cutout");
           }
@@ -164,28 +184,28 @@ export function camTube(report: GeometryReport, options: CamOptions): CamPlan {
         tier: pk.topDepth,
         run: () => {
           b.comment(`POCKET ${pk.id} DEPTH ${pk.depth.toFixed(3)}`);
-          if (!clearRegion(env, region, -pk.depth, "pocket").ok) findings.push(mkFinding("cam_narrower_than_bit", "error", `Can't be machined: ${face.face} face pocket ${pk.id} is narrower than the 1/8 in bit.`, "Make it wider than 0.14 in.", anchor, pk.id));
+          if (!clearRegion(env, region, -pk.depth, "pocket").ok) findings.push(mkFinding("cam_narrower_than_bit", "error", `Can't be machined: ${label} face pocket ${pk.id} is narrower than the 1/8 in bit.`, "Make it wider than 0.14 in.", anchor, pk.id));
         },
       });
     }
     // shallow features before the deeper ones that sit on their floor
     for (const t1 of orderTasks(tasks, [0, 0])) t1.run();
-    if (cornersLeft > 0) findings.push(mkFinding("cam_corner_radius", "info", `${face.face} face: ${cornersLeft} sharp inside corner(s) come out R${TOOL.radius}.`, null, null, null));
+    if (cornersLeft > 0) findings.push(mkFinding("cam_corner_radius", "info", `${label} face: ${cornersLeft} sharp inside corner(s) come out R${TOOL.radius}.`, null, null, null));
 
     const stock = { x: tube.length, y: face.faceWidth };
     /** height of the face being cut above the tube board as the tube lies: Z of the face in the program */
     const faceZ = face.face === "top" || face.face === "bottom" ? tube.height : tube.width;
-    const filename = `${options.jobName}-${face.face}.${GCODE_EXTENSION}`;
+    const filename = `${options.jobName}-${face.face}${farEnd ? "-farend" : ""}.${GCODE_EXTENSION}`;
     if (filenames.has(filename)) continue;
     filenames.add(filename);
     const faceZtxt = fmtIn(faceZ);
     const header = [
-      `JOB ${options.jobName} ${face.face} FACE`,
+      `JOB ${options.jobName} ${face.face} FACE${farEnd ? " FAR END" : ""}`,
       `MATERIAL ${mat.label} WALL ${fmtIn(tube.wall)} IN, TUBE ${tube.width} X ${tube.height} X ${tube.length.toFixed(2)}`,
       "Z0 = TOP OF THE TUBE BOARD, NOT THE TUBE. IF YOU ZEROED ON THE TUBE, STOP",
       `THE ${face.face.toUpperCase()} FACE BEING CUT IS AT Z = ${faceZtxt}, SAFE Z = ${fmtIn(faceZ + HEIGHTS.safeZ)}`,
-      "X0 = STOP FACE = LEFT END OF TUBE, Y0 = FENCE EDGE",
-      tubeSetupShort(face.face),
+      farEnd ? "X0 = STOP FACE = FAR END OF THE TUBE AFTER END-SWAP, Y0 = FENCE EDGE" : "X0 = STOP FACE = LEFT END OF TUBE, Y0 = FENCE EDGE",
+      tubeSetupShort(face.face, farEnd),
       `TOOL ${TOOL.name} 0.125 IN, ${mat.rpm} RPM`,
       `FEED ${mat.feed} IPM RAMP ${mat.rampFeed} DOC ${mat.doc}`,
       `SPEED SCALE FEED ${mat.feedScale} DOC ${mat.docScale}`,
@@ -195,25 +215,25 @@ export function camTube(report: GeometryReport, options: CamOptions): CamPlan {
     breakdowns.push(out.breakdown);
     const clamps = options.clampX ?? [...MACHINE.tubeClampX];
     programs.push({
-      setup: face.face,
+      setup: label,
       filename,
       gcode: out.gcode,
       setupNotes: [
-        tubeFlipInstruction(face.face, prevFace),
-        `Zero (G54): X0 = the stop face (the tube's left end), Y0 = the fence edge, Z0 = the TOP OF THE TUBE BOARD, not the tube. If you zeroed on the tube, stop and zero again. The ${face.face} face being cut is at Z = ${faceZtxt} in this program.`,
+        tubeStepInstruction(step, prevStep),
+        `Zero (G54): X0 = the stop face (${farEnd ? "the FAR end after the end-swap" : "the tube's left end"}), Y0 = the fence edge, Z0 = the TOP OF THE TUBE BOARD, not the tube. If you zeroed on the tube, stop and zero again. The ${face.face} face being cut is at Z = ${faceZtxt} in this program.`,
         "Z0 stays on the board when you flip the tube: do not re-zero on the tube. Check that the tube size really is " + `${faceZtxt} in with calipers (the program goes ${HEIGHTS.tubeOvercut} in past the wall).`,
         `Features reach through the wall (${tube.wall} in) into the hollow tube; the bit goes ${HEIGHTS.tubeOvercut} in past the wall.`,
         `Side clamps: ${options.clampX ? "put them at" : "they start at"} X = ${clamps.join(", ")} in from the stop. They press the tube's sides. The whole top face is cut. ${CLAMP_CHECK}`,
         ...mat.notes.map((n) => n.charAt(0) + n.slice(1).toLowerCase()),
-        tube.faces.length > 1 ? `This tube has ${tube.faces.length} programs (one per face). Flip the tube for the next face; Z0 stays on the tube board.` : "One face only.",
+        jobs.length > 1 ? `This tube has ${jobs.length} programs (one per face${farJobs.length > 0 ? ", then the far-end holes after the END-SWAP" : ""}). Flip the tube for the next one; Z0 stays on the tube board.` : "One face only.",
         "Run an air cut first. Verify feeds on scrap.",
       ],
       stats: out.stats,
     });
     preview.push(previewFrom(b.items, stock, 0, loops.map((p) => [...p, p[0] as Pt])));
-    prevFace = face.face;
+    prevStep = step;
     specs.push({
-      setup: face.face,
+      setup: label,
       filename,
       form: "tube",
       material: options.material,
