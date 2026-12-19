@@ -194,5 +194,5 @@ Michel's requests:
   - Stencil: Allerta Stencil, Saira Stencil One, Big Shoulders Stencil.
   - Bold sans: Russo One, Black Ops One, Oswald Bold, Bebas Neue.
   - The 5090 brand wordmark is Copperplate Gothic Bold style, which is commercial and can't be shipped in a public repo.
-    Ship the closest OFL lookalike as "5090 brand (lookalike)", and let a mentor upload the real font file in Settings
-    (stored on the server, never in git). The minimum letter height is re-measured per font.
+    Ship the closest OFL lookalike as "5090 brand (lookalike)", and if the team owns the real font, it is dropped on the server's data
+    volume (/data/cnc/fonts/brand.ttf, never in git) and replaces the lookalike. There is no upload page (less attack surface). The minimum letter height is re-measured per font.
