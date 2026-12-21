@@ -52,7 +52,7 @@ describe("geometry", () => {
 describe("helical holes", () => {
   test("pitch is min(DOC, ramp-angle limit)", () => {
     expect(helixPitch(0.5, al)).toBeCloseTo(al.doc, 6); // big circle: DOC limits
-    expect(helixPitch(0.038, al)).toBeCloseTo(2 * Math.PI * 0.038 * Math.tan((2 * Math.PI) / 180), 6); // small circle: angle limits
+    expect(helixPitch(0.038, al)).toBeCloseTo(2 * Math.PI * 0.038 * Math.tan((al.rampAngleDeg * Math.PI) / 180), 6); // small circle: angle limits
   });
   test("ring radii: <=0.26 single helix; bigger hole clears from the centre outwards", () => {
     expect(holeRingRadii(0.201, al, 0.26)).toEqual([(0.201 - 0.125) / 2]);
@@ -158,7 +158,7 @@ describe("post", () => {
   test("every cutting line after a rapid carries F, 4 decimals", () => {
     const g = generateCamPlan(plateReport({ holes: [hole("h", 2, 1, 0.201)] }), opts()).result.programs[0]!.gcode;
     expect(parseGcode(g).errors).toEqual([]);
-    expect(g).toMatch(/G1 Z0\.0050 F24/);
+    expect(g).toMatch(/G1 Z0\.0050 F45/);
     expect(g.split("\n").filter((l) => /\d\.\d{5}/.test(l))).toEqual([]);
   });
   test("extension is .ngc", () => expect(generateCamPlan(plateReport(), opts()).result.programs[0]!.filename).toBe("t.ngc"));
@@ -317,12 +317,12 @@ describe("checker catches bad programs", () => {
     expect(checkGcode(good.replace(/Z-0\.26\d\d/g, "Z-0.2400"), spec).pass).toBe(false);
   });
   test("a straight plunge is caught", () => {
-    const bad = good.replace("G1 Z0.0050 F24", "G1 Z0.0050 F24\nG1 Z-0.1000");
+    const bad = good.replace("G1 Z0.0050 F45", "G1 Z0.0050 F45\nG1 Z-0.1000");
     expect(checkGcode(bad, spec).errors.some((e) => e.includes("plunge"))).toBe(true);
   });
   test("a 45 degree descent into virgin material is caught, a ramp at the limit is not", () => {
     expect(checkGcode(good, spec).errors.filter((e) => e.includes("into material"))).toEqual([]);
-    const steep = good.replace("G1 Z0.0050 F24", "G1 Z0.0050 F24\nG1 X2.6700 Z-0.0100");
+    const steep = good.replace("G1 Z0.0050 F45", "G1 Z0.0050 F45\nG1 X2.6700 Z-0.0100");
     expect(checkGcode(steep, spec).errors.some((e) => e.includes("into material") || e.includes("plunge"))).toBe(true);
   });
   test("a rapid below safe Z is caught", () => {
@@ -332,7 +332,7 @@ describe("checker catches bad programs", () => {
     expect(checkGcode(good.replace("I-0.0380", "I-0.0480"), spec).errors.some((e) => e.includes("arc radii"))).toBe(true);
   });
   test("a feed outside the table is caught", () => {
-    expect(checkGcode(good.replace(/F24\b/, "F90"), spec).errors.some((e) => e.includes("material table"))).toBe(true);
+    expect(checkGcode(good.replace(/F45\b/, "F90"), spec).errors.some((e) => e.includes("material table"))).toBe(true);
   });
   test("a cut into the clamp band is caught", () => {
     expect(checkGcode(good.replace(/(G1 X)(\d\.\d+)( Y0\.5625)/, "$10.2000$3"), spec).pass).toBe(false);
@@ -351,21 +351,21 @@ describe("speed overrides", () => {
     expect(lo.feed).toBeCloseTo(MATERIALS.al6061.feed * 0.5, 3);
     expect(lo.rampFeed).toBeCloseTo(MATERIALS.al6061.rampFeed * 0.5, 3);
   });
-  test("aluminium never exceeds 40 ipm or 0.030 DOC, plastics never exceed 100 ipm", () => {
+  test("aluminium never exceeds 54 ipm or 0.060 DOC, HDPE never exceeds 120 ipm", () => {
     const a = effectiveMaterial("al6061", { al6061: { feedScale: 9, docScale: 9 } });
-    expect(a.feed).toBeLessThanOrEqual(40);
-    expect(a.doc).toBeLessThanOrEqual(0.03);
+    expect(a.feed).toBeLessThanOrEqual(54);
+    expect(a.doc).toBeLessThanOrEqual(0.06);
     const p = effectiveMaterial("hdpe", { hdpe: { feedScale: 9, docScale: 9 } });
-    expect(p.feed).toBeLessThanOrEqual(100);
+    expect(p.feed).toBeLessThanOrEqual(120);
     expect(p.rampFeed).toBeLessThanOrEqual(p.feed);
   });
   test("effective numbers reach the header and the spec, and the checker passes", () => {
-    const plan = generateCamPlan(plateReport({ w: 8, h: 6, holes: [hole("h1", 3, 3, 0.2)] }), opts("al6061", { speed: { al6061: { feedScale: 1.2, docScale: 0.75 } } }));
+    const plan = generateCamPlan(plateReport({ w: 8, h: 6, holes: [hole("h1", 3, 3, 0.2)] }), opts("al6061", { speed: { al6061: { feedScale: 1.1, docScale: 0.75 } } }));
     const p = plan.result.programs[0]!;
     const spec = plan.specs[0]!;
-    expect(spec.feeds.cut).toBeCloseTo(28.8, 3);
-    expect(spec.doc).toBeCloseTo(0.015, 4);
-    expect(p.gcode).toContain("SPEED SCALE FEED 1.2 DOC 0.75");
+    expect(spec.feeds.cut).toBeCloseTo(49.5, 3);
+    expect(spec.doc).toBeCloseTo(0.03, 4);
+    expect(p.gcode).toContain("SPEED SCALE FEED 1.1 DOC 0.75");
     expect(checkGcode(p.gcode, spec).errors).toEqual([]);
   });
 });

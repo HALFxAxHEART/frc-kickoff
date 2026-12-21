@@ -22,7 +22,7 @@ export interface CamPlan {
 
 /** Fewest tabs the outline may have: with fewer an upcut bit lifts the part (review M1). */
 const MIN_OUTLINE_TABS = 2;
-/** Most helix turns a hole may need to go down at the ramp angle (review M7). A 0.14 in hole 1/4 in deep needs about 150. */
+/** Most helix turns a hole may need to go down at the ramp angle (review M7). A 0.14 in hole 1/4 in deep needs about 100 at the 3 degree ramp. */
 const MAX_HELIX_REVS = 300;
 /** A cutout narrower than twice this (inscribed width) leaves only a sliver as a slug, so it is cleared, not tabbed. */
 const SLUG_MIN_HALF_WIDTH = 0.25;
