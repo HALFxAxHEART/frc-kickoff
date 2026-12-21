@@ -1,3 +1,4 @@
+import { MATERIALS } from "../materials";
 /** Tests for the review fix round (REVIEW-phase2.md H1-H4, M1-M7, and the cheap LOWs). */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -169,7 +170,7 @@ describe("M2: tab ramps", () => {
       if (s.kind !== "feed" || s.isArc) continue;
       const [a, b] = [s.pts[0]!, s.pts[1]!];
       const dxy = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (b[2] < a[2] - 1e-6 && a[2] < 0 && dxy > 1e-6 && (a[2] - b[2]) / dxy < 0.04) expect(s.f).toBe(12);
+      if (b[2] < a[2] - 1e-6 && a[2] < 0 && dxy > 1e-6 && (a[2] - b[2]) / dxy < 0.06) expect(s.f).toBe(MATERIALS.al6061.rampFeed);
     }
   });
 });
@@ -293,15 +294,18 @@ describe("M6: fit offsets are clamped", () => {
 });
 
 describe("M7: the smallest holes obey the ramp limit", () => {
-  test("a 0.14 hole goes down at 2 degrees (many turns), and passes the strict checker", () => {
+  test("a 0.14 hole goes down at the ramp angle (many turns), and passes the strict checker", () => {
     const plan = generateCamPlan(plateReport({ holes: [hole("s", 2, 1, 0.14)] }), opts());
     noSteepDescents(plan);
     expect(parseGcode(plan.result.programs[0]!.gcode).segs.filter((s) => s.isArc).length).toBeGreaterThan(200);
   });
-  test("a hole so small and deep that the ramp angle needs hundreds of turns is refused in plain words", () => {
-    const res = generateCamPlan(plateReport({ t: 0.7, holes: [hole("s", 2, 1, 0.14, 0.7)] }), opts()).result;
-    expect(res.ok).toBe(false);
-    expect(res.findings.find((f) => f.code === "cam_hole_too_small_deep")?.message).toContain("turns");
+  test("at the 3 degree ramp the worst case (0.14 hole through the thickest plate, 0.7) stays under the turn limit and descends safely", () => {
+    // 2026-12-21: with the 3 degree ramp the cam_hole_too_small_deep guard (MAX_HELIX_REVS 300) is no longer reachable:
+    // holes under 0.14 get hand-drill advice and 0.7 in is the thickest plate. The guard stays as a backstop.
+    const plan = generateCamPlan(plateReport({ t: 0.7, holes: [hole("s", 2, 1, 0.14, 0.7)] }), opts());
+    expect(plan.result.ok).toBe(true);
+    expect(plan.result.findings.some((f) => f.code === "cam_hole_too_small_deep")).toBe(false);
+    noSteepDescents(plan);
   });
   test("spot marks are ramped too", () => {
     const plan = generateCamPlan(plateReport({ holes: [hole("t", 2, 1, 0.1)] }), opts("al6061", { spotSmallHoles: true }));

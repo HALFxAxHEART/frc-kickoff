@@ -1,4 +1,5 @@
 /** CAM entry point: generateCam(report, options) -> CamResult. */
+import { materialFor } from "../materials";
 import type { GeometryReport } from "../report";
 import type { CamOptions, CamResult, GenerateCam } from "../types";
 import { checkGcode } from "../verify/gcode";
@@ -54,7 +55,23 @@ export function generateCamPlan(report: GeometryReport, options: CamOptions): Ca
   if (bad.length > 0) return emptyPlan(bad);
   const plan = report.kind === "plate" ? camPlate(report, options) : camTube(report, options);
   if (!plan.result.ok) return withoutPrograms(plan);
-  return selfCheck(plan);
+  const checked = selfCheck(plan);
+  // The fast feeds (2026-12-21) cut deeper per pass than some tabs are thick. The way down off a tab is only allowed as
+  // steep as it is because it drops no more than one tab height; when a deeper pass makes the checker refuse that, make the
+  // job again with passes no deeper than the tab. The checker is unchanged: the retry must pass it on its own.
+  const tab = report.kind === "plate" && report.plate ? materialFor(options.material).tabThickness?.(report.plate.thickness) ?? null : null;
+  const descentFail = checked.result.findings.some((f) => f.code === "cam_self_check_failed" && f.message.includes("into material"));
+  if (descentFail && tab !== null && report.kind === "plate") {
+    const retry = selfCheck(camPlate(report, options, { maxDoc: tab }));
+    if (retry.result.ok) {
+      retry.result.findings = [
+        ...retry.result.findings,
+        mkFinding("cam_doc_matched_to_tabs", "info", `Depth per pass set to ${tab} in, the tab thickness, so the bit can come down off the tabs safely.`, "Nothing to do. Thinner tabs or no tabs would allow deeper passes.", null, null),
+      ];
+      return retry;
+    }
+  }
+  return checked;
 }
 
 export const generateCam: GenerateCam = (report, options): CamResult => generateCamPlan(report, options).result;

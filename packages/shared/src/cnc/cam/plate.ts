@@ -22,7 +22,7 @@ export interface CamPlan {
 
 /** Fewest tabs the outline may have: with fewer an upcut bit lifts the part (review M1). */
 const MIN_OUTLINE_TABS = 2;
-/** Most helix turns a hole may need to go down at the ramp angle (review M7). A 0.14 in hole 1/4 in deep needs about 150. */
+/** Most helix turns a hole may need to go down at the ramp angle (review M7). A 0.14 in hole 1/4 in deep needs about 100 at the 3 degree ramp. */
 const MAX_HELIX_REVS = 300;
 /** A cutout narrower than twice this (inscribed width) leaves only a sliver as a slug, so it is cleared, not tabbed. */
 const SLUG_MIN_HALF_WIDTH = 0.25;
@@ -94,6 +94,8 @@ function ccwRing(p: Poly): Poly {
 
 /** Internal knobs (used by the test coupon); the public generateCam always uses the defaults. */
 export interface PlateTuning {
+  /** cap the depth of cut (inches); used to retry a tabbed part with passes no deeper than its tabs (index.ts) */
+  maxDoc?: number;
   /** extra shallow spot marks (part frame) */
   spots?: Pt[];
   /** through holes above this diameter are profiled with tabs instead of cleared (default 1.5) */
@@ -104,7 +106,8 @@ export function camPlate(report: GeometryReport, options: CamOptions, tuning: Pl
   const extraSpots = tuning.spots ?? [];
   const clearHoleMax = tuning.clearHoleMaxDia ?? CLEAR_HOLE_MAX_DIAMETER;
   const plate = report.plate;
-  const mat = effectiveMaterial(options.material, options.speed);
+  const mat0 = effectiveMaterial(options.material, options.speed);
+  const mat = tuning.maxDoc !== undefined && mat0.doc > tuning.maxDoc ? { ...mat0, doc: tuning.maxDoc } : mat0;
   if (!plate) return emptyPlan([mkFinding("cam_no_plate", "error", "No plate geometry in the report.", "Re-run the analysis.", null, null)]);
   if (mat.form !== "plate") {
     return emptyPlan([mkFinding("material_mismatch", "error", `A plate can't be cut as ${mat.label}.`, "Pick a plate material.", null, null)]);
