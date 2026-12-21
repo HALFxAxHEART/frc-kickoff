@@ -42,7 +42,7 @@ export interface MaterialSpec {
   notes: string[];
 }
 
-const ALUMINUM_NOTE = "ALUMINUM: AIR BLAST MUST BE ON (FAST FEEDS), CLEAR CHIPS, STOP IF THE SOUND CHANGES";
+const ALUMINUM_NOTE = "ALUMINUM: AIR BLAST OR A LITTLE CUTTING OIL, CLEAR CHIPS, STOP IF THE SOUND CHANGES";
 
 export const MATERIALS: Record<MaterialId, MaterialSpec> = {
   al6061: {
@@ -50,14 +50,13 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     label: "6061 aluminum plate",
     form: "plate",
     rpm: 18000,
-    // Michel 2026-12-21: just under the "aggressive" tier of .cnc-build/speed-research.md. 45 ipm = 0.0025 in/tooth at
-    // 18000 RPM (Amana 1/8 single flute 0.002-0.004); CD reports 45 ipm with air (1678), 60 ipm / 0.060 DOC (Patrick3357).
-    // NEEDS THE AIR BLAST (M8) RUNNING. Was 24 ipm / 0.020 DOC.
-    feed: 45,
-    rampFeed: 22, // half the cut feed (common rule, speed-research.md)
-    doc: 0.04, // aggressive tier 0.045-0.060; kept just under (0.32 x D) for the Foreman's Z rigidity
-    stepover: 0.045, // speed-research.md proven tier
-    rampAngleDeg: 3, // speed-research.md (UNCONFIRMED, faster than the old 2 deg)
+    // 24 ipm (0.0013 in/tooth at 18000 RPM): forum-verified 20 ipm / 0.020 DOC on a less rigid machine; SpeTool 20-30 ipm;
+    // below Amana's 35-70 ipm because the bit is the weak link (four bits broken at 100 ipm, forum).
+    feed: 24,
+    rampFeed: 12, // DERIVED: half the cut feed (forum: 10 ipm plunge with 20 ipm cut)
+    doc: 0.02, // the forum number (0.020 on a less rigid machine); SpeTool Q&A says 0.010 for a 1/8 bit, half of ours
+    stepover: 0.04, // DERIVED: ~30% of the bit
+    rampAngleDeg: 2, // DERIVED (research C3: no published ramp angle)
     climb: true, // DERIVED (research C1: no source)
     tabThickness: (t) => (t <= 0.07 ? 0.02 : 0.03), // lead's decision: 6061 0.030, 1/16 plate 0.020
     stockThicknesses: [0.0625, 0.125, 0.25],
@@ -69,12 +68,11 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     label: "6061 box tube",
     form: "tube",
     rpm: 18000,
-    // Michel 2026-12-21: just under the aggressive tier (40 ipm / 0.035, UNCONFIRMED: no tube-specific source). Was 20 / 0.0125.
-    feed: 36,
-    rampFeed: 18,
-    doc: 0.03,
-    stepover: 0.045,
-    rampAngleDeg: 3,
+    feed: 20, // DERIVED: below plate; hollow section vibrates (research table, "no source found; very conservative")
+    rampFeed: 10,
+    doc: 0.0125, // lead's decision; research table says 0.010
+    stepover: 0.04,
+    rampAngleDeg: 2,
     climb: true,
     tabThickness: null,
     stockThicknesses: [0.0625, 0.125],
@@ -86,9 +84,9 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     label: "Polycarbonate",
     form: "plate",
     rpm: 18000,
-    // Michel 2026-12-21: just under the aggressive tier (120-140 ipm; CD: 168 ipm with the aluminum bit). Was 55.
-    feed: 115,
-    rampFeed: 55,
+    // DERIVED: ~55% of Amana plastic chart (70-110 ipm, 0.004-0.006 chip load); no polycarbonate-specific source (research C2).
+    feed: 55,
+    rampFeed: 20,
     doc: 0.0625, // DERIVED: half of the 1 x D the Amana plastic chart allows
     stepover: 0.05,
     rampAngleDeg: 3,
@@ -103,8 +101,8 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     label: "HDPE / UHMW",
     form: "plate",
     rpm: 18000,
-    feed: 105, // Michel 2026-12-21: just under the aggressive tier (110-120, weak sourcing). Was 60.
-    rampFeed: 50,
+    feed: 60, // DERIVED: ~60% of Amana plastic chart; no source for HDPE/UHMW (research C2)
+    rampFeed: 20,
     doc: 0.0625,
     stepover: 0.05,
     rampAngleDeg: 3,
@@ -119,8 +117,8 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     label: "Delrin (acetal)",
     form: "plate",
     rpm: 18000,
-    feed: 85, // Michel 2026-12-21: just under the aggressive tier (90-100, UNCONFIRMED). Was 60.
-    rampFeed: 40,
+    feed: 60, // DERIVED as HDPE; no Delrin source (research C2)
+    rampFeed: 20,
     doc: 0.0625,
     stepover: 0.05,
     rampAngleDeg: 3,
@@ -135,9 +133,9 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     label: "Plywood / MDF",
     form: "plate",
     rpm: 18000,
-    feed: 110, // Michel 2026-12-21: just under the aggressive tier (120, UNCONFIRMED). Was 60.
-    rampFeed: 55,
-    doc: 0.1, // aggressive tier allows 0.125
+    feed: 60, // DERIVED (research C2: "Baltic birch / MDF: no chart found")
+    rampFeed: 20,
+    doc: 0.0625,
     stepover: 0.05,
     rampAngleDeg: 3,
     climb: true,
@@ -160,17 +158,17 @@ export const MAX_TABLE_FEED = Math.max(...Object.values(MATERIALS).map((m) => m.
 export const SPEED_SCALE_LIMITS = { feed: [0.5, 1.6], doc: [0.5, 1.5] } as const;
 
 /**
- * Absolute maxima: the top of the "aggressive" tier in .cnc-build/speed-research.md (2026-12-21): aluminum plate 54 ipm /
- * 0.060 DOC (CD: 60 ipm / 0.060 with coolant), tube 40 / 0.035, polycarbonate 140, HDPE 120, Delrin 100, plywood 120 / 0.125.
+ * Absolute maxima (research.md): aluminum feed <= 40 ipm (below Amana's 35-70 chart, above the SpeTool/forum 20-30)
+ * and DOC <= 0.030 (forum "seemed to handle" 0.030); plastics and wood feed <= 100 ipm (Amana plastic chart 70-110).
+ * Plastic/wood DOC is capped at 1.5 x the table value (0.094 = 3/4 of 1 x D).
  */
 const ABS_MAX: Record<MaterialId, { feed: number; doc: number }> = {
-  // 2026-12-21: raised to the top of the "aggressive" tier (speed-research.md) so the Settings slider can reach it
-  al6061: { feed: 54, doc: 0.06 },
-  al6061_tube: { feed: 40, doc: 0.035 },
-  polycarbonate: { feed: 140, doc: 0.09375 },
-  hdpe: { feed: 120, doc: 0.09375 },
+  al6061: { feed: 40, doc: 0.03 },
+  al6061_tube: { feed: 40, doc: 0.03 },
+  polycarbonate: { feed: 100, doc: 0.09375 },
+  hdpe: { feed: 100, doc: 0.09375 },
   delrin: { feed: 100, doc: 0.09375 },
-  plywood: { feed: 120, doc: 0.125 },
+  plywood: { feed: 100, doc: 0.09375 },
 };
 
 export function clampScale(v: number | undefined, range: readonly [number, number]): number {

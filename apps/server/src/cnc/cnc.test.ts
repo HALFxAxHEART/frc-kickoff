@@ -215,18 +215,18 @@ describe("pipeline", () => {
     }
   }, 60_000);
   test("speed settings: saved, used by the CAM, stored with the job, and printed on the sheet", async () => {
-    await repo.saveSettings(DEFAULT_FIT_OFFSETS, { al6061: { feedScale: 0.8, docScale: 1 } }, "test");
+    await repo.saveSettings(DEFAULT_FIT_OFFSETS, { al6061: { feedScale: 1.25, docScale: 1 } }, "test");
     try {
-      expect((await repo.getSettings()).speed).toEqual({ al6061: { feedScale: 0.8, docScale: 1 } });
+      expect((await repo.getSettings()).speed).toEqual({ al6061: { feedScale: 1.25, docScale: 1 } });
       const id = await newJob("plate-simple");
       await processJob(id, { geometry: { queueDir, pollMs: 20, timeoutMs: 5000 } });
       const row = (await repo.getJob(id)) as repo.JobRow;
       const cam = repo.readCamSummary(row);
-      expect(cam?.speed).toEqual({ al6061: { feedScale: 0.8, docScale: 1 } });
-      expect(feedRow("al6061", cam?.speed).feedIpm).toBe(36);
+      expect(cam?.speed).toEqual({ al6061: { feedScale: 1.25, docScale: 1 } });
+      expect(feedRow("al6061", cam?.speed).feedIpm).toBe(30);
       const ngc = (await readdir(jobDir(id))).find((n) => n.endsWith(".ngc"));
       expect(ngc).toBeTruthy();
-      expect(await readFile(jobFile(id, ngc as string), "utf8")).toContain("F36");
+      expect(await readFile(jobFile(id, ngc as string), "utf8")).toContain("F30");
     } finally {
       await repo.saveSettings(DEFAULT_FIT_OFFSETS, {}, "test");
     }
