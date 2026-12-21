@@ -217,6 +217,7 @@ export function TubeGenerator() {
   return (
     <div className="lt-page lt-tube">
       <div className="lt-main lt-tube-main">
+        <div className="lt-sticky">
         <section className="card" aria-label="3D preview">
           <div className="lt-preview-head">
             <h3 className="cnc-h2">Preview</h3>
@@ -242,6 +243,7 @@ export function TubeGenerator() {
             <button type="button" onClick={() => { clampsTouched.current = false; update(spec); }}>Reset clamps</button>
           </div>
         </section>
+        </div>
         {result && result.flipOrder.length > 0 && (
           <section className="card lt-flip" aria-label="Run order">
             <h3 className="cnc-h2">Run order on the machine</h3>
@@ -249,10 +251,11 @@ export function TubeGenerator() {
               {result.flipOrder.map((s, i) => (
                 <li key={`${s.face}${s.farEnd ? "-far" : ""}`}>
                   <span className="lt-flip-n">{i + 1}</span>
-                  <div><strong>{FACE_LABEL[s.face]} face{s.farEnd ? ", far end (after the end-swap)" : ""}</strong><p>{s.instruction}</p></div>
+                  <div><strong>{FACE_LABEL[s.face]} face{s.farEnd ? ", far end (after the end-swap)" : ""}</strong>{s.minutes !== undefined && <span className="lt-flip-time"> about {fmtMinutes(s.minutes)}</span>}<p>{s.instruction}</p></div>
                 </li>
               ))}
             </ol>
+            <p className="muted cnc-small">Times are estimates for the cutting only (holes and cutouts at the set feeds), before setup and flipping. Text is not included. Build the job for the exact time per program, worked out from the real G-code.</p>
           </section>
         )}
       </div>
@@ -329,7 +332,7 @@ export function TubeGenerator() {
               <Field label="From the far end" unit="in" value={activeFace.endOffset} min={0} max={48} step={0.25} onChange={(v) => patchFace({ endOffset: v })} hint="Solid tube after the last feature." />
               <Field label="Edge margin" unit="in" value={activeFace.edgeMargin} min={0.125} max={1} step={0.005} onChange={(v) => patchFace({ edgeMargin: v })} hint="Clear distance from the rounded corners." />
               <h4 className="lt-subh">Text on the {FACE_LABEL[activeFace.face].toLowerCase()} face</h4>
-              <p className="muted cnc-small">Text on a tube is cut through (engraving a tube face is not available yet). New text starts centred on the face. "Along" reads along the tube, "across" is turned 90 degrees.</p>
+              <p className="muted cnc-small">Text can be engraved (a shallow carve, 0.01 to 0.03 in deep) or cut through the wall. New text starts centred on the face. "Along" reads along the tube, "across" is turned 90 degrees.</p>
               <TextEditor
                 where={`tube-${activeFace.face}`}
                 tube
@@ -397,4 +400,11 @@ export function TubeGenerator() {
       </aside>
     </div>
   );
+}
+
+/** "about 12 min" / "1 h 05 min" for the run order. */
+function fmtMinutes(m: number): string {
+  if (m < 1) return "under 1 min";
+  const r = Math.round(m);
+  return r < 60 ? `${r} min` : `${Math.floor(r / 60)} h ${String(r % 60).padStart(2, "0")} min`;
 }

@@ -567,10 +567,15 @@ export const buildTube: BuildTube = (spec) => {
   // their own programs after an END-SWAP, with the far end on the stop (tubeSetup.ts).
   const nearFaces = faces.filter((f) => f.holes.some((h) => !isFarEndX(h.center[0], s.length)) || f.loops.length > 0 || (f.textCuts?.length ?? 0) > 0).map((f) => f.face);
   const farFaces = faces.filter((f) => f.holes.some((h) => isFarEndX(h.center[0], s.length))).map((f) => f.face);
-  const flipOrder: { face: TubeFaceName; instruction: string; farEnd?: boolean }[] = [];
+  const flipOrder: { face: TubeFaceName; instruction: string; farEnd?: boolean; minutes?: number }[] = [];
   let prev: TubeStep | null = null;
   for (const st of tubeSteps(nearFaces, farFaces)) {
-    flipOrder.push({ face: st.face, instruction: tubeStepInstruction(st, prev), ...(st.farEnd ? { farEnd: true } : {}) });
+    // rough cutting minutes for this program (same model as stats.addedMinutes); the exact time comes from the G-code
+    const fd = faces.find((f) => f.face === st.face);
+    const stepHoles = fd ? fd.holes.filter((h) => isFarEndX(h.center[0], s.length) === Boolean(st.farEnd)) : [];
+    const stepLoops = fd && !st.farEnd ? fd.loops : [];
+    const minutes = Math.round(estimateMinutes(s.wall, stepHoles, stepLoops) * 10) / 10;
+    flipOrder.push({ face: st.face, instruction: tubeStepInstruction(st, prev), ...(st.farEnd ? { farEnd: true } : {}), minutes });
     prev = st;
   }
 

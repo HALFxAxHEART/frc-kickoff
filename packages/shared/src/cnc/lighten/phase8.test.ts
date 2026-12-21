@@ -472,3 +472,13 @@ describe("phase 8: text placement", () => {
     }
   });
 });
+
+describe("per-face cut time in the run order", () => {
+  test("every step has a time, and the steps add up to the tube's total estimate", () => {
+    const res = buildTube({ ...defaultTubeSpec("2x1", 30), plugs: { start: { on: true, faces: ["top"], bolts: 2 }, end: { on: true, faces: ["top"], bolts: 2 } } } as TubeSpec);
+    expect(res.flipOrder.length).toBeGreaterThan(1);
+    for (const st of res.flipOrder) expect(st.minutes).toBeGreaterThan(0);
+    const sum = res.flipOrder.reduce((t, st) => t + (st.minutes ?? 0), 0);
+    expect(Math.abs(sum - res.stats.addedMinutes)).toBeLessThan(0.1 * res.flipOrder.length + 0.01);
+  });
+});
