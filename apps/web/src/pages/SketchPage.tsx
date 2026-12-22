@@ -145,7 +145,7 @@ function Sketcher() {
   };
 
   return (
-    <div>
+    <div className="sk-root">
       <div className="sk-bar">
         <span className="label">Concepts</span>
         {concepts.map((c) => (

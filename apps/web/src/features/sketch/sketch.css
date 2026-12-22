@@ -38,8 +38,11 @@
 .sk-compare textarea { width: 100%; }
 .sk-print { display: none; }
 @media print {
-  body:has(.sk-print) * { visibility: hidden; }
-  body:has(.sk-print) .sk-print { display: block; position: absolute; left: 0; top: 0; width: 100%; color: #000; background: #fff; }
-  body:has(.sk-print) .sk-print * { visibility: visible; }
-  .sk-print svg { width: 100%; height: auto; max-height: 45vh; }
+  /* Only the print block: everything else is removed so it does not leave blank pages. */
+  body:has(.sk-print) .app-nav,
+  body:has(.sk-print) .calc-page > :not(.sk-root),
+  body:has(.sk-print) .sk-root > :not(.sk-print) { display: none; }
+  body:has(.sk-print) { background: #fff; }
+  .sk-print { display: block; color: #000; background: #fff; }
+  .sk-print svg { width: 100%; height: auto; max-height: 4in; }
 }
