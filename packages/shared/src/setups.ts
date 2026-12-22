@@ -23,6 +23,7 @@ export const SETUP_TOOLS = [
   "elevator",
   "armcalc",
   "intakecalc",
+  "shooterlab",
 ] as const;
 export type SetupTool = (typeof SETUP_TOOLS)[number];
 
@@ -73,6 +74,7 @@ export const setupDataSchema = z.discriminatedUnion("tool", [
   toolSchema("elevator"),
   toolSchema("armcalc"),
   toolSchema("intakecalc"),
+  toolSchema("shooterlab"),
 ]) satisfies z.ZodType<SetupData>;
 
 export const setupNameSchema = z.string().trim().min(1).max(80);

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { decodeSetupParams, encodeSetupParams, setupParamsSchema, type SetupParams, type SetupTool, type SetupValue } from "@frckickoff/shared";
+import { decodeSetupParams, encodeSetupParams, type SetupParams, type SetupTool, type SetupValue } from "@frckickoff/shared";
+import { loadDraft } from "./draft";
 
 interface SetupContextValue {
   tool: SetupTool;
@@ -11,26 +12,6 @@ interface SetupContextValue {
   setValue: (key: string, value: SetupValue) => void;
   /** Replace every changed field at once (loading a saved setup, or clearing back to defaults). */
   replace: (params: SetupParams) => void;
-}
-
-const draftKey = (tool: SetupTool) => `frckickoff.draft.${tool}`;
-
-function loadDraft(tool: SetupTool): SetupParams {
-  try {
-    const parsed = setupParamsSchema.safeParse(JSON.parse(localStorage.getItem(draftKey(tool)) ?? "{}"));
-    return parsed.success ? parsed.data : {};
-  } catch (error) {
-    console.warn("Could not read the working copy:", error);
-    return {};
-  }
-}
-
-function saveDraft(tool: SetupTool, values: SetupParams) {
-  try {
-    localStorage.setItem(draftKey(tool), JSON.stringify(values));
-  } catch (error) {
-    console.warn("Could not keep the working copy in this browser:", error);
-  }
 }
 
 const SetupContext = createContext<SetupContextValue | null>(null);
@@ -47,7 +28,7 @@ export function SetupScope({ tool, urlSync = true, children }: { tool: SetupTool
     const fromLink = raw ? decodeSetupParams(raw) : null;
     if (fromLink) return fromLink;
     // Big setups (test logs, sketches) do not fit in a URL: their working copy is kept in this browser instead.
-    return urlSync || searchParams.get("setup") ? {} : loadDraft(tool);
+    return urlSync || searchParams.get("setup") ? {} : (loadDraft(tool, null) ?? {});
   });
 
   const setValue = useCallback((key: string, value: SetupValue) => setValues((prev) => ({ ...prev, [key]: value })), []);
@@ -55,10 +36,6 @@ export function SetupScope({ tool, urlSync = true, children }: { tool: SetupTool
 
   // Keep the address bar in step with the inputs (debounced, replaces the history entry instead of adding one).
   const first = useRef(true);
-  useEffect(() => {
-    if (urlSync) return;
-    saveDraft(tool, values);
-  }, [tool, urlSync, values]);
   useEffect(() => {
     if (!urlSync) return;
     if (first.current) {

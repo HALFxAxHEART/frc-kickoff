@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { encodeSetupParams, setupParamsSchema, type SetupTool } from "@frckickoff/shared";
 import { useTRPC } from "../../../lib/trpc";
 import { useSetupScope } from "./SetupScope";
+import { clearDraft, loadDraft, saveDraft } from "./draft";
 import "./setup.css";
 
 function stable(value: unknown): string {
@@ -58,6 +59,17 @@ export function SetupBar({ tool }: { tool: SetupTool }) {
     if (!id) replace({});
   }
 
+  // Tools too big for the address bar keep unsaved work in this browser. Declared before the loader below on purpose:
+  // while a different setup is still loading, `appliedFor` does not match and nothing is written over it.
+  useEffect(() => {
+    if (urlSync) return;
+    if (!setupIdFromUrl) saveDraft(tool, null, values);
+    else if (current && appliedFor.current === current.id) {
+      if (sameParams(current.data.params, values)) clearDraft(tool, current.id);
+      else saveDraft(tool, current.id, values);
+    }
+  }, [tool, urlSync, values, setupIdFromUrl, current]);
+
   // Opening a link with ?setup=<id> (or choosing one in the list) loads its inputs, unless the link carries its own `s`.
   useEffect(() => {
     if (!current || appliedFor.current === current.id) return;
@@ -65,7 +77,9 @@ export function SetupBar({ tool }: { tool: SetupTool }) {
     setName(current.name);
     if (searchParams.get("s")) return;
     const parsed = setupParamsSchema.safeParse(current.data.params);
-    if (parsed.success) replace(parsed.data);
+    const draft = urlSync ? null : loadDraft(tool, current.id);
+    if (draft) replace(draft);
+    else if (parsed.success) replace(parsed.data);
     else setMessage({ kind: "error", text: "This saved setup could not be read." });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.id]);
@@ -83,6 +97,7 @@ export function SetupBar({ tool }: { tool: SetupTool }) {
       {
         onSuccess: (row) => {
           if (row) {
+            clearDraft(tool, null);
             pick(row.id);
             appliedFor.current = row.id;
             setMessage({ kind: "ok", text: `Saved "${row.name}".` });
@@ -175,6 +190,18 @@ export function SetupBar({ tool }: { tool: SetupTool }) {
             Save changes
           </button>
         )}
+        {current && !urlSync && dirty && (
+          <button
+            onClick={() => {
+              if (!window.confirm("Throw away the changes made in this browser and go back to the saved version?")) return;
+              clearDraft(tool, current.id);
+              const parsed = setupParamsSchema.safeParse(current.data.params);
+              if (parsed.success) replace(parsed.data);
+            }}
+          >
+            Discard changes
+          </button>
+        )}
         {current && (
           <button disabled={busy} onClick={duplicate}>
             Duplicate
@@ -182,7 +209,7 @@ export function SetupBar({ tool }: { tool: SetupTool }) {
         )}
         <button onClick={copyLink}>Copy link</button>
         {Object.keys(values).length > 0 && (
-          <button onClick={() => { pick(null); setName(""); }} title="Back to the default inputs">
+          <button onClick={() => { clearDraft(tool, null); pick(null); setName(""); }} title="Back to the default inputs">
             Reset
           </button>
         )}
