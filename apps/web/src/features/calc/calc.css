@@ -1,0 +1,17 @@
+/* Calculator pages (elevator, arm, intake, shooter lab). Shared CSS variables only. */
+.calc-page .two-col > * { min-width: 0; }
+.calc-page select, .calc-page input { max-width: 100%; }
+.calc-how { margin-top: 14px; }
+.calc-how > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.calc-how pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 6px 0 12px; }
+.calc-how h4 { margin: 10px 0 0; }
+.xy { position: relative; min-width: 0; }
+.xy svg { display: block; width: 100%; touch-action: pan-y; }
+.xy text { fill: var(--text-muted); font-size: 11px; }
+.xy .grid { stroke: var(--gridline); stroke-width: 1; }
+.xy .ax { stroke: var(--baseline); stroke-width: 1; }
+.xy-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 4px; }
+.xy-legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+.xy-read { font-size: 0.8rem; color: var(--text-muted); min-height: 1.4em; }
+.calc-draw { width: 100%; height: auto; display: block; max-height: 340px; }
+.calc-draw text { fill: var(--text-muted); font-size: 11px; }

@@ -22,7 +22,7 @@ function sameParams(a: unknown, b: unknown): boolean {
 export function SetupBar({ tool }: { tool: SetupTool }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const { values, replace } = useSetupScope();
+  const { values, replace, urlSync } = useSetupScope();
   const [searchParams, setSearchParams] = useSearchParams();
   const setupIdFromUrl = searchParams.get("setup");
 
@@ -123,11 +123,17 @@ export function SetupBar({ tool }: { tool: SetupTool }) {
   async function copyLink() {
     const url = new URL(window.location.href);
     // The address bar follows the inputs after a short pause; build `s` from the inputs now so the last edit is never missing.
-    if (Object.keys(values).length === 0) url.searchParams.delete("s");
+    if (!urlSync) {
+      url.searchParams.delete("s");
+      if (!current) {
+        setMessage({ kind: "error", text: "Save it first: this one is too big to fit in a link on its own." });
+        return;
+      }
+    } else if (Object.keys(values).length === 0) url.searchParams.delete("s");
     else url.searchParams.set("s", encodeSetupParams(values));
     try {
       await navigator.clipboard.writeText(url.toString());
-      setMessage({ kind: "ok", text: "Link copied. Anyone who opens it gets these inputs." });
+      setMessage({ kind: "ok", text: urlSync ? "Link copied. Anyone who opens it gets these inputs." : "Link copied. It opens the last saved version." });
     } catch (error) {
       console.warn("Clipboard not available:", error);
       window.prompt("Copy this link:", url.toString());

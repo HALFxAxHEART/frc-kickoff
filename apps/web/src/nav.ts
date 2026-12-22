@@ -56,7 +56,6 @@ export const NAV_GROUPS: NavGroup[] = [
     key: "design",
     label: "Design",
     items: [
-      { to: "/simulate", label: "Simulate", emoji: "🧮", desc: "Physics calculators: 4-bar/arm, slapdown, linear, shooter and a climber stage configurator." },
       { to: "/intake-lab", label: "Intake Lab", emoji: "🌀", desc: "Build a roller intake in 2D: drag rollers, pick wheels, add game pieces and watch if the piece gets pulled in." },
       { to: "/robot-rules", label: "Robot rules check", emoji: "✅", desc: "Type your robot's size, weight and bumper numbers and see which limit, with its rule number, is passed or broken." },
       { to: "/prototypes", label: "Prototype log", emoji: "🧪", desc: "One card per prototype: the question, photos, test numbers, verdict and what was learned." },
@@ -71,6 +70,14 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/cnc", label: "CNC", emoji: "🪚", desc: "Upload a STEP file of a plate or tube: get a pass / warnings verdict against the 5090 CAD Standards, the sheet size to grab and G-code for the Onefinity." },
       { to: "/can-map", label: "CAN and power map", emoji: "🔢", desc: "Every device with its CAN ID, PDH channel and breaker. Warns about doubled IDs and exports CSV and Java constants." },
       { to: "/wiring/", label: "Wiring", reload: true, emoji: "🔌", desc: "Draw the robot's wiring (power, CAN, network), check it for mistakes and save it for the team. Built on Team 2102's Paradox Diagram." },
+    ],
+  },
+  {
+    key: "calculators",
+    label: "Calculators",
+    items: [
+      { to: "/elevator", label: "Elevator calculator", emoji: "🛗", desc: "Time to full height, holding current, safety margin, belt tension, code starting values and the best ratio." },
+      { to: "/simulate", label: "All other calculators", emoji: "🧮", desc: "4-bar, slapdown, climber stages, drivetrain, shot trajectory, pneumatics, belts, battery, weight." },
     ],
   },
   {

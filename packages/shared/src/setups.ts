@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * Saved simulator setups. One generic table holds all of them: `tool` says which Simulate tab the setup
+ * Saved simulator setups. One generic table holds all of them: `tool` says which Simulate tab or calculator page the setup
  * belongs to, `params` holds that tab's inputs by field name. Only fields the user changed are stored,
  * so a setup keeps working when a tab later gets new inputs (missing ones fall back to the tab default).
  */
@@ -19,6 +19,8 @@ export const SETUP_TOOLS = [
   "belts",
   "power",
   "weight",
+  // Their own pages (not Simulate tabs):
+  "elevator",
 ] as const;
 export type SetupTool = (typeof SETUP_TOOLS)[number];
 
@@ -66,6 +68,7 @@ export const setupDataSchema = z.discriminatedUnion("tool", [
   toolSchema("belts"),
   toolSchema("power"),
   toolSchema("weight"),
+  toolSchema("elevator"),
 ]) satisfies z.ZodType<SetupData>;
 
 export const setupNameSchema = z.string().trim().min(1).max(80);

@@ -1,14 +1,36 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { decodeSetupParams, encodeSetupParams, type SetupParams, type SetupTool, type SetupValue } from "@frckickoff/shared";
+import { decodeSetupParams, encodeSetupParams, setupParamsSchema, type SetupParams, type SetupTool, type SetupValue } from "@frckickoff/shared";
 
 interface SetupContextValue {
   tool: SetupTool;
+  /** False = the inputs are too big for the address bar. */
+  urlSync: boolean;
   /** Only the fields the user changed (everything else is at the tab's default). */
   values: SetupParams;
   setValue: (key: string, value: SetupValue) => void;
   /** Replace every changed field at once (loading a saved setup, or clearing back to defaults). */
   replace: (params: SetupParams) => void;
+}
+
+const draftKey = (tool: SetupTool) => `frckickoff.draft.${tool}`;
+
+function loadDraft(tool: SetupTool): SetupParams {
+  try {
+    const parsed = setupParamsSchema.safeParse(JSON.parse(localStorage.getItem(draftKey(tool)) ?? "{}"));
+    return parsed.success ? parsed.data : {};
+  } catch (error) {
+    console.warn("Could not read the working copy:", error);
+    return {};
+  }
+}
+
+function saveDraft(tool: SetupTool, values: SetupParams) {
+  try {
+    localStorage.setItem(draftKey(tool), JSON.stringify(values));
+  } catch (error) {
+    console.warn("Could not keep the working copy in this browser:", error);
+  }
 }
 
 const SetupContext = createContext<SetupContextValue | null>(null);
@@ -18,11 +40,14 @@ const SetupContext = createContext<SetupContextValue | null>(null);
  * (changed fields only), so reload and "copy link" reproduce the setup, and a saved setup is just the same object stored on the server.
  * Mount with `key={tool}` so switching tabs starts clean.
  */
-export function SetupScope({ tool, children }: { tool: SetupTool; children: ReactNode }) {
+export function SetupScope({ tool, urlSync = true, children }: { tool: SetupTool; urlSync?: boolean; children: ReactNode }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [values, setValues] = useState<SetupParams>(() => {
     const raw = searchParams.get("s");
-    return (raw ? decodeSetupParams(raw) : null) ?? {};
+    const fromLink = raw ? decodeSetupParams(raw) : null;
+    if (fromLink) return fromLink;
+    // Big setups (test logs, sketches) do not fit in a URL: their working copy is kept in this browser instead.
+    return urlSync || searchParams.get("setup") ? {} : loadDraft(tool);
   });
 
   const setValue = useCallback((key: string, value: SetupValue) => setValues((prev) => ({ ...prev, [key]: value })), []);
@@ -31,6 +56,11 @@ export function SetupScope({ tool, children }: { tool: SetupTool; children: Reac
   // Keep the address bar in step with the inputs (debounced, replaces the history entry instead of adding one).
   const first = useRef(true);
   useEffect(() => {
+    if (urlSync) return;
+    saveDraft(tool, values);
+  }, [tool, urlSync, values]);
+  useEffect(() => {
+    if (!urlSync) return;
     if (first.current) {
       first.current = false;
       return;
@@ -47,9 +77,9 @@ export function SetupScope({ tool, children }: { tool: SetupTool; children: Reac
       );
     }, 400);
     return () => window.clearTimeout(handle);
-  }, [values, setSearchParams]);
+  }, [values, setSearchParams, urlSync]);
 
-  const ctx = useMemo(() => ({ tool, values, setValue, replace }), [tool, values, setValue, replace]);
+  const ctx = useMemo(() => ({ tool, urlSync, values, setValue, replace }), [tool, urlSync, values, setValue, replace]);
   return <SetupContext.Provider value={ctx}>{children}</SetupContext.Provider>;
 }
 

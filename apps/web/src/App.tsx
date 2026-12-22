@@ -28,6 +28,7 @@ const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>
   lazy(() => load().then((m) => ({ default: m[name] })));
 const SimulatePage = lazyPage(() => import("./pages/SimulatePage"), "SimulatePage");
 const IntakeLabPage = lazyPage(() => import("./pages/IntakeLabPage"), "IntakeLabPage");
+const ElevatorCalcPage = lazyPage(() => import("./pages/ElevatorCalcPage"), "ElevatorCalcPage");
 const CncPage = lazyPage(() => import("./pages/CncPage"), "CncPage");
 const CncLightenPage = lazyPage(() => import("./pages/CncLightenPage"), "CncLightenPage");
 const CncTubePage = lazyPage(() => import("./pages/CncTubePage"), "CncTubePage");
@@ -48,6 +49,7 @@ export function App() {
           <Route path="/cycle-time" element={<CycleTimePage />} />
           <Route path="/simulate" element={<SimulatePage />} />
           <Route path="/intake-lab" element={<IntakeLabPage />} />
+          <Route path="/elevator" element={<ElevatorCalcPage />} />
           <Route path="/design-matrix" element={<DesignMatrixPage />} />
           <Route path="/mechanisms" element={<MechanismLibraryPage />} />
           <Route path="/concepts" element={<ConceptsPage />} />

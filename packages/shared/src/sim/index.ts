@@ -14,3 +14,5 @@ export * from "./pneumatics";
 export * from "./belts";
 export * from "./power";
 export * from "./weight";
+export * from "./motion";
+export * from "./elevator";
