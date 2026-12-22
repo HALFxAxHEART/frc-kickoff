@@ -56,6 +56,7 @@ export const NAV_GROUPS: NavGroup[] = [
     key: "design",
     label: "Design",
     items: [
+      { to: "/sketch", label: "Concept sketcher", emoji: "✏️", desc: "Rough out a robot to scale: elevator, arm, intake and shooter in side and top view, poses, rule lines, tipping, DXF for CAD." },
       { to: "/intake-lab", label: "Intake Lab", emoji: "🌀", desc: "Build a roller intake in 2D: drag rollers, pick wheels, add game pieces and watch if the piece gets pulled in." },
       { to: "/robot-rules", label: "Robot rules check", emoji: "✅", desc: "Type your robot's size, weight and bumper numbers and see which limit, with its rule number, is passed or broken." },
       { to: "/prototypes", label: "Prototype log", emoji: "🧪", desc: "One card per prototype: the question, photos, test numbers, verdict and what was learned." },

@@ -19,3 +19,5 @@ export * from "./elevator";
 export * from "./arm-calc";
 export * from "./intake-calc";
 export * from "./shooter";
+export * from "./sketch";
+export * from "./sketch-export";

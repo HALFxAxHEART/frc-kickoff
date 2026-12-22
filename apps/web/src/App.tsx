@@ -32,6 +32,7 @@ const ElevatorCalcPage = lazyPage(() => import("./pages/ElevatorCalcPage"), "Ele
 const ArmCalcPage = lazyPage(() => import("./pages/ArmCalcPage"), "ArmCalcPage");
 const IntakeCalcPage = lazyPage(() => import("./pages/IntakeCalcPage"), "IntakeCalcPage");
 const ShooterLabPage = lazyPage(() => import("./pages/ShooterLabPage"), "ShooterLabPage");
+const SketchPage = lazyPage(() => import("./pages/SketchPage"), "SketchPage");
 const CncPage = lazyPage(() => import("./pages/CncPage"), "CncPage");
 const CncLightenPage = lazyPage(() => import("./pages/CncLightenPage"), "CncLightenPage");
 const CncTubePage = lazyPage(() => import("./pages/CncTubePage"), "CncTubePage");
@@ -56,6 +57,7 @@ export function App() {
           <Route path="/arm" element={<ArmCalcPage />} />
           <Route path="/intake-calc" element={<IntakeCalcPage />} />
           <Route path="/shooter-lab" element={<ShooterLabPage />} />
+          <Route path="/sketch" element={<SketchPage />} />
           <Route path="/design-matrix" element={<DesignMatrixPage />} />
           <Route path="/mechanisms" element={<MechanismLibraryPage />} />
           <Route path="/concepts" element={<ConceptsPage />} />

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { PHOTO_LIMITS, type PrototypeVerdict } from "@frckickoff/shared";
@@ -17,7 +18,12 @@ export function PrototypesPage() {
   return (
     <Frame
       title="Prototype log"
-      lede="One card per prototype: what it is, the question it answers, photos, the numbers from testing, the verdict and what we learned. Write it down while it is fresh."
+      lede={
+        <>
+          One card per prototype: what it is, the question it answers, photos, the numbers from testing, the verdict and what we learned. Write it down while it is fresh. Related
+          tools: <Link to="/sketch">Concept sketcher</Link> and the <Link to="/shooter-lab">Shooter lab</Link> test log.
+        </>
+      }
       footer={`Photos: JPEG, PNG or WebP, up to ${PHOTO_LIMITS.maxUploadBytes / 1024 / 1024} MB each and ${PHOTO_LIMITS.maxPerPrototype} per card. They are shrunk on the server to ${PHOTO_LIMITS.maxSidePx} px and location data is removed.`}
     >
       {(workspace) => <Prototypes workspace={workspace} />}

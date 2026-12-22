@@ -1,0 +1,45 @@
+/* Concept sketcher. Shared CSS variables only, so dark and light both work. */
+.sk-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+.sk-bar > .label { font-size: 0.78rem; color: var(--text-muted); margin-right: 2px; }
+.sk-bar button { padding: 6px 10px; }
+.sk-bar button.on { border-color: var(--series-1); box-shadow: inset 0 -3px 0 var(--series-1); font-weight: 600; }
+.sk-bar input[type="text"], .sk-bar select { width: auto; max-width: 180px; }
+.sk-main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.sk-main > * { min-width: 0; }
+.sk-panel { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; }
+.sk-panel .field-row { grid-template-columns: 1fr 1fr; }
+@media (max-width: 900px) {
+  .sk-main { grid-template-columns: minmax(0, 1fr); }
+  .sk-panel { position: static; max-height: none; }
+}
+.sk-canvas { display: block; width: 100%; height: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; user-select: none; }
+.sk-canvas * { vector-effect: non-scaling-stroke; }
+.sk-canvas text { stroke: none; fill: var(--text-secondary); font-family: system-ui, sans-serif; pointer-events: none; }
+.sk-grid line { stroke: var(--gridline); stroke-width: 1; }
+.sk-grid line.fine { stroke-width: 0.5; opacity: 0.55; }
+.sk-canvas g { fill: none; stroke-width: 1.8; }
+.sk-canvas .sk-grid { stroke-width: 1; }
+.sk-canvas .dashed { stroke-dasharray: 5 4; stroke-width: 1.1; opacity: 0.8; }
+.sk-frame { stroke: var(--text-secondary); }
+.sk-limits { stroke: var(--status-critical); }
+.sk-limits text { fill: var(--status-critical); }
+.sk-dims { stroke: var(--text-muted); stroke-width: 1 !important; }
+.sk-pivots { stroke: var(--text-primary); }
+.sk-cg circle, .sk-cg path { stroke: var(--series-4); fill: none; stroke-width: 2; }
+.sk-canvas g.sk-hit { stroke: transparent; fill: transparent; }
+.sk-canvas.editable g.sk-hit { cursor: move; }
+.sk-canvas g.sk-hit.selected { fill: var(--series-1); fill-opacity: 0.18; stroke: var(--series-1); stroke-opacity: 0.35; }
+.sk-hit polygon, .sk-hit circle { pointer-events: all; }
+.sk-hit path { fill: none; }
+.sk-canvas .sk-handle { fill: var(--series-2); stroke: var(--surface); stroke-width: 2; cursor: grab; }
+.sk-nudge { display: flex; gap: 4px; margin-bottom: 10px; }
+.sk-nudge button { min-width: 42px; min-height: 40px; }
+.sk-compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.sk-compare textarea { width: 100%; }
+.sk-print { display: none; }
+@media print {
+  body:has(.sk-print) * { visibility: hidden; }
+  body:has(.sk-print) .sk-print { display: block; position: absolute; left: 0; top: 0; width: 100%; color: #000; background: #fff; }
+  body:has(.sk-print) .sk-print * { visibility: visible; }
+  .sk-print svg { width: 100%; height: auto; max-height: 45vh; }
+}

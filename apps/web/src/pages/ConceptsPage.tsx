@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTRPC } from "../lib/trpc";
 
@@ -23,6 +24,8 @@ export function ConceptsPage() {
   const { data: concepts = [] } = useQuery({ ...trpc.concepts.list.queryOptions({ gameYear }), enabled: !!gameYear });
   const { data: scenarios = [] } = useQuery({ ...trpc.cycleScenarios.list.queryOptions({ gameYear }), enabled: !!gameYear });
   const { data: matrices = [] } = useQuery({ ...trpc.designMatrices.list.queryOptions({ gameYear }), enabled: !!gameYear });
+
+  const { data: sketches = [] } = useQuery(trpc.simSetups.list.queryOptions({ tool: "sketch" }));
 
   const [draft, setDraft] = useState(blank(0));
   useEffect(() => {
@@ -63,7 +66,8 @@ export function ConceptsPage() {
       <h1>Concepts</h1>
       <p className="lede">
         Bundle a robot concept together — a name, your notes, and the cycle-time scenarios / design matrix that back
-        it up — so you can compare 2-3 real options before committing at the end of kickoff weekend.
+        it up — so you can compare 2-3 real options before committing at the end of kickoff weekend. Draw one to scale in the{" "}
+        <Link to="/sketch">Concept sketcher</Link>, save it, and pick the concept it belongs to.
       </p>
 
       <div className="card">
@@ -121,6 +125,13 @@ export function ConceptsPage() {
           <div className="card" key={c.id}>
             <h3>{c.name}</h3>
             {c.summary && <p className="muted" style={{ fontSize: "0.86rem" }}>{c.summary}</p>}
+            {sketches
+              .filter((s) => s.conceptId === c.id)
+              .map((s) => (
+                <p key={s.id} style={{ fontSize: "0.86rem" }}>
+                  ✏️ <Link to={`/sketch?setup=${s.id}`}>{s.name}</Link>
+                </p>
+              ))}
             {c.cycleScenarioIds.length > 0 && (
               <p className="muted" style={{ fontSize: "0.8rem" }}>
                 {c.cycleScenarioIds.length} linked scenario{c.cycleScenarioIds.length > 1 ? "s" : ""}
