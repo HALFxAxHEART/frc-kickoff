@@ -17,3 +17,4 @@ export * from "./weight";
 export * from "./motion";
 export * from "./elevator";
 export * from "./arm-calc";
+export * from "./intake-calc";

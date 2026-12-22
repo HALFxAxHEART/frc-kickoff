@@ -187,7 +187,7 @@ export function IntakeLabPage() {
         Build a roller intake in 2D and watch it try to pick up a game piece. Drag the bars and the piece around, change roller sizes, covers and
         speeds, and see right away whether the piece comes in, gets shoved away, or jams. Everything is saved in this browser. Pair it with the 5090
         guide <i>Build a 4-Bar Coral Intake</i>, and size the deploy linkage on{" "}
-        <Link to="/simulate?tool=arm">Simulate › 4-Bar / Arm</Link>.
+        <Link to="/simulate?tool=arm">Simulate › 4-Bar / Arm</Link>. For just the numbers (roller speed, pull, squeeze, deploy time) use the <Link to="/intake-calc">Intake calculator</Link>.
       </p>
 
       <div className="card il-stage">
