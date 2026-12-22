@@ -6,11 +6,9 @@ import "../features/cnc/cnc.css";
 import "../features/cnc/lighten/lighten.css";
 import { friendlyError, isNotFound } from "../features/cnc/errors";
 import { LightenEditor, freshDoc, type Doc } from "../features/cnc/lighten/LightenEditor";
-import { useDarkTheme } from "../features/cnc/useDarkTheme";
 
 /** /cnc/lighten/:jobId  (+ ?from=<jobId> to re-open a lightened job's own spec) */
 export function CncLightenPage() {
-  useDarkTheme();
   const { jobId = "" } = useParams<{ jobId: string }>();
   const [search] = useSearchParams();
   const from = search.get("from");

@@ -4,7 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0b1220" />
-    <title>FRC Kickoff</title>
+    <title>5090 Season Tools</title>
+    <link rel="icon" type="image/png" href="/logo-5090.png" />
+    <script>
+      (function () {
+        var t = "dark";
+        try { if (localStorage.getItem("frc-theme") === "light") t = "light"; } catch (e) { /* no storage: stay dark */ }
+        document.documentElement.setAttribute("data-theme", t);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

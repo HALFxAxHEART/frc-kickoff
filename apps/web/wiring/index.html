@@ -4,7 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/wiring/logo-5090.svg" />
-    <title>5090 Wiring · FRC Kickoff</title>
+    <title>5090 Wiring · 5090 Season Tools</title>
+    <script>
+      (function () {
+        var t = "dark";
+        try { if (localStorage.getItem("frc-theme") === "light") t = "light"; } catch (e) { /* no storage: stay dark */ }
+        document.documentElement.setAttribute("data-theme", t);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -169,35 +169,37 @@ export function CycleTimePage() {
         <>
           <h2>Saved Scenarios — {gameYear}</h2>
           <ScenarioComparison scenarios={scenarios} />
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Cycle time</th>
-                <th>Budget</th>
-                <th>Pieces</th>
-                <th>Points</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {scenarios.map((s) => {
-                const r = computeCycleTime(s.phaseTimes, s.budgetSeconds, s.pointsPerPiece, s.startupSeconds);
-                return (
-                  <tr key={s.id}>
-                    <td>{s.name}</td>
-                    <td>{r.cycleSeconds.toFixed(1)}s</td>
-                    <td>{s.budgetSeconds}s</td>
-                    <td>{r.piecesScored}</td>
-                    <td>{r.pointsScored}</td>
-                    <td>
-                      <button onClick={() => deleteMutation.mutate({ id: s.id })}>Delete</button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Cycle time</th>
+                  <th>Budget</th>
+                  <th>Pieces</th>
+                  <th>Points</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {scenarios.map((s) => {
+                  const r = computeCycleTime(s.phaseTimes, s.budgetSeconds, s.pointsPerPiece, s.startupSeconds);
+                  return (
+                    <tr key={s.id}>
+                      <td>{s.name}</td>
+                      <td>{r.cycleSeconds.toFixed(1)}s</td>
+                      <td>{s.budgetSeconds}s</td>
+                      <td>{r.piecesScored}</td>
+                      <td>{r.pointsScored}</td>
+                      <td>
+                        <button onClick={() => deleteMutation.mutate({ id: s.id })}>Delete</button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
     </div>

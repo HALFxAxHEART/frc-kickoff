@@ -13,3 +13,6 @@ __pycache__/
 # the team's own brand font (commercial, server data volume only, never committed)
 brand.ttf
 **/fonts/brand.*
+
+# worker proof folders stay out of the repo (screenshots, official PDFs)
+/proof/

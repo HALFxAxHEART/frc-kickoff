@@ -1,18 +1,28 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import { simulateFlywheel, INCH_TO_M, LB_TO_KG } from "@frckickoff/shared";
+import { useSetupField } from "./setup/SetupScope";
 import { MotorSelect } from "./MotorSelect";
 import { TraceChart } from "./TraceChart";
 
 export function FlywheelSimulator() {
-  const [motorId, setMotorId] = useState("neo-vortex");
-  const [numMotors, setNumMotors] = useState(2);
-  const [gearRatio, setGearRatio] = useState(1);
-  const [flywheelMassLb, setFlywheelMassLb] = useState(1.2);
-  const [flywheelRadiusIn, setFlywheelRadiusIn] = useState(2);
-  const [targetRPM, setTargetRPM] = useState(4000);
-  const [speedDropRPM, setSpeedDropRPM] = useState(300);
-  const [voltage, setVoltage] = useState(12);
-  const [efficiencyPct, setEfficiencyPct] = useState(95);
+  const [motorId, setMotorId] = useSetupField("motorId", "neo-vortex");
+  const [numMotors, setNumMotors] = useSetupField("numMotors", 2);
+  const [gearRatio, setGearRatio] = useSetupField("gearRatio", 1);
+  const [flywheelMassLb, setFlywheelMassLb] = useSetupField("flywheelMassLb", 1.2);
+  const [flywheelRadiusIn, setFlywheelRadiusIn] = useSetupField("flywheelRadiusIn", 2);
+  const [targetRPM, setTargetRPM] = useSetupField("targetRPM", 4000);
+  const [searchParams] = useSearchParams();
+  // Arrives from the Shooter trajectory tab: "Size the flywheel for N RPM".
+  useEffect(() => {
+    const fromQuery = Number(searchParams.get("targetRPM"));
+    if (Number.isFinite(fromQuery) && fromQuery > 0) setTargetRPM(fromQuery);
+    // Mount only: the setup keeps writing its own `s` parameter to the URL, which must not re-apply this value.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [speedDropRPM, setSpeedDropRPM] = useSetupField("speedDropRPM", 300);
+  const [voltage, setVoltage] = useSetupField("voltage", 12);
+  const [efficiencyPct, setEfficiencyPct] = useSetupField("efficiencyPct", 95);
 
   const result = useMemo(
     () =>

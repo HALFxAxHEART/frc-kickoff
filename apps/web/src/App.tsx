@@ -1,4 +1,7 @@
-import { NavLink, Routes, Route } from "react-router-dom";
+import { Suspense, lazy, type ComponentType } from "react";
+import { Routes, Route } from "react-router-dom";
+import { RouteErrorBoundary } from "./shell/RouteErrorBoundary";
+import { SiteHeader } from "./shell/SiteHeader";
 import { DashboardPage } from "./pages/DashboardPage";
 import { GameBreakdownPage } from "./pages/GameBreakdownPage";
 import { CycleTimePage } from "./pages/CycleTimePage";
@@ -6,50 +9,39 @@ import { DesignMatrixPage } from "./pages/DesignMatrixPage";
 import { MechanismLibraryPage } from "./pages/MechanismLibraryPage";
 import { ConceptsPage } from "./pages/ConceptsPage";
 import { PlaybookPage } from "./pages/PlaybookPage";
-import { SimulatePage } from "./pages/SimulatePage";
-import { IntakeLabPage } from "./pages/IntakeLabPage";
-import { CncPage } from "./pages/CncPage";
-import { CncLightenPage } from "./pages/CncLightenPage";
-import { CncTubePage } from "./pages/CncTubePage";
 import { KickoffWeekendPage } from "./pages/KickoffWeekendPage";
+import { SeasonPage } from "./pages/SeasonPage";
+import { SpecPage } from "./features/strategy/SpecPage";
+import { CanMapPage } from "./features/strategy/CanMapPage";
+import { ControlsPage } from "./features/strategy/ControlsPage";
+import { AutosPage } from "./features/strategy/AutosPage";
+import { SoftwarePage } from "./features/strategy/SoftwarePage";
+import { MatchSimPage } from "./features/strategy/MatchSimPage";
+import { PrototypesPage } from "./features/strategy/PrototypesPage";
+import { FieldPage } from "./features/strategy/FieldPage";
+import { RobotRulesPage } from "./features/strategy/RobotRulesPage";
+import { DesignReviewPage } from "./features/strategy/DesignReviewPage";
+import { UpdatesPage } from "./features/strategy/UpdatesPage";
 
-const NAV_LINKS = [
-  { to: "/", label: "Dashboard", end: true },
-  { to: "/weekend", label: "Kickoff Weekend" },
-  { to: "/game", label: "Game Breakdown" },
-  { to: "/playbook", label: "Playbook" },
-  { to: "/cycle-time", label: "Cycle Time" },
-  { to: "/simulate", label: "Simulate" },
-  { to: "/intake-lab", label: "Intake Lab" },
-  { to: "/design-matrix", label: "Design Matrix" },
-  { to: "/mechanisms", label: "Mechanisms" },
-  { to: "/concepts", label: "Concepts" },
-  { to: "/cnc", label: "CNC" },
-];
+// Heavy pages load when someone opens them, so Home stays small on a phone. New heavy pages: add one line like these.
+const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
+  lazy(() => load().then((m) => ({ default: m[name] })));
+const SimulatePage = lazyPage(() => import("./pages/SimulatePage"), "SimulatePage");
+const IntakeLabPage = lazyPage(() => import("./pages/IntakeLabPage"), "IntakeLabPage");
+const CncPage = lazyPage(() => import("./pages/CncPage"), "CncPage");
+const CncLightenPage = lazyPage(() => import("./pages/CncLightenPage"), "CncLightenPage");
+const CncTubePage = lazyPage(() => import("./pages/CncTubePage"), "CncTubePage");
 
 export function App() {
   return (
     <div className="app-shell">
-      <nav className="app-nav">
-        <NavLink to="/" className="brand">
-          🏗️ FRC Kickoff
-        </NavLink>
-        {NAV_LINKS.map((link) => (
-          <NavLink
-            key={link.to}
-            to={link.to}
-            end={link.end}
-            className={({ isActive }) => "nav-link" + (isActive ? " active" : "")}
-          >
-            {link.label}
-          </NavLink>
-        ))}
-        {/* The wiring editor is its own page (not a client route), so it gets a full page load. */}
-        <a href="/wiring/" className="nav-link">Wiring</a>
-      </nav>
-      <main className="app-main">
+      <SiteHeader />
+      <main className="app-main" id="main" tabIndex={-1}>
+        <RouteErrorBoundary>
+        <Suspense fallback={<p className="muted" role="status">Loading…</p>}>
         <Routes>
           <Route path="/" element={<DashboardPage />} />
+          <Route path="/season" element={<SeasonPage />} />
           <Route path="/weekend" element={<KickoffWeekendPage />} />
           <Route path="/game" element={<GameBreakdownPage />} />
           <Route path="/playbook" element={<PlaybookPage />} />
@@ -59,11 +51,24 @@ export function App() {
           <Route path="/design-matrix" element={<DesignMatrixPage />} />
           <Route path="/mechanisms" element={<MechanismLibraryPage />} />
           <Route path="/concepts" element={<ConceptsPage />} />
+          <Route path="/spec" element={<SpecPage />} />
+          <Route path="/field" element={<FieldPage />} />
+          <Route path="/match-sim" element={<MatchSimPage />} />
+          <Route path="/robot-rules" element={<RobotRulesPage />} />
+          <Route path="/prototypes" element={<PrototypesPage />} />
+          <Route path="/design-review" element={<DesignReviewPage />} />
+          <Route path="/can-map" element={<CanMapPage />} />
+          <Route path="/controls" element={<ControlsPage />} />
+          <Route path="/autos" element={<AutosPage />} />
+          <Route path="/software" element={<SoftwarePage />} />
+          <Route path="/updates" element={<UpdatesPage />} />
           <Route path="/cnc" element={<CncPage />} />
           <Route path="/cnc/job/:id" element={<CncPage />} />
           <Route path="/cnc/lighten/:jobId" element={<CncLightenPage />} />
           <Route path="/cnc/tube" element={<CncTubePage />} />
         </Routes>
+        </Suspense>
+        </RouteErrorBoundary>
       </main>
     </div>
   );

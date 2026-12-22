@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { simulateArm, simulateLinear, INCH_TO_M, M_TO_INCH, LB_TO_KG } from "@frckickoff/shared";
+import { useSetupField } from "./setup/SetupScope";
 import { MotorSelect } from "./MotorSelect";
 import { TraceChart } from "./TraceChart";
 import { PinkArmDiagram } from "./PinkArmDiagram";
@@ -7,34 +8,34 @@ import { PinkArmDiagram } from "./PinkArmDiagram";
 export function PinkArmSimulator() {
   // 0 = coaxial telescoping (a true "pink arm"). 90 = an elevator rigidly mounted
   // perpendicular on the end of a fixed-length pivoting arm, rotating together with it.
-  const [mountAngleOffsetDeg, setMountAngleOffsetDeg] = useState(0);
+  const [mountAngleOffsetDeg, setMountAngleOffsetDeg] = useSetupField("mountAngleOffsetDeg", 0);
 
   // Pivot axis
-  const [pivotMotorId, setPivotMotorId] = useState("neo");
-  const [pivotNumMotors, setPivotNumMotors] = useState(2);
-  const [pivotGearRatio, setPivotGearRatio] = useState(100);
-  const [baseLengthIn, setBaseLengthIn] = useState(12);
-  const [pivotStartAngleDeg, setPivotStartAngleDeg] = useState(0);
-  const [pivotEndAngleDeg, setPivotEndAngleDeg] = useState(90);
-  const [pivotVoltage, setPivotVoltage] = useState(12);
-  const [pivotEfficiencyPct, setPivotEfficiencyPct] = useState(85);
+  const [pivotMotorId, setPivotMotorId] = useSetupField("pivotMotorId", "neo");
+  const [pivotNumMotors, setPivotNumMotors] = useSetupField("pivotNumMotors", 2);
+  const [pivotGearRatio, setPivotGearRatio] = useSetupField("pivotGearRatio", 100);
+  const [baseLengthIn, setBaseLengthIn] = useSetupField("baseLengthIn", 12);
+  const [pivotStartAngleDeg, setPivotStartAngleDeg] = useSetupField("pivotStartAngleDeg", 0);
+  const [pivotEndAngleDeg, setPivotEndAngleDeg] = useSetupField("pivotEndAngleDeg", 90);
+  const [pivotVoltage, setPivotVoltage] = useSetupField("pivotVoltage", 12);
+  const [pivotEfficiencyPct, setPivotEfficiencyPct] = useSetupField("pivotEfficiencyPct", 85);
 
   // Extend axis
-  const [extendMotorId, setExtendMotorId] = useState("neo-550");
-  const [extendNumMotors, setExtendNumMotors] = useState(1);
-  const [extendGearRatio, setExtendGearRatio] = useState(15);
-  const [pinionRadiusIn, setPinionRadiusIn] = useState(0.75);
-  const [riggingMultiplier, setRiggingMultiplier] = useState(1);
-  const [extendTravelIn, setExtendTravelIn] = useState(24);
-  const [extendAssumedAngleDeg, setExtendAssumedAngleDeg] = useState(45);
-  const [extendVoltage, setExtendVoltage] = useState(12);
-  const [extendEfficiencyPct, setExtendEfficiencyPct] = useState(85);
+  const [extendMotorId, setExtendMotorId] = useSetupField("extendMotorId", "neo-550");
+  const [extendNumMotors, setExtendNumMotors] = useSetupField("extendNumMotors", 1);
+  const [extendGearRatio, setExtendGearRatio] = useSetupField("extendGearRatio", 15);
+  const [pinionRadiusIn, setPinionRadiusIn] = useSetupField("pinionRadiusIn", 0.75);
+  const [riggingMultiplier, setRiggingMultiplier] = useSetupField("riggingMultiplier", 1);
+  const [extendTravelIn, setExtendTravelIn] = useSetupField("extendTravelIn", 24);
+  const [extendAssumedAngleDeg, setExtendAssumedAngleDeg] = useSetupField("extendAssumedAngleDeg", 45);
+  const [extendVoltage, setExtendVoltage] = useSetupField("extendVoltage", 12);
+  const [extendEfficiencyPct, setExtendEfficiencyPct] = useSetupField("extendEfficiencyPct", 85);
 
   // Shared masses
-  const [tubeMassLb, setTubeMassLb] = useState(6);
-  const [extendMassLb, setExtendMassLb] = useState(3);
-  const [loadMassLb, setLoadMassLb] = useState(2);
-  const [gamePieceRadiusIn, setGamePieceRadiusIn] = useState(2.5);
+  const [tubeMassLb, setTubeMassLb] = useSetupField("tubeMassLb", 6);
+  const [extendMassLb, setExtendMassLb] = useSetupField("extendMassLb", 3);
+  const [loadMassLb, setLoadMassLb] = useSetupField("loadMassLb", 2);
+  const [gamePieceRadiusIn, setGamePieceRadiusIn] = useSetupField("gamePieceRadiusIn", 2.5);
 
   const pivotResult = useMemo(
     () =>

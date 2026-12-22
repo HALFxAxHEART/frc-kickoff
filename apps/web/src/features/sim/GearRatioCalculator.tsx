@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useSetupField } from "./setup/SetupScope";
 
-interface Stage {
+type Stage = {
   id: string;
   drivingTeeth: number;
   drivenTeeth: number;
-}
+};
 
 function newId() {
   return crypto.randomUUID();
@@ -15,9 +15,9 @@ function newId() {
  * just a driving-tooth-count : driven-tooth-count ratio, multiplied across stages.
  */
 export function GearRatioCalculator() {
-  const [stages, setStages] = useState<Stage[]>([
-    { id: newId(), drivingTeeth: 12, drivenTeeth: 60 },
-    { id: newId(), drivingTeeth: 14, drivenTeeth: 42 },
+  const [stages, setStages] = useSetupField<Stage[]>("stages", [
+    { id: "stage-1", drivingTeeth: 12, drivenTeeth: 60 },
+    { id: "stage-2", drivingTeeth: 14, drivenTeeth: 42 },
   ]);
 
   const overallRatio = stages.reduce((acc, s) => acc * (s.drivenTeeth / Math.max(1, s.drivingTeeth)), 1);
@@ -33,36 +33,38 @@ export function GearRatioCalculator() {
         Works the same for gear meshes, chain/sprocket stages, or belt/pulley stages — each is just a
         driving:driven tooth-count ratio. Add one row per reduction stage.
       </p>
-      <table>
-        <thead>
-          <tr>
-            <th>Stage</th>
-            <th>Driving teeth</th>
-            <th>Driven teeth</th>
-            <th>Stage ratio</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {stages.map((s, i) => (
-            <tr key={s.id}>
-              <td>{i + 1}</td>
-              <td>
-                <input type="number" min={1} value={s.drivingTeeth} onChange={(e) => updateStage(s.id, "drivingTeeth", Number(e.target.value))} style={{ width: 70 }} />
-              </td>
-              <td>
-                <input type="number" min={1} value={s.drivenTeeth} onChange={(e) => updateStage(s.id, "drivenTeeth", Number(e.target.value))} style={{ width: 70 }} />
-              </td>
-              <td>{(s.drivenTeeth / s.drivingTeeth).toFixed(2)}:1</td>
-              <td>
-                <button onClick={() => setStages((prev) => prev.filter((x) => x.id !== s.id))} style={{ padding: "2px 6px" }}>
-                  ×
-                </button>
-              </td>
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Stage</th>
+              <th>Driving teeth</th>
+              <th>Driven teeth</th>
+              <th>Stage ratio</th>
+              <th></th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {stages.map((s, i) => (
+              <tr key={s.id}>
+                <td>{i + 1}</td>
+                <td>
+                  <input type="number" min={1} value={s.drivingTeeth} onChange={(e) => updateStage(s.id, "drivingTeeth", Number(e.target.value))} style={{ width: 70 }} />
+                </td>
+                <td>
+                  <input type="number" min={1} value={s.drivenTeeth} onChange={(e) => updateStage(s.id, "drivenTeeth", Number(e.target.value))} style={{ width: 70 }} />
+                </td>
+                <td>{(s.drivenTeeth / s.drivingTeeth).toFixed(2)}:1</td>
+                <td>
+                  <button onClick={() => setStages((prev) => prev.filter((x) => x.id !== s.id))} style={{ padding: "2px 6px" }}>
+                    ×
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10 }}>
         <button onClick={() => setStages((prev) => [...prev, { id: newId(), drivingTeeth: 12, drivenTeeth: 36 }])}>+ Stage</button>
         <div style={{ marginLeft: "auto" }}>

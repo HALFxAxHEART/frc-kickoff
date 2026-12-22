@@ -21,6 +21,10 @@ const envSchema = z.object({
   CNC_SETTINGS_PIN_HASH: z.string().min(1).optional(),
   /** the monitor sends this in the x-cnc-selftest-token header; unset = the self-test endpoint is off (404) */
   CNC_SELFTEST_TOKEN: z.string().min(16).optional(),
+  /** season-strategy pages: prototype photos are stored under here, on the data volume */
+  STRATEGY_DATA_DIR: z.string().min(1).default("/data/strategy"),
+  /** season-strategy: when set, uploading and deleting prototype photos needs this code (header x-team-code). Unset = open, as before. */
+  TEAM_EDIT_CODE: z.string().min(4).optional(),
   GLITCHTIP_DSN: z.string().optional(),
 });
 

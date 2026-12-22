@@ -4,3 +4,5 @@ export * from "./concepts";
 export * from "./kickoff";
 export * from "./wiring";
 export * from "./cnc";
+export * from "./strategy";
+export * from "./sim-setups";

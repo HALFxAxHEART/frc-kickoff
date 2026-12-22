@@ -3,13 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useTRPC } from "../lib/trpc";
 import "../features/cnc/cnc.css";
+// the entry cards at the top of /cnc (.lt-entry) are styled in this file
+import "../features/cnc/lighten/lighten.css";
 import { UploadCard } from "../features/cnc/UploadCard";
 import { JobProgress, ResultView } from "../features/cnc/ResultView";
 import { RecentJobs } from "../features/cnc/RecentJobs";
 import { SettingsDrawer } from "../features/cnc/SettingsDrawer";
 import { FirstTimePanel } from "../features/cnc/FirstTimePanel";
 import { friendlyError, isNotFound } from "../features/cnc/errors";
-import { useDarkTheme } from "../features/cnc/useDarkTheme";
 
 function JobPanel({ id }: { id: string }) {
   const trpc = useTRPC();
@@ -38,7 +39,6 @@ function JobPanel({ id }: { id: string }) {
 }
 
 export function CncPage() {
-  useDarkTheme();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [settings, setSettings] = useState(false);

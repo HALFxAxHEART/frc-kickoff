@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { simulateArm, INCH_TO_M, LB_TO_KG, type ArmConfig } from "@frckickoff/shared";
+import { useSetupField } from "./setup/SetupScope";
 import { MotorSelect } from "./MotorSelect";
 import { TraceChart } from "./TraceChart";
 import { MechanismDiagram } from "./MechanismDiagram";
@@ -20,30 +21,30 @@ const SLAPDOWN_PRESET: Preset = { gearRatio: 20, armLengthIn: 10, armMassLb: 3, 
 
 export function ArmSimulator({ variant }: { variant: "arm" | "slapdown" }) {
   const preset = variant === "arm" ? ARM_PRESET : SLAPDOWN_PRESET;
-  const [motorId, setMotorId] = useState(preset.motorId);
-  const [numMotors, setNumMotors] = useState(1);
-  const [gearRatio, setGearRatio] = useState(preset.gearRatio);
-  const [armLengthIn, setArmLengthIn] = useState(preset.armLengthIn);
-  const [armMassLb, setArmMassLb] = useState(preset.armMassLb);
-  const [loadMassLb, setLoadMassLb] = useState(preset.loadMassLb);
-  const [startAngleDeg, setStartAngleDeg] = useState(preset.startAngleDeg);
-  const [endAngleDeg, setEndAngleDeg] = useState(preset.endAngleDeg);
-  const [voltage, setVoltage] = useState(12);
-  const [efficiencyPct, setEfficiencyPct] = useState(85);
+  const [motorId, setMotorId] = useSetupField("motorId", preset.motorId);
+  const [numMotors, setNumMotors] = useSetupField("numMotors", 1);
+  const [gearRatio, setGearRatio] = useSetupField("gearRatio", preset.gearRatio);
+  const [armLengthIn, setArmLengthIn] = useSetupField("armLengthIn", preset.armLengthIn);
+  const [armMassLb, setArmMassLb] = useSetupField("armMassLb", preset.armMassLb);
+  const [loadMassLb, setLoadMassLb] = useSetupField("loadMassLb", preset.loadMassLb);
+  const [startAngleDeg, setStartAngleDeg] = useSetupField("startAngleDeg", preset.startAngleDeg);
+  const [endAngleDeg, setEndAngleDeg] = useSetupField("endAngleDeg", preset.endAngleDeg);
+  const [voltage, setVoltage] = useSetupField("voltage", 12);
+  const [efficiencyPct, setEfficiencyPct] = useSetupField("efficiencyPct", 85);
 
   // Defaults to true 4-bar mode for the "arm" tab (that's what it's named for) as a
   // parallelogram — coupler length = ground length, output length = input length — since
   // that's the configuration that actually keeps a held game piece level through the swing,
   // and it's the clearest possible first view of "this is a real 4-bar, not a simple pivot."
-  const [fourBarOn, setFourBarOn] = useState(variant === "arm");
-  const [groundLenIn, setGroundLenIn] = useState(6);
+  const [fourBarOn, setFourBarOn] = useSetupField("fourBarOn", variant === "arm");
+  const [groundLenIn, setGroundLenIn] = useSetupField("groundLenIn", 6);
   // -30° (not 0) so a parallelogram's input link doesn't start exactly aligned with the ground
   // link — that exact alignment is a real kinematic singularity (the linkage folds flat/
   // collinear there), which is physically correct but looks broken as a default view.
-  const [groundAngleDeg, setGroundAngleDeg] = useState(-30);
-  const [couplerLenIn, setCouplerLenIn] = useState(6);
-  const [outputLenIn, setOutputLenIn] = useState(preset.armLengthIn);
-  const [gamePieceRadiusIn, setGamePieceRadiusIn] = useState(2.5);
+  const [groundAngleDeg, setGroundAngleDeg] = useSetupField("groundAngleDeg", -30);
+  const [couplerLenIn, setCouplerLenIn] = useSetupField("couplerLenIn", 6);
+  const [outputLenIn, setOutputLenIn] = useSetupField("outputLenIn", preset.armLengthIn);
+  const [gamePieceRadiusIn, setGamePieceRadiusIn] = useSetupField("gamePieceRadiusIn", 2.5);
 
   const baseConfig: Omit<ArmConfig, "startAngleDeg" | "endAngleDeg"> = {
     motorId,

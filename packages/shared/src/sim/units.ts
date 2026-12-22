@@ -5,3 +5,5 @@ export const KG_TO_LB = 1 / LB_TO_KG;
 export const DEG_TO_RAD = Math.PI / 180;
 export const RAD_TO_DEG = 180 / Math.PI;
 export const IN_PER_SEC_TO_FT_PER_SEC = 1 / 12;
+export const LB_TO_N = 4.4482216152605;
+export const FT_TO_M = 0.3048;

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { useTRPC } from "../lib/trpc";
 
 export function MechanismLibraryPage() {
@@ -42,6 +43,13 @@ export function MechanismLibraryPage() {
       {active && (
         <div>
           <p className="lede">{active.summary}</p>
+          {active.simTool && (
+            <p>
+              <Link to={`/simulate?tool=${active.simTool.tool}`} className="button" style={{ display: "inline-block" }}>
+                {active.simTool.label}
+              </Link>
+            </p>
+          )}
 
           <h2>Variants</h2>
           <div className="card-grid">

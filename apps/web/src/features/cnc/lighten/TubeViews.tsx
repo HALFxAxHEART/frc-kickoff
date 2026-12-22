@@ -43,16 +43,17 @@ export function TubeStrip({ spec, result, onClamps, onTextMove, selectedText, on
   // faces with a pattern, plus faces that only carry plug holes
   const faces = FACE_ORDER.filter((f) => spec.faces.some((x) => x.face === f) || result?.faces.some((x) => x.face === f));
   const L = spec.length;
-  const probe = useSvgUnit(L + 2);
-  // room for the face names on the left: about 64 screen pixels, whatever the zoom
-  const padL = Math.max(1.2, probe.u * 64);
+  // room for the face names on the left: 64 screen pixels, whatever the zoom or screen width.
+  // (padL is in drawing units; solve padL = 64 * vbW / pxWidth with vbW = L + padL + padR.)
+  const { ref, pxWidth } = useSvgUnit(1);
   const padR = 0.6;
+  const padL = Math.max(1.2, (64 * (L + padR)) / Math.max(pxWidth - 64, 64));
   const vbW = L + padL + padR;
-  const { ref, u } = useSvgUnit(vbW);
+  const u = vbW / pxWidth;
   const rowGap = 1.1 * Math.max(u * 14, 0.55);
   const label = u * 12;
   const heights = faces.map((f) => faceWidthOf(spec, f));
-  const top0 = u * 34;
+  const top0 = u * 48; // room for the START / far end captions above the clamp numbers
   const rows: { face: TubeFaceName; y0: number; h: number }[] = [];
   let y = top0;
   for (let i = 0; i < faces.length; i++) {
@@ -126,8 +127,8 @@ export function TubeStrip({ spec, result, onClamps, onTextMove, selectedText, on
                 </g>
               ))}
               <text x={-u * 6} y={y0 + h / 2 + label / 3} fontSize={label} fill="#dbe6ee" textAnchor="end" fontWeight="700">{FACE_LABEL[face]}</text>
-              <Dim x1={0} x2={from} y={y0 + h + rowGap * 0.45} u={u} text={`${fmt(fs.startOffset)} in`} />
-              <Dim x1={to} x2={L} y={y0 + h + rowGap * 0.45} u={u} text={`${fmt(fs.endOffset)} in`} />
+              <Dim x1={0} x2={from} y={y0 + h + rowGap * 0.45} u={u} text={`${fmt(fs.startOffset)} in`} side="left" />
+              <Dim x1={to} x2={L} y={y0 + h + rowGap * 0.45} u={u} text={`${fmt(fs.endOffset)} in`} side="right" />
             </g>
           );
         })}
@@ -159,8 +160,8 @@ export function TubeStrip({ spec, result, onClamps, onTextMove, selectedText, on
             <text y={-u * 18} fontSize={u * 11} textAnchor="middle" fill="#c9d8e4">{x}</text>
           </g>
         ))}
-        <text x={0} y={u * 12} fontSize={u * 11} fill="#e8b84a">◀ START end (jig stop)</text>
-        <text x={L} y={u * 12} fontSize={u * 11} fill="#9aa7b2" textAnchor="end">far end</text>
+        <text x={0} y={u * 10} fontSize={u * 11} fill="#e8b84a">◀ START end (jig stop)</text>
+        <text x={L} y={u * 10} fontSize={u * 11} fill="#9aa7b2" textAnchor="end">far end</text>
       </g>
     </svg>
   );
@@ -170,14 +171,19 @@ function fmt(v: number): string {
   return String(Math.round(v * 100) / 100);
 }
 
-function Dim({ x1, x2, y, u, text }: { x1: number; x2: number; y: number; u: number; text: string }) {
+function Dim({ x1, x2, y, u, text, side }: { x1: number; x2: number; y: number; u: number; text: string; side: "left" | "right" }) {
   if (x2 - x1 < 0.01) return null;
+  // A short span cannot hold its caption: hang the caption inward from the strip's end so it never lands on the face label.
+  const textWidth = text.length * u * 6.5;
+  const narrow = x2 - x1 < textWidth + u * 4;
+  const tx = narrow ? (side === "left" ? x1 : x2) : (x1 + x2) / 2;
+  const anchor = narrow ? (side === "left" ? "start" : "end") : "middle";
   return (
     <g stroke="#e8b84a" strokeWidth={u} fill="#e8b84a">
       <line x1={x1} y1={y} x2={x2} y2={y} />
       <line x1={x1} y1={y - u * 3} x2={x1} y2={y + u * 3} />
       <line x1={x2} y1={y - u * 3} x2={x2} y2={y + u * 3} />
-      <text x={(x1 + x2) / 2} y={y - u * 4} fontSize={u * 10.5} stroke="none" textAnchor="middle">{text}</text>
+      <text x={tx} y={y - u * 4} fontSize={u * 10.5} stroke="none" textAnchor={anchor}>{text}</text>
     </g>
   );
 }

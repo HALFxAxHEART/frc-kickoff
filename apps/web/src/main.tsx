@@ -7,6 +7,7 @@ import type { AppRouter } from "@frckickoff/server";
 import { TRPCProvider } from "./lib/trpc";
 import { App } from "./App";
 import "./styles/index.css";
+import "./styles/cnc-theme-fixes.css";
 
 const queryClient = new QueryClient();
 

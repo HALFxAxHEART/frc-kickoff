@@ -1,0 +1,113 @@
+/* Season-strategy pages. Uses the shared CSS variables only; every class here starts with st-. */
+.st-page { min-width: 0; }
+.st-ws { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; padding-bottom: 4px; }
+.st-inline { display: flex; gap: 6px; }
+.st-inline > input { min-width: 0; }
+.st-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.st-bar .st-grow { flex: 1; }
+.st-list { display: grid; gap: 10px; }
+.st-row { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 8px; min-width: 0; }
+.st-row.st-done { border-left: 4px solid var(--status-good); }
+.st-row.st-bad { border-left: 4px solid var(--status-critical); }
+.st-row.st-warn { border-left: 4px solid var(--status-warning); }
+.st-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; align-items: start; }
+/* Fields with a drop-down or a name get a full line on a phone so their text is not cut off. */
+@media (max-width: 480px) {
+  .st-grid.st-grid-wide { grid-template-columns: 1fr; }
+}
+.st-grid .field, .st-row .field { margin: 0; }
+.st-head { display: flex; gap: 8px; align-items: flex-start; }
+.st-head > :first-child { flex: 1; min-width: 0; }
+.st-tag { display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.03em; }
+.st-tag.must { background: color-mix(in srgb, var(--status-critical) 20%, transparent); color: var(--status-critical); }
+.st-tag.should { background: color-mix(in srgb, var(--status-warning) 22%, transparent); color: var(--text-primary); }
+.st-tag.could { background: var(--border); color: var(--text-secondary); }
+.st-pass { color: var(--status-good); font-weight: 700; }
+.st-fail { color: var(--status-critical); font-weight: 700; }
+.st-small { font-size: 0.85rem; }
+.st-warnings { margin: 0 0 12px; padding: 0; list-style: none; display: grid; gap: 6px; }
+.st-warnings li { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); border-left-width: 4px; background: var(--surface); font-size: 0.9rem; }
+.st-warnings li.error { border-left-color: var(--status-critical); color: var(--text-primary); }
+.st-warnings li.warn { border-left-color: var(--status-warning); }
+.st-empty { text-align: center; padding: 24px 12px; color: var(--text-muted); }
+.st-table-wrap { overflow-x: auto; max-width: 100%; }
+.st-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; background: var(--surface-raised); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; overflow-x: auto; white-space: pre; max-height: 360px; }
+.st-bars { display: grid; gap: 6px; }
+.st-bar-track { height: 10px; border-radius: 5px; background: var(--gridline); overflow: hidden; }
+.st-bar-fill { height: 100%; background: var(--series-1); }
+.st-bar-fill.good { background: var(--status-good); }
+.st-bar-fill.bad { background: var(--status-critical); }
+.st-tabs-inline { display: flex; gap: 6px; flex-wrap: wrap; }
+.st-tabs-inline button.on { background: var(--solid-blue); border-color: var(--solid-blue); color: white; }
+.st-result { font-size: 1.1rem; font-weight: 700; }
+.st-big { font-size: 1.7rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.st-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.st-sticky { position: sticky; top: 0; z-index: 2; }
+@media (max-width: 800px) {
+  .st-ws, .st-two { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Field map */
+.st-field-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px; touch-action: manipulation; }
+.st-field-svg { width: 100%; height: auto; display: block; cursor: crosshair; touch-action: manipulation; }
+.st-field-bg { fill: var(--surface-raised); stroke: var(--baseline); stroke-width: 2; }
+.st-field-line { stroke: var(--baseline); stroke-width: 1.5; stroke-dasharray: 6 5; }
+.st-el-hub { fill: color-mix(in srgb, var(--series-4) 55%, transparent); stroke: var(--series-4); stroke-width: 1.5; }
+.st-el-bump { fill: color-mix(in srgb, var(--series-8) 40%, transparent); stroke: var(--series-8); stroke-width: 1.5; }
+.st-el-trench { fill: color-mix(in srgb, var(--series-7) 28%, transparent); stroke: var(--series-7); stroke-width: 1.5; }
+.st-el-label { font-size: 11px; fill: var(--text-secondary); text-anchor: middle; pointer-events: none; }
+.st-path { fill: none; stroke: var(--series-1); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.st-path-dot { fill: var(--series-1); stroke: var(--surface-raised); stroke-width: 2; }
+.st-path-num { font-size: 11px; font-weight: 700; fill: var(--surface-raised); text-anchor: middle; pointer-events: none; }
+.st-ruler { font-size: 10px; fill: var(--text-muted); text-anchor: middle; }
+
+/* Controller picture */
+.st-ctl { width: 100%; max-width: 560px; height: auto; display: block; margin: 0 auto; }
+.st-ctl-body { fill: var(--surface-raised); stroke: var(--baseline); stroke-width: 2; }
+.st-ctl-btn { fill: var(--surface); stroke: var(--text-muted); stroke-width: 2; cursor: pointer; }
+.st-ctl-btn.set { fill: color-mix(in srgb, var(--series-1) 35%, var(--surface)); stroke: var(--series-1); }
+.st-ctl-btn.sel { stroke: var(--series-4); stroke-width: 4; }
+.st-ctl-text { font-size: 14px; font-weight: 700; fill: var(--text-primary); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.st-ctl-bind { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+
+/* Prototypes */
+.st-photos { display: flex; gap: 8px; flex-wrap: wrap; }
+.st-photo { position: relative; width: 120px; height: 90px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); background: var(--gridline); }
+.st-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.st-photo button { position: absolute; top: 2px; right: 2px; padding: 0 7px; line-height: 22px; border-radius: 999px; background: rgba(0, 0, 0, 0.65); color: white; border: none; }
+
+/* Checklists */
+.st-check { display: flex; gap: 8px; align-items: flex-start; padding: 5px 0; }
+.st-check input[type="checkbox"] { width: 22px; height: 22px; flex: none; margin-top: 1px; padding: 0; }
+.st-check span { min-width: 0; overflow-wrap: anywhere; }
+.st-stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 2px 12px; }
+.st-dim { opacity: 0.55; }
+
+/* Print: the controls page prints on its own */
+@media print {
+  .app-nav, .st-noprint, .st-ws { display: none !important; }
+  body { background: white; color: black; }
+  .st-page .card, .st-page .st-row { break-inside: avoid; border-color: #999; background: white; color: black; }
+  .st-ctl-body, .st-ctl-btn { fill: white; stroke: black; }
+  .st-ctl-btn.set { fill: #dfe9f7; }
+  .st-ctl-text, .st-ctl-bind { fill: black; }
+  .app-main { max-width: none; padding: 0; }
+}
+
+.st-print-only { display: none; }
+@media print {
+  .st-print-only { display: block; }
+  span.st-print-only { display: inline; }
+}
+
+/* The whole field fits the screen width. "2×" and "3×" make it bigger for precise taps; then the box scrolls sideways. */
+.st-field-wrap { overflow-x: hidden; }
+.st-field-wrap.zoomed { overflow-x: auto; }
+.st-field-svg { max-width: none; }
+.st-field-zoom { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.st-field-zoom button { min-width: 48px; min-height: 40px; }
+.st-field-zoom button.active { background: var(--solid-blue, #1f5fbf); color: #fff; border-color: transparent; }
+.st-field-hint { margin: 6px 0 0; font-size: 0.9rem; }
+@media print {
+  html, body, #root { background: white !important; }
+}

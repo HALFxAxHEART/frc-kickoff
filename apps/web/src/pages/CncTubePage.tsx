@@ -2,11 +2,9 @@ import { Link } from "react-router-dom";
 import "../features/cnc/cnc.css";
 import "../features/cnc/lighten/lighten.css";
 import { TubeGenerator } from "../features/cnc/lighten/TubeGenerator";
-import { useDarkTheme } from "../features/cnc/useDarkTheme";
 
 /** /cnc/tube: no upload; pick a tube and the patterns, get one program per face. */
 export function CncTubePage() {
-  useDarkTheme();
   return (
     <div className="cnc-page lt-wrap">
       <header className="cnc-head">

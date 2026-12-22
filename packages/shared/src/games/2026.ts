@@ -35,6 +35,9 @@ export const GAME_2026_REBUILT: GameBreakdown = {
       pointsTeleop: 1,
       cycleable: true,
       mechanismTags: ["intake", "indexer", "shooter"],
+      // Auto 20 s (both HUBs active) + transition 10 s + end game 30 s + 2 of the 4 shifts at 25 s (Table 6-2, 6-3).
+      activeSecondsAuto: 20,
+      activeSecondsTeleop: 10 + 30 + 2 * 25,
     },
     {
       id: "tower-l1",
@@ -44,6 +47,7 @@ export const GAME_2026_REBUILT: GameBreakdown = {
       pointsTeleop: 10,
       cycleable: false,
       mechanismTags: ["climber"],
+      maxRobotsAuto: 2,
     },
     {
       id: "tower-l2",
@@ -75,6 +79,55 @@ export const GAME_2026_REBUILT: GameBreakdown = {
     "Minor foul = 5 pts to the opponent, major foul = 15 pts.",
     "504 FUEL on the field per match (up to 600 at District Championships/FIRST Championship): ~48 preloaded across robots, the rest split between depots, outpost chutes, and the neutral zone.",
   ],
+  eventLevels: [
+    { id: "event", label: "Regional / district event" },
+    { id: "dcmp", label: "District championship" },
+    { id: "cmp", label: "FIRST Championship" },
+  ],
+  // Manual 2026 (TU22) Table 6-4 (p.47) and Table 6-5 (p.48). The manual says champs thresholds may change in Team Updates.
+  bonusRankingPoints: [
+    { id: "energized", label: "Energized RP", measure: "count", actionIds: ["fuel-hub"], thresholds: { event: 100, dcmp: 240, cmp: 360 } },
+    { id: "supercharged", label: "Supercharged RP", measure: "count", actionIds: ["fuel-hub"], thresholds: { event: 360, dcmp: 360, cmp: 500 } },
+    { id: "traversal", label: "Traversal RP", measure: "points", actionIds: ["tower-l1", "tower-l2", "tower-l3"], thresholds: { event: 50, dcmp: 50, cmp: 50 } },
+  ],
+  // Manual 2026 (TU22), section 8. Page = page of the PDF.
+  robotLimits: [
+    { id: "perimeter", label: "Frame perimeter (all four sides added up)", type: "max", limit: 110, unit: "in", rule: "R104", page: 79, help: "Wrap a string around the frame at bumper height, pull it tight, and measure the string. Bumpers are not included." },
+    { id: "height", label: "Height in starting configuration", type: "max", limit: 30, unit: "in", rule: "R104", page: 79, help: "Tallest point of the robot before the match starts, standing on a flat floor. R107 keeps the same 30 in limit while the robot plays." },
+    { id: "extension", label: "Reach beyond the frame perimeter", type: "max", limit: 12, unit: "in", rule: "R105", page: 79, help: "How far anything can stick out past the frame. Only one side at a time (R106)." },
+    { id: "weight", label: "Weight without bumpers and battery", type: "max", limit: 115, unit: "lb", rule: "R103", page: 78, help: "Bumpers and the battery (with its half of the Anderson connector) are left off the scale." },
+    { id: "weightWithBumpers", label: "Weight with bumpers", type: "max", limit: 135, unit: "lb", rule: "R408", page: 90, help: "Robot as in R103 plus the bumpers." },
+    { id: "bumperExtension", label: "Bumper sticking out from the frame", type: "max", limit: 4, unit: "in", rule: "R403", page: 88, help: "How far the bumper reaches out from the frame perimeter." },
+    { id: "bumperZoneLow", label: "Bottom of the bumper zone (height off the floor)", type: "max", limit: 2.5, unit: "in", rule: "R405", page: 89, help: "Bumper padding and backing must fill the space from 2.5 in to 5.75 in off the floor. The bottom of your bumper must be at or below 2.5 in." },
+    { id: "bumperZoneHigh", label: "Top of the bumper zone (height off the floor)", type: "min", limit: 5.75, unit: "in", rule: "R405", page: 89, help: "The top of your bumper must be at or above 5.75 in." },
+  ],
+  // FIRST drawing FE-2026 rev B ("REBUILT playing field"), sheets 3 and 4. Origin = top-left of the welded perimeter.
+  fieldMap: {
+    lengthIn: 651.22,
+    widthIn: 317.69,
+    elements: [
+      // Hub centre line is 182.11 in from each end wall, on the field centre line (sheet 3); base is 47.00 square (sheets 3, 4).
+      { id: "hub-a", label: "Hub", x: 182.11 - 23.5, y: 317.69 / 2 - 23.5, w: 47, h: 47, tone: "hub", source: "FE-2026 sheets 3, 4" },
+      { id: "hub-b", label: "Hub", x: 651.22 - 182.11 - 23.5, y: 317.69 / 2 - 23.5, w: 47, h: 47, tone: "hub", source: "FE-2026 sheets 3, 4" },
+      // Bumps: 73.00 across (sheet 4), 44.40 along the field (sheet 3), one each side of every hub.
+      ...[182.11, 651.22 - 182.11].flatMap((cx, i) => [
+        { id: `bump-${i}-n`, label: "Bump", x: cx - 22.2, y: 317.69 / 2 - 23.5 - 73, w: 44.4, h: 73, tone: "bump" as const, source: "FE-2026 sheets 3, 4" },
+        { id: `bump-${i}-s`, label: "Bump", x: cx - 22.2, y: 317.69 / 2 + 23.5, w: 44.4, h: 73, tone: "bump" as const, source: "FE-2026 sheets 3, 4" },
+      ]),
+      // Trench: from the bump to the side wall (12.00 upright + opening, sheet 4); 47.00 long along the field (sheet 3).
+      ...[182.11, 651.22 - 182.11].flatMap((cx, i) => [
+        { id: `trench-${i}-n`, label: "Trench", x: cx - 23.5, y: 0, w: 47, h: 317.69 / 2 - 23.5 - 73, tone: "trench" as const, source: "FE-2026 sheets 3, 4" },
+        { id: `trench-${i}-s`, label: "Trench", x: cx - 23.5, y: 317.69 / 2 + 23.5 + 73, w: 47, h: 317.69 / 2 - 23.5 - 73, tone: "trench" as const, source: "FE-2026 sheets 3, 4" },
+      ]),
+    ],
+    leftOut: [
+      "The tower, depots, outposts and the FUEL piles: their sizes were not read off the drawing with certainty, so they are not drawn.",
+      "The drawing marks these as reference dimensions (no tolerance); controlled dimensions are on other sheets.",
+    ],
+    sourceNote:
+      "Official FIRST drawing FE-2026 rev B, sheets 3 and 4 (reference dimensions, welded perimeter, inches). Field length 651.22 in is " +
+      "measured to the diamond plate; width 317.69 in. Not for building a field: use the full drawing set.",
+  },
   sourceNote:
     "Compiled 2026-08-14 from public post-kickoff summaries (frcmanual.com, team community game breakdowns), " +
     "cross-checked for internal consistency (phase durations sum to the stated 2:40 match length). " +

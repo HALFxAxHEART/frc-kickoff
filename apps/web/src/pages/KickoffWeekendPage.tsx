@@ -1,3 +1,4 @@
+import { SaveStatus } from "../shell/SaveStatus";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -60,6 +61,7 @@ export function KickoffWeekendPage() {
 
   return (
     <div>
+      <SaveStatus />
       <h1>Kickoff Weekend</h1>
       <p className="lede">
         The live board for kickoff weekend, following Team 341 Miss Daisy's process: read the rules → field parts → mock

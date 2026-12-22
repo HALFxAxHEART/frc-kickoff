@@ -9,7 +9,7 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify("5090-1.0 (Paradox Diagram 1.3.4)") },
   server: {
     proxy: {
-      "/api": "http://localhost:3000",
+      "/api": process.env.API_TARGET ?? "http://localhost:3000",
     },
   },
   build: {

@@ -12,6 +12,7 @@ import { installProcessHandlers, reporter } from "./cnc/glitchtip";
 import { warmCoupons } from "./cnc/cam-runner";
 import { clientIp } from "./cnc/rate-limit";
 import { startRetentionTimer } from "./cnc/retention";
+import { handleStrategyApi } from "./strategy/http";
 import { jobQueue, startCnc, unfinishedByIp } from "./cnc/service";
 
 const logger = createLogger("server");
@@ -108,6 +109,8 @@ const server = Bun.serve({
     if (url.pathname.startsWith("/api/cnc/")) {
       return handleCncApi(req, url.pathname, srv.requestIP(req)?.address ?? null);
     }
+
+    if (url.pathname.startsWith("/api/strategy/")) return handleStrategyApi(req, url, clientIp(req.headers.get("x-forwarded-for"), srv.requestIP(req)?.address ?? null, env.CNC_PROXY_HOPS));
 
     if (url.pathname.startsWith("/api/trpc")) {
       return fetchRequestHandler({

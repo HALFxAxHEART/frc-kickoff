@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useSetupField } from "./setup/SetupScope";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { computeClimberStages, INCH_TO_M, M_TO_INCH } from "@frckickoff/shared";
 
@@ -10,10 +11,10 @@ const WCP_TELESCOPE_STAGES = [
 ];
 
 export function ClimberConfigurator() {
-  const [maxStowedIn, setMaxStowedIn] = useState(20);
-  const [targetExtendedIn, setTargetExtendedIn] = useState(48);
-  const [minOverlapIn, setMinOverlapIn] = useState(4);
-  const [forceStages, setForceStages] = useState<number | "">("");
+  const [maxStowedIn, setMaxStowedIn] = useSetupField("maxStowedIn", 20);
+  const [targetExtendedIn, setTargetExtendedIn] = useSetupField("targetExtendedIn", 48);
+  const [minOverlapIn, setMinOverlapIn] = useSetupField("minOverlapIn", 4);
+  const [forceStages, setForceStages] = useSetupField<number | "">("forceStages", "");
 
   const result = useMemo(
     () =>

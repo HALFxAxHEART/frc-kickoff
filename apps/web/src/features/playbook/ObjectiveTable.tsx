@@ -84,7 +84,7 @@ export function ObjectiveTable() {
         misleading when a task is brutal to design for or barely moves a ranking point.
       </p>
 
-      <table>
+      <table className="stack-table">
         <thead>
           <tr>
             <th>Scoring task</th>
@@ -97,16 +97,16 @@ export function ObjectiveTable() {
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>
-              <td>
+              <td data-label="Scoring task">
                 <input type="text" placeholder="e.g. Auto - Leave" value={r.task} onChange={(e) => updateRow(r.id, "task", e.target.value)} style={{ width: 180 }} />
               </td>
-              <td>
+              <td data-label="Potential points">
                 <input type="number" min={0} value={r.points} onChange={(e) => updateRow(r.id, "points", Number(e.target.value))} style={{ width: 70 }} />
               </td>
-              <td>
+              <td data-label="Ease of design (1-5)">
                 <input type="number" min={1} max={5} value={r.ease} onChange={(e) => updateRow(r.id, "ease", Math.min(5, Math.max(1, Number(e.target.value))))} style={{ width: 60 }} />
               </td>
-              <td>
+              <td data-label="RP contribution (0-1)">
                 <input
                   type="number"
                   min={0}
@@ -117,7 +117,7 @@ export function ObjectiveTable() {
                   style={{ width: 70 }}
                 />
               </td>
-              <td>
+              <td data-label="">
                 <button onClick={() => setRows((prev) => (prev.length > 1 ? prev.filter((x) => x.id !== r.id) : prev))} style={{ padding: "2px 6px" }}>
                   ×
                 </button>
@@ -159,7 +159,7 @@ export function ObjectiveTable() {
       </p>
 
       <h4 style={{ marginTop: 16, marginBottom: 8 }}>Ranked by weighted sum</h4>
-      <table>
+      <table className="stack-table">
         <thead>
           <tr>
             <th>Rank</th>
@@ -173,10 +173,10 @@ export function ObjectiveTable() {
             .filter((r) => r.task)
             .map((r, i) => (
               <tr key={r.id}>
-                <td>{i + 1}</td>
-                <td style={{ fontWeight: r.id === topId ? 600 : undefined, color: r.id === topId ? "var(--series-1)" : undefined }}>{r.task}</td>
-                <td>{r.weightedSum.toFixed(0)}</td>
-                <td>{r.weightedSumNoRP.toFixed(0)}</td>
+                <td data-label="Rank">{i + 1}</td>
+                <td data-label="Task" style={{ fontWeight: r.id === topId ? 600 : undefined, color: r.id === topId ? "var(--series-1)" : undefined }}>{r.task}</td>
+                <td data-label="Weighted sum (quals)">{r.weightedSum.toFixed(0)}</td>
+                <td data-label="No RP (playoffs)">{r.weightedSumNoRP.toFixed(0)}</td>
               </tr>
             ))}
         </tbody>

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { simulateLinear, INCH_TO_M, LB_TO_KG, M_TO_INCH } from "@frckickoff/shared";
+import { useSetupField } from "./setup/SetupScope";
 import { MotorSelect } from "./MotorSelect";
 import { TraceChart } from "./TraceChart";
 import { ElevatorDiagram } from "./ElevatorDiagram";
@@ -23,30 +24,32 @@ const GEAR_TARGET_LABEL: Record<ActuationType, string> = {
 export function LinearSimulator() {
   const [searchParams] = useSearchParams();
 
-  const [actuationType, setActuationType] = useState<ActuationType>("cable");
-  const [motorId, setMotorId] = useState("neo");
-  const [numMotors, setNumMotors] = useState(2);
-  const [gearRatio, setGearRatio] = useState(12);
-  const [spoolRadiusIn, setSpoolRadiusIn] = useState(0.75);
-  const [riggingMultiplier, setRiggingMultiplier] = useState(2);
-  const [stageCount, setStageCount] = useState(2);
-  const [carriageMassLb, setCarriageMassLb] = useState(15);
-  const [travelIn, setTravelIn] = useState(48);
-  const [angleFromVerticalDeg, setAngleFromVerticalDeg] = useState(0);
-  const [voltage, setVoltage] = useState(12);
-  const [efficiencyPct, setEfficiencyPct] = useState(85);
-  const [gamePieceRadiusIn, setGamePieceRadiusIn] = useState(2.5);
+  const [actuationType, setActuationType] = useSetupField<ActuationType>("actuationType", "cable");
+  const [motorId, setMotorId] = useSetupField("motorId", "neo");
+  const [numMotors, setNumMotors] = useSetupField("numMotors", 2);
+  const [gearRatio, setGearRatio] = useSetupField("gearRatio", 12);
+  const [spoolRadiusIn, setSpoolRadiusIn] = useSetupField("spoolRadiusIn", 0.75);
+  const [riggingMultiplier, setRiggingMultiplier] = useSetupField("riggingMultiplier", 2);
+  const [stageCount, setStageCount] = useSetupField("stageCount", 2);
+  const [carriageMassLb, setCarriageMassLb] = useSetupField("carriageMassLb", 15);
+  const [travelIn, setTravelIn] = useSetupField("travelIn", 48);
+  const [angleFromVerticalDeg, setAngleFromVerticalDeg] = useSetupField("angleFromVerticalDeg", 0);
+  const [voltage, setVoltage] = useSetupField("voltage", 12);
+  const [efficiencyPct, setEfficiencyPct] = useSetupField("efficiencyPct", 85);
+  const [gamePieceRadiusIn, setGamePieceRadiusIn] = useSetupField("gamePieceRadiusIn", 2.5);
 
-  const [useSprings, setUseSprings] = useState(false);
-  const [springCount, setSpringCount] = useState(2);
-  const [springForceLbEach, setSpringForceLbEach] = useState(10);
-  const [springFullEngagement, setSpringFullEngagement] = useState(true);
-  const [springEngagedTravelIn, setSpringEngagedTravelIn] = useState(24);
+  const [useSprings, setUseSprings] = useSetupField("useSprings", false);
+  const [springCount, setSpringCount] = useSetupField("springCount", 2);
+  const [springForceLbEach, setSpringForceLbEach] = useSetupField("springForceLbEach", 10);
+  const [springFullEngagement, setSpringFullEngagement] = useSetupField("springFullEngagement", true);
+  const [springEngagedTravelIn, setSpringEngagedTravelIn] = useSetupField("springEngagedTravelIn", 24);
 
   useEffect(() => {
     const fromQuery = searchParams.get("travelIn");
     if (fromQuery) setTravelIn(Number(fromQuery));
-  }, [searchParams]);
+    // Mount only: the setup keeps writing its own `s` parameter to the URL, which must not re-apply this value.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Rack & pinion is a single rigid stage driven directly off the pinion — no cascade/continuous
   // rigging to multiply speed, and nothing to telescope, regardless of what's in those fields.

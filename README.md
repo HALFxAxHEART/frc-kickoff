@@ -1,9 +1,24 @@
-# FRC Kickoff
+# 5090 Season Tools (FRC Kickoff)
 
 A yearly-refreshed FRC kickoff planning tool: game breakdown, cycle-time calculator,
 robot design matrix, and a mechanism (intake/shooter/indexer/climber) reference library.
 
 No login — single shared workspace.
+
+## Site shell (theme, navigation, season calendar)
+
+- **Theme.** Dark is the default for every visitor (the OS setting is ignored). The header toggle switches to light and the
+  choice is kept in `localStorage` under `frc-theme`. A tiny inline script in `apps/web/index.html` and
+  `apps/web/wiring/index.html` sets `data-theme` before first paint, and the wiring editor reads the same key
+  (`apps/web/src/wiring/ui/theme.ts`). CSS variables for both themes are at the top of `apps/web/src/styles/index.css`.
+- **Navigation.** One config file, `apps/web/src/nav.ts`, feeds the desktop dropdowns, the phone drawer and the home page tiles.
+  To add a page: add an entry to a group in `nav.ts` and a `<Route>` in `App.tsx`. The Team Hub group shows only when
+  `VITE_HUB_URL` is set at build time (set it as a build-time variable in Coolify; the Dockerfile passes it through).
+- **Season calendar.** `packages/shared/src/season/2027.ts` holds the public dates (kickoff, weeks, milestones,
+  events). It is a copy of the team's planning files; change it there when the plan changes. Meeting times, places and
+  day-by-day plans belong in `season/2027-private.ts`, which is committed empty because this repository is public.
+  `calendar.ts` has the date maths (week number, days to go, next meeting) and `calendar.test.ts` the tests.
+  Home (`/`) and `/season` read from it.
 
 ## Updating for a new game each Kickoff
 

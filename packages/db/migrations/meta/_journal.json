@@ -57,6 +57,20 @@
       "when": 1797646488751,
       "tag": "0007_cnc_tube_vendor",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797919788756,
+      "tag": "0008_sim_setups",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797923773112,
+      "tag": "0009_strategy",
+      "breakpoints": true
     }
   ]
 }

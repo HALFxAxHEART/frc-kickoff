@@ -10,6 +10,11 @@ COPY packages/shared/package.json packages/shared/package.json
 RUN bun install --frozen-lockfile
 
 FROM deps AS build
+# Address of the Team Hub (the nav link is hidden when empty). Vite reads it at build time, so set it as a
+# build-time variable in Coolify.
+ARG VITE_HUB_URL=
+ARG VITE_SHOW_MEETING_DETAILS=
+ENV VITE_HUB_URL=${VITE_HUB_URL} VITE_SHOW_MEETING_DETAILS=${VITE_SHOW_MEETING_DETAILS}
 COPY . .
 RUN cd apps/web && bun run build
 

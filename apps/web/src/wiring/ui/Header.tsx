@@ -91,6 +91,8 @@ export function Header(p: HeaderProps) {
   const [title, setTitle] = useState(p.title);
   const [about, setAbout] = useState(false);
   const [share, setShare] = useState<ShareState>(null);
+  // on a phone the toolbar is a compact bar; this opens the rest of it
+  const [toolsOpen, setToolsOpen] = useState(false);
   const onShare = async () => {
     try {
       const url = await p.onShare();
@@ -117,10 +119,17 @@ export function Header(p: HeaderProps) {
   return (
     <header className="bar">
       <div className="brand">
-        <a className="back-kickoff" href="/" title="Back to the FRC Kickoff site">← Kickoff</a>
+        <a className="back-kickoff" href="/" title="Back to the 5090 Season Tools site">← Season Tools</a>
         <img src="/wiring/logo-5090.svg" width={26} height={26} alt="" />
         <span className="brand-name">5090 Wiring</span>
       </div>
+      <div className="bar-quick">
+        <button type="button" onClick={p.onUndo} disabled={!p.canUndo} aria-label="Undo" title="Undo"><span aria-hidden="true" className="quick-icon">↶</span><span className="quick-text">Undo</span></button>
+        <button type="button" onClick={p.onRedo} disabled={!p.canRedo} aria-label="Redo" title="Redo"><span aria-hidden="true" className="quick-icon">↷</span><span className="quick-text">Redo</span></button>
+      </div>
+      <button type="button" className="bar-toggle" aria-expanded={toolsOpen} aria-controls="bar-more" onClick={() => setToolsOpen(!toolsOpen)}>
+        Tools <span aria-hidden="true">{toolsOpen ? '▴' : '▾'}</span>
+      </button>
       <input
         className="title" aria-label="Diagram title" value={title}
         onChange={(e) => setTitle(e.target.value)} onBlur={commitTitle}
@@ -129,112 +138,114 @@ export function Header(p: HeaderProps) {
           if (e.key === 'Escape') setTitle(p.title);
         }}
       />
-      <nav className="layers" aria-label="Layer">
-        {LAYER_VIEWS.map((v) => (
-          <button
-            key={v.id} type="button" aria-pressed={p.layer === v.id}
-            onClick={() => p.onLayer(v.id)} className={`layer layer-${v.id}`}
-          >
-            {v.swatch.length > 0 && (
-              <span className="swatch" aria-hidden="true">
-                {v.swatch.map((c) => <i key={c} style={{ background: c }} />)}
-              </span>
-            )}
-            {v.label}
-          </button>
-        ))}
-      </nav>
-      <button
-        type="button" className="labels-switch" aria-pressed={p.labels} onClick={() => p.onLabels(!p.labels)}
-        title="Show or hide every device label"
-      >
-        Labels
-      </button>
-      <div className="actions">
-        {p.live}
-        {!p.saved && <span className="unsaved">Not saved in this browser</span>}
-        {p.team.name && (
-          <span className={p.team.dirty ? 'team-status dirty' : 'team-status'} title="The team copy this diagram is linked to">
-            Team: {p.team.name}{p.team.busy ? ' · saving…' : p.team.dirty ? ' · unsaved changes' : ' · saved'}
-          </span>
-        )}
-        <button type="button" onClick={p.onUndo} disabled={!p.canUndo} title="Undo (Ctrl/Cmd+Z)">Undo</button>
-        <button type="button" onClick={p.onRedo} disabled={!p.canRedo} title="Redo (Ctrl/Cmd+Shift+Z)">Redo</button>
-        <Menu label="New" listClassName="nowrap-menu">
-          {(close) => (
-            <>
-              <button type="button" role="menuitem" onClick={() => { close(); p.onNew('empty'); }}>Empty diagram</button>
-              {TEMPLATES.map((t) => (
-                <button key={t.id} type="button" role="menuitem" onClick={() => { close(); p.onNew(t.id); }}>{t.label}</button>
-              ))}
-              <button type="button" role="menuitem" onClick={() => { close(); p.onNew('example'); }}>2102 example robot</button>
-            </>
-          )}
-        </Menu>
-        <Menu label={p.team.dirty ? 'Team •' : 'Team'} className={p.team.dirty ? 'team-dirty' : undefined} title="Team diagrams saved on the kickoff server" listClassName="nowrap-menu">
-          {(close) => (
-            <>
-              <button type="button" role="menuitem" disabled={p.team.busy} onClick={() => { close(); p.team.onSave(); }}>
-                {p.team.name ? `Save to team (“${p.team.name}”)` : 'Save to team…'}
-              </button>
-              {p.team.name && (
-                <button type="button" role="menuitem" disabled={p.team.busy} onClick={() => { close(); p.team.onSaveAs(); }}>Save as a new team diagram…</button>
+      <div id="bar-more" className={'bar-more' + (toolsOpen ? ' open' : '')}>
+        <nav className="layers" aria-label="Layer">
+          {LAYER_VIEWS.map((v) => (
+            <button
+              key={v.id} type="button" aria-pressed={p.layer === v.id}
+              onClick={() => p.onLayer(v.id)} className={`layer layer-${v.id}`}
+            >
+              {v.swatch.length > 0 && (
+                <span className="swatch" aria-hidden="true">
+                  {v.swatch.map((c) => <i key={c} style={{ background: c }} />)}
+                </span>
               )}
-              <button type="button" role="menuitem" onClick={() => { close(); p.team.onBrowse(); }}>Open team diagram…</button>
-              {p.team.name && (
-                <button type="button" role="menuitem" onClick={() => { close(); p.team.onUnlink(); }}>Stop linking (keep a browser-only copy)</button>
-              )}
-            </>
-          )}
-        </Menu>
-        <button type="button" onClick={() => fileRef.current?.click()}>Open</button>
-        <input
-          ref={fileRef} type="file" accept=".json,application/json" hidden
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) p.onOpen(f);
-            e.target.value = '';
-          }}
-        />
-        <Menu
-          label={p.problems.length ? `Check (${p.problems.length})` : 'Check'}
-          className={p.problems.length ? 'has-problems' : undefined}
-          title="Problems: CAN IDs, power, overlaps" listClassName="problem-list"
+              {v.label}
+            </button>
+          ))}
+        </nav>
+        <button
+          type="button" className="labels-switch" aria-pressed={p.labels} onClick={() => p.onLabels(!p.labels)}
+          title="Show or hide every device label"
         >
-          {(close) => p.problems.length
-            ? p.problems.map((x, i) => (
-              <button key={i} type="button" role="menuitem" onClick={() => { close(); p.onPick(x.ids); }}>{x.message}</button>
-            ))
-            : <p className="problem-none">No problems found.</p>}
-        </Menu>
-        <button type="button" onClick={onShare} title="Copy a link that opens this version of the diagram">Share</button>
-        <ThemeButton className="theme-button" />
-        <a className="nav-button" href="gallery" title="Browse and download the device icons">Icons</a>
-        <button type="button" onClick={() => setAbout(true)}>About</button>
-        <Menu label="Export" className="primary">
-          {(close) => (
-            <>
-              {EXPORTS.map((x) => (
-                <button
-                  key={x.id} type="button" role="menuitem"
-                  onClick={() => {
-                    close();
-                    p.onExport(x.id);
-                    track('export');
-                  }}
-                >
-                  {x.label}
-                </button>
-              ))}
-              <button
-                type="button" role="menuitemcheckbox" aria-checked={p.titleBlock} className="menu-check"
-                title="Title, team, revision and date under SVG and PNG exports" onClick={() => p.onTitleBlock(!p.titleBlock)}
-              >
-                Title block
-              </button>
-            </>
+          Labels
+        </button>
+        <div className="actions">
+          {p.live}
+          {!p.saved && <span className="unsaved">Not saved in this browser</span>}
+          {p.team.name && (
+            <span className={p.team.dirty ? 'team-status dirty' : 'team-status'} title="The team copy this diagram is linked to">
+              Team: {p.team.name}{p.team.busy ? ' · saving…' : p.team.dirty ? ' · unsaved changes' : ' · saved'}
+            </span>
           )}
-        </Menu>
+          <button type="button" className="undo-redo" onClick={p.onUndo} disabled={!p.canUndo} title="Undo (Ctrl/Cmd+Z)">Undo</button>
+          <button type="button" className="undo-redo" onClick={p.onRedo} disabled={!p.canRedo} title="Redo (Ctrl/Cmd+Shift+Z)">Redo</button>
+          <Menu label="New" listClassName="nowrap-menu">
+            {(close) => (
+              <>
+                <button type="button" role="menuitem" onClick={() => { close(); p.onNew('empty'); }}>Empty diagram</button>
+                {TEMPLATES.map((t) => (
+                  <button key={t.id} type="button" role="menuitem" onClick={() => { close(); p.onNew(t.id); }}>{t.label}</button>
+                ))}
+                <button type="button" role="menuitem" onClick={() => { close(); p.onNew('example'); }}>2102 example robot</button>
+              </>
+            )}
+          </Menu>
+          <Menu label={p.team.dirty ? 'Team •' : 'Team'} className={p.team.dirty ? 'team-dirty' : undefined} title="Team diagrams saved on the kickoff server" listClassName="nowrap-menu">
+            {(close) => (
+              <>
+                <button type="button" role="menuitem" disabled={p.team.busy} onClick={() => { close(); p.team.onSave(); }}>
+                  {p.team.name ? `Save to team (“${p.team.name}”)` : 'Save to team…'}
+                </button>
+                {p.team.name && (
+                  <button type="button" role="menuitem" disabled={p.team.busy} onClick={() => { close(); p.team.onSaveAs(); }}>Save as a new team diagram…</button>
+                )}
+                <button type="button" role="menuitem" onClick={() => { close(); p.team.onBrowse(); }}>Open team diagram…</button>
+                {p.team.name && (
+                  <button type="button" role="menuitem" onClick={() => { close(); p.team.onUnlink(); }}>Stop linking (keep a browser-only copy)</button>
+                )}
+              </>
+            )}
+          </Menu>
+          <button type="button" onClick={() => fileRef.current?.click()}>Open</button>
+          <input
+            ref={fileRef} type="file" accept=".json,application/json" hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) p.onOpen(f);
+              e.target.value = '';
+            }}
+          />
+          <Menu
+            label={p.problems.length ? `Check (${p.problems.length})` : 'Check'}
+            className={p.problems.length ? 'has-problems' : undefined}
+            title="Problems: CAN IDs, power, overlaps" listClassName="problem-list"
+          >
+            {(close) => p.problems.length
+              ? p.problems.map((x, i) => (
+                <button key={i} type="button" role="menuitem" onClick={() => { close(); p.onPick(x.ids); }}>{x.message}</button>
+              ))
+              : <p className="problem-none">No problems found.</p>}
+          </Menu>
+          <button type="button" onClick={onShare} title="Copy a link that opens this version of the diagram">Share</button>
+          <ThemeButton className="theme-button" />
+          <a className="nav-button" href="gallery" title="Browse and download the device icons">Icons</a>
+          <button type="button" onClick={() => setAbout(true)}>About</button>
+          <Menu label="Export" className="primary">
+            {(close) => (
+              <>
+                {EXPORTS.map((x) => (
+                  <button
+                    key={x.id} type="button" role="menuitem"
+                    onClick={() => {
+                      close();
+                      p.onExport(x.id);
+                      track('export');
+                    }}
+                  >
+                    {x.label}
+                  </button>
+                ))}
+                <button
+                  type="button" role="menuitemcheckbox" aria-checked={p.titleBlock} className="menu-check"
+                  title="Title, team, revision and date under SVG and PNG exports" onClick={() => p.onTitleBlock(!p.titleBlock)}
+                >
+                  Title block
+                </button>
+              </>
+            )}
+          </Menu>
+        </div>
       </div>
       {share && (
         <div className="about-backdrop" onPointerDown={() => setShare(null)}>

@@ -4,8 +4,10 @@ import { cycleScenariosRouter } from "./routers/cycle-scenarios";
 import { designMatricesRouter } from "./routers/design-matrices";
 import { conceptsRouter } from "./routers/concepts";
 import { kickoffRouter } from "./routers/kickoff";
+import { simSetupsRouter } from "./routers/sim-setups";
 import { wiringRouter } from "./routers/wiring";
 import { cncRouter } from "../cnc/router";
+import { strategyRouter } from "../strategy/router";
 
 export const appRouter = router({
   game: gameRouter,
@@ -14,7 +16,9 @@ export const appRouter = router({
   concepts: conceptsRouter,
   kickoff: kickoffRouter,
   wiring: wiringRouter,
+  simSetups: simSetupsRouter,
   cnc: cncRouter,
+  strategy: strategyRouter,
 });
 
 export type AppRouter = typeof appRouter;

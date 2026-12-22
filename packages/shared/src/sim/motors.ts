@@ -12,6 +12,15 @@ export interface MotorSpec {
 export const MOTOR_SPECS: MotorSpec[] = [
   { id: "kraken-x60", label: "Kraken X60", freeSpeedRPM: 6000, stallTorqueNm: 7.09, stallCurrentA: 366, freeCurrentA: 2 },
   { id: "kraken-x60-foc", label: "Kraken X60 (FOC)", freeSpeedRPM: 5800, stallTorqueNm: 9.37, stallCurrentA: 483, freeCurrentA: 2 },
+  // The five rows below (X44, X44 FOC, Minion, NEO 2.0, Falcon FOC) are copied from WPILib's DCMotor.java (allwpilib main, org/wpilib/math/system/DCMotor.java,
+  // checked 2026-12-22): getKrakenX44, getKrakenX44Foc, getMinion, getNeo2, getFalcon500Foc. Fields are
+  // (12 V, stall torque N*m, stall current A, free current A, free speed RPM).
+  // The older X60 rows above use CTRE datasheet figures; WPILib's X60 numbers are a little higher (7.157 N*m, 374.4 A, 6065 RPM).
+  { id: "kraken-x44", label: "Kraken X44", freeSpeedRPM: 7758, stallTorqueNm: 4.113, stallCurrentA: 279.1, freeCurrentA: 2 },
+  { id: "kraken-x44-foc", label: "Kraken X44 (FOC)", freeSpeedRPM: 7368, stallTorqueNm: 5.011, stallCurrentA: 329.2, freeCurrentA: 2 },
+  { id: "minion", label: "Minion (CTRE)", freeSpeedRPM: 7704, stallTorqueNm: 3.173, stallCurrentA: 211.6, freeCurrentA: 2 },
+  { id: "neo-2", label: "NEO 2.0", freeSpeedRPM: 5676, stallTorqueNm: 3.75, stallCurrentA: 150, freeCurrentA: 1.8 },
+  { id: "falcon-500-foc", label: "Falcon 500 (FOC)", freeSpeedRPM: 6080, stallTorqueNm: 5.84, stallCurrentA: 304, freeCurrentA: 1.5 },
   { id: "falcon-500", label: "Falcon 500", freeSpeedRPM: 6380, stallTorqueNm: 4.69, stallCurrentA: 257, freeCurrentA: 1.5 },
   { id: "neo", label: "NEO", freeSpeedRPM: 5676, stallTorqueNm: 2.6, stallCurrentA: 105, freeCurrentA: 1.8 },
   { id: "neo-vortex", label: "NEO Vortex", freeSpeedRPM: 6784, stallTorqueNm: 3.6, stallCurrentA: 211, freeCurrentA: 3.6 },

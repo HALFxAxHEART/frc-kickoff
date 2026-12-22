@@ -1,0 +1,74 @@
+/* Theme corrections for the CNC pages (both themes).
+   Their own CSS uses light-on-dark text colors (made for the dark theme). This file only runs in light mode and
+   swaps those text colors for darker ones that read on a light page. 
+   Kept outside features/cnc so the CNC files stay as they are. The CNC pages load their CSS on demand (after this file), so every rule here starts with :root to win on specificity. */
+
+/* blue buttons that carry white text: the chart blue is too light for white text, so use the solid blue */
+:root a.button.primary,
+:root .lt-seg > button[aria-pressed="true"],
+:root .lt-seg > button[aria-checked="true"],
+:root .lt-lighten-btn,
+:root .lt-flip-n {
+  background: var(--solid-blue);
+  border-color: var(--solid-blue);
+}
+
+:root[data-theme="light"] {
+  --cnc-ink-pass: #0f6b36;
+  --cnc-ink-warn: #7a5200;
+  --cnc-ink-bad: #b42323;
+  --cnc-ink-info: #1d5fb8;
+}
+
+:root[data-theme="light"] .cnc-error,
+:root[data-theme="light"] .cnc-banner-cannot_machine .cnc-banner-icon,
+:root[data-theme="light"] .cnc-banner-cannot_machine .cnc-banner-word,
+:root[data-theme="light"] .cnc-banner-fail .cnc-banner-icon,
+:root[data-theme="light"] .cnc-banner-fail .cnc-banner-word,
+:root[data-theme="light"] .cnc-finding-error .cnc-finding-tag,
+:root[data-theme="light"] .cnc-chip-cannot_machine,
+:root[data-theme="light"] .lt-issue-error .lt-issue-tag,
+:root[data-theme="light"] .lt-text-issue-error,
+:root[data-theme="light"] .lt-delete:not(:disabled) {
+  color: var(--cnc-ink-bad);
+}
+
+:root[data-theme="light"] .cnc-ok,
+:root[data-theme="light"] .cnc-banner-pass .cnc-banner-icon,
+:root[data-theme="light"] .cnc-banner-pass .cnc-banner-word,
+:root[data-theme="light"] .cnc-chip-pass,
+:root[data-theme="light"] .lt-stat-big dd strong,
+:root[data-theme="light"] .lt-std {
+  color: var(--cnc-ink-pass);
+}
+
+:root[data-theme="light"] .cnc-banner-warnings .cnc-banner-icon,
+:root[data-theme="light"] .cnc-banner-warnings .cnc-banner-word,
+:root[data-theme="light"] .cnc-finding-warning .cnc-finding-tag,
+:root[data-theme="light"] .cnc-chip-warnings,
+:root[data-theme="light"] .lt-issue-warning .lt-issue-tag,
+:root[data-theme="light"] .lt-warn,
+:root[data-theme="light"] .lt-why {
+  color: var(--cnc-ink-warn);
+}
+
+:root[data-theme="light"] .cnc-finding-info .cnc-finding-tag,
+:root[data-theme="light"] .cnc-chip-keep {
+  color: var(--cnc-ink-info);
+}
+
+:root[data-theme="light"] .lt-issue-info .lt-issue-tag {
+  color: var(--text-secondary);
+}
+
+/* the tube end view has no background of its own: give it the same dark panel as the other tube drawings */
+:root[data-theme="light"] .lt-xsec {
+  background: #0b1013;
+  border-radius: 8px;
+  padding: 6px;
+}
+
+/* the zoom buttons float on the dark canvas with a dark fill: keep their text light in the light theme too */
+:root[data-theme="light"] .lt-zoom button {
+  color: #f4f7f9;
+}

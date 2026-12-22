@@ -143,8 +143,9 @@ export function DesignMatrixPage() {
         <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
       </div>
 
-      <div className="chart-wrap">
-        <table>
+      <p className="muted matrix-hint">Scroll the table sideways (the concept names stay put) to see every criterion.</p>
+      <div className="chart-wrap matrix-scroll">
+        <table className="matrix-table">
           <thead>
             <tr>
               <th>Concept</th>

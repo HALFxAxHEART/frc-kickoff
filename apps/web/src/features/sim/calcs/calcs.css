@@ -1,0 +1,61 @@
+/* New calculator tabs. Only uses the shared CSS variables (dark and light values already exist). */
+.calc-hint { font-size: 0.74rem; color: var(--text-muted); margin-top: 3px; }
+.calc-stat { margin-bottom: 10px; }
+.calc-stat-label { font-size: 0.78rem; }
+.calc-stat-value { font-size: 1.2rem; font-weight: 600; overflow-wrap: anywhere; }
+.calc-stat-sub { font-size: 0.74rem; }
+.calc-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 4px 16px; }
+.calc-notice { border-radius: 8px; padding: 8px 12px; margin: 8px 0; font-size: 0.88rem; border: 1px solid var(--border); border-left-width: 4px; background: var(--surface); }
+.calc-notice.good { border-left-color: var(--status-good); }
+.calc-notice.warn { border-left-color: var(--status-warning); }
+.calc-notice.bad { border-left-color: var(--status-critical); }
+.calc-notice.info { border-left-color: var(--series-1); }
+.calc-assume { font-size: 0.8rem; color: var(--text-secondary); margin-top: 12px; }
+.calc-assume ul { margin: 4px 0 0; padding-left: 18px; }
+.calc-assume li { margin-bottom: 2px; }
+.calc-table-wrap { overflow-x: auto; }
+.calc-table input, .calc-table select { min-width: 70px; }
+.calc-table td:first-child input { min-width: 200px; }
+.calc-svg { width: 100%; height: auto; display: block; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.calc-svg text { fill: var(--text-muted); font-size: 9px; }
+.calc-svg .ax { stroke: var(--baseline); stroke-width: 1; }
+.calc-svg .grid { stroke: var(--gridline); stroke-width: 1; }
+.calc-svg .arc { fill: none; stroke: var(--series-1); stroke-width: 2.5; }
+.calc-svg .arc.miss { stroke: var(--status-critical); }
+.calc-svg .target { stroke: var(--series-2); stroke-width: 4; stroke-linecap: round; }
+.calc-svg .cg { fill: var(--series-2); stroke: var(--text-primary); stroke-width: 1.5; }
+.calc-svg .mass { fill: var(--series-1); fill-opacity: 0.35; stroke: var(--series-1); }
+.calc-svg .base { fill: var(--gridline); fill-opacity: 0.6; stroke: var(--text-muted); stroke-dasharray: 4 3; }
+.calc-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.calc-meter { height: 10px; border-radius: 999px; background: var(--gridline); overflow: hidden; margin: 4px 0 10px; }
+.calc-meter > div { height: 100%; background: var(--series-1); }
+.calc-meter > div.bad { background: var(--status-critical); }
+.calc-meter > div.warn { background: var(--status-warning); }
+.calc-linkrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+/* Row tables (battery budget, weight) turn into one small card per row on a phone. */
+@media (max-width: 700px) {
+  .calc-table.stack thead { display: none; }
+  .calc-table.stack, .calc-table.stack tbody { display: block; }
+  .calc-table.stack tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 12px 0; border-bottom: 1px solid var(--gridline); }
+  .calc-table.stack td { display: block; border: none; padding: 0; min-width: 0; }
+  .calc-table.stack td::before { content: attr(data-label); display: block; font-size: 0.72rem; color: var(--text-muted); margin-bottom: 2px; }
+  .calc-table.stack td:first-child, .calc-table.stack td.span-2 { grid-column: 1 / -1; }
+  .calc-table.stack td.no-label::before { content: none; }
+  .calc-table.stack input, .calc-table.stack select { min-width: 0; width: 100%; }
+  .calc-table.stack td:first-child input { min-width: 0; }
+}
+
+/* Weight & CG on a phone: Result first, then limits, then compact rows (name on one line, four small inputs under it). */
+@media (max-width: 700px) {
+  .calc-weight { display: flex; flex-direction: column; }
+  .calc-weight > .lede { order: -3; }
+  .calc-weight > .w-summary { order: -2; }
+  .calc-weight .w-summary .w-result { order: -1; }
+  .calc-weight > .card { order: -1; }
+  .calc-table.stack4 tr { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 8px; padding: 8px 0; position: relative; }
+  .calc-table.stack4 td:first-child { grid-column: 1 / 4; }
+  .calc-table.stack4 td.row-remove { grid-column: 4; grid-row: 1; align-self: end; }
+  .calc-table.stack4 td.row-remove button { width: 100%; padding: 7px 0; }
+  .calc-table.stack4 td::before { font-size: 0.66rem; }
+  .calc-table.stack4 td input { padding: 5px 6px; }
+}
