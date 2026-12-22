@@ -56,7 +56,8 @@ export function SetupBar({ tool }: { tool: SetupTool }) {
       { replace: true },
     );
     appliedFor.current = null;
-    if (!id) replace({});
+    // back to the working copy (for tools kept in the browser, the unsaved one that was there before)
+    if (!id) replace(urlSync ? {} : (loadDraft(tool, null) ?? {}));
   }
 
   // Tools too big for the address bar keep unsaved work in this browser. Declared before the loader below on purpose:
