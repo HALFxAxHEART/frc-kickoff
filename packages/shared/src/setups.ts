@@ -21,6 +21,7 @@ export const SETUP_TOOLS = [
   "weight",
   // Their own pages (not Simulate tabs):
   "elevator",
+  "armcalc",
 ] as const;
 export type SetupTool = (typeof SETUP_TOOLS)[number];
 
@@ -69,6 +70,7 @@ export const setupDataSchema = z.discriminatedUnion("tool", [
   toolSchema("power"),
   toolSchema("weight"),
   toolSchema("elevator"),
+  toolSchema("armcalc"),
 ]) satisfies z.ZodType<SetupData>;
 
 export const setupNameSchema = z.string().trim().min(1).max(80);

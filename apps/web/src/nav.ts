@@ -77,6 +77,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Calculators",
     items: [
       { to: "/elevator", label: "Elevator calculator", emoji: "🛗", desc: "Time to full height, holding current, safety margin, belt tension, code starting values and the best ratio." },
+      { to: "/arm", label: "Arm calculator", emoji: "🦾", desc: "Gravity torque through the swing, move time, holding current, tip speed and counterbalance." },
       { to: "/simulate", label: "All other calculators", emoji: "🧮", desc: "4-bar, slapdown, climber stages, drivetrain, shot trajectory, pneumatics, belts, battery, weight." },
     ],
   },
