@@ -189,7 +189,7 @@ function Sketcher() {
         <div className="sk-bar">
           <span className="label">Or start from</span>
           {TEMPLATES.map((t) => (
-            <button key={t.id} onClick={() => { edit((c) => t.build(c)); setPoseId("score"); }}>
+            <button key={t.id} onClick={() => { edit((c) => t.build(c)); setPoseId("stow"); }}>
               {t.label}
             </button>
           ))}
@@ -277,10 +277,13 @@ function Sketcher() {
                 <NumField label="Drivebase weight (lb)" value={concept.frame.weightLb} onChange={(v) => patchFrame({ weightLb: v })} step={1} min={0} max={150} />
               </div>
               <h3>Rule limits</h3>
-              <Notice tone="warn">Placeholders from past seasons. Set them from the 2027 manual after kickoff.</Notice>
+              <Notice tone="warn">
+                {limits.maxHeightIn === DEFAULT_LIMITS.maxHeightIn && limits.maxExtensionIn === DEFAULT_LIMITS.maxExtensionIn && limits.weightLb === DEFAULT_LIMITS.weightLb
+                  ? "2026 limits shown. Set these from the 2027 manual on Jan 9."
+                  : "These limits were changed from the 2026 ones. Check them against the 2027 manual (out Jan 9)."}
+              </Notice>
               <div className="calc-linkrow" style={{ marginBottom: 10 }}>
-                <button onClick={() => setLimits({ maxHeightIn: 30, maxExtensionIn: 12, weightLb: 115 })}>Use 2026: 30 high, 12 out</button>
-                <button onClick={() => setLimits({ maxHeightIn: 78, maxExtensionIn: 18, weightLb: 115 })}>Use 2025-style: 78 high, 18 out</button>
+                <button onClick={() => setLimits(DEFAULT_LIMITS)}>Use 2026: 30 high, 12 out</button>
               </div>
               <div className="field-row">
                 <NumField label="Max height (in)" value={limits.maxHeightIn} onChange={(v) => setLimits({ ...limits, maxHeightIn: v })} step={1} min={10} max={120} />

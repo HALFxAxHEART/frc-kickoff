@@ -125,3 +125,12 @@ describe("export", () => {
     expect(layerName("Arm #2 (left)")).toBe("ARM_2_LEFT");
   });
 });
+
+describe("templates out of the box", () => {
+  test("every template breaks no 2026 rule line in its starting pose", () => {
+    for (const t of TEMPLATES) {
+      const c = t.build(newConcept("c1", "A"));
+      expect({ id: t.id, problems: checkPose(c, DEFAULT_LIMITS, c.poses[0]!, true).problems }).toEqual({ id: t.id, problems: [] });
+    }
+  });
+});

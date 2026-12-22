@@ -200,7 +200,7 @@ export function TestLog({
                       </td>
                       <td>{s.notes}</td>
                       <td>
-                        <button aria-label={`Delete shot ${i + 1}`} onClick={() => onChange(shots.filter((_, j) => j !== i))}>
+                        <button aria-label={`Delete shot ${i + 1}`} onClick={() => { if (window.confirm(`Delete shot ${i + 1} from the log?`)) onChange(shots.filter((_, j) => j !== i)); }}>
                           ✕
                         </button>
                       </td>

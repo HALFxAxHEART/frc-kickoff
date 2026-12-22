@@ -440,7 +440,7 @@ export const TEMPLATES: { id: string; label: string; build: (c: Concept) => Conc
     label: "Shooter + intake + hopper",
     build: (c) => ({
       ...c,
-      blocks: [newBlock("box", "b1", { name: "Hopper", x: 3, y: 4, w: 14, h: 10 }), newBlock("shooter", "s1", { x: -7, y: 17 }), newBlock("intake", "i1")],
+      blocks: [newBlock("box", "b1", { name: "Hopper", x: 3, y: 4, w: 14, h: 10 }), newBlock("shooter", "s1", { x: -6, y: 17 }), newBlock("intake", "i1")],
       poses: [
         { id: "stow", name: "Stow", values: { i1: 0, s1: 70 } },
         { id: "intake", name: "Intake", values: { i1: 1, s1: 70 } },
