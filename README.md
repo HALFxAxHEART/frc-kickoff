@@ -14,6 +14,8 @@ No login — single shared workspace.
 - **Navigation.** One config file, `apps/web/src/nav.ts`, feeds the desktop dropdowns, the phone drawer and the home page tiles.
   To add a page: add an entry to a group in `nav.ts` and a `<Route>` in `App.tsx`. The Team Hub group shows only when
   `VITE_HUB_URL` is set at build time (set it as a build-time variable in Coolify; the Dockerfile passes it through).
+- **Mentor preview.** `/preview/...` pages stay locked unless the server has `PREVIEW_PIECE` (JSON) and `PREVIEW_CODE` (6+ characters, separate from
+  `TEAM_EDIT_CODE`) and the visitor types it. Set both as runtime variables on the server; never commit the values.
 - **Season calendar.** `packages/shared/src/season/2027.ts` holds the public dates (kickoff, weeks, milestones,
   events). It is a copy of the team's planning files; change it there when the plan changes. Meeting times, places and
   day-by-day plans belong in `season/2027-private.ts`, which is committed empty because this repository is public.

@@ -25,8 +25,15 @@ export const SETUP_TOOLS = [
   "intakecalc",
   "shooterlab",
   "sketch",
+  // Mentor preview pages: the server only shows these to a caller with the preview code (PRIVATE_SETUP_TOOLS).
+  "previewintake",
+  "previewstraight",
 ] as const;
 export type SetupTool = (typeof SETUP_TOOLS)[number];
+
+/** Setups of these tools are never listed, read or changed without the mentor preview code. */
+export const PRIVATE_SETUP_TOOLS: readonly SetupTool[] = ["previewintake", "previewstraight"];
+export const isPrivateSetupTool = (tool: string): boolean => (PRIVATE_SETUP_TOOLS as readonly string[]).includes(tool);
 
 export type SetupValue = string | number | boolean | null | SetupValue[] | { [key: string]: SetupValue };
 export type SetupParams = Record<string, SetupValue>;
@@ -77,6 +84,8 @@ export const setupDataSchema = z.discriminatedUnion("tool", [
   toolSchema("intakecalc"),
   toolSchema("shooterlab"),
   toolSchema("sketch"),
+  toolSchema("previewintake"),
+  toolSchema("previewstraight"),
 ]) satisfies z.ZodType<SetupData>;
 
 export const setupNameSchema = z.string().trim().min(1).max(80);

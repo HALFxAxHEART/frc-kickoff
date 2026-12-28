@@ -20,10 +20,13 @@ import { IntakeCanvas } from "../features/intake-lab/IntakeCanvas";
 import { IntakeMath } from "../features/intake-lab/IntakeMath";
 import { ArmPanel } from "../features/intake-lab/ArmPanel";
 import { Num } from "../features/intake-lab/Num";
+import { usePreviewAccess } from "../features/preview/access";
 import {
   activePiece,
   defaultLabState,
   loadLabState,
+  PREVIEW_PIECE_ID,
+  previewGamePiece,
   N_TO_LBF,
   nextBarId,
   NPM_TO_LB_PER_IN,
@@ -79,11 +82,15 @@ export function IntakeLabPage() {
 
   useEffect(() => saveLabState(state), [state]);
 
-  const config = useMemo(() => toConfig(state), [state]);
+  // The preview ball is offered only while the mentor preview is unlocked. It is never saved: only its neutral id is.
+  const preview = usePreviewAccess().piece;
+  const extra = useMemo(() => (preview ? [previewGamePiece(preview)] : []), [preview]);
+  const config = useMemo(() => toConfig(state, extra), [state, extra]);
   const deferredConfig = useDeferredValue(config);
   const analysis = useMemo(() => analyzeIntake(config), [config]);
   const sim = useMemo(() => simulateIntake(deferredConfig), [deferredConfig]);
-  const piece = activePiece(state);
+  const piece = activePiece(state, extra);
+  const isPreviewPiece = piece.id === PREVIEW_PIECE_ID;
   const outcome = outcomeText(sim.outcome);
   const armAnalysis = useMemo(
     () => analyzeArm(state.linkage, state.armDrive, state.bars, state.bumper, state.surfaces),
@@ -134,7 +141,7 @@ export function IntakeLabPage() {
   const update = (patch: Partial<LabState>) => setState((s) => ({ ...s, ...patch }));
   const updateBar = (id: string, patch: Partial<IntakeBar>) => setState((s) => ({ ...s, bars: s.bars.map((b) => (b.id === id ? { ...b, ...patch } : b)) }));
   const updatePiece = (patch: Partial<GamePieceSpec>) =>
-    setState((s) => ({ ...s, pieces: s.pieces.map((p) => (p.id === s.pieceId ? { ...p, ...patch } : p)) }));
+    setState((s) => ({ ...s, pieces: s.pieces.map((p) => (p.id === piece.id ? { ...p, ...patch } : p)) }));
   const updateLinkage = (patch: Partial<IntakeLinkage>) => setState((s) => ({ ...s, linkage: { ...s.linkage, ...patch } }));
   const updateArmDrive = (patch: Partial<IntakeArmDrive>) => setState((s) => ({ ...s, armDrive: { ...s.armDrive, ...patch } }));
   const updateSurface = (id: RollerSurfaceId, patch: Partial<RollerSurfaceSpec>) =>
@@ -159,7 +166,7 @@ export function IntakeLabPage() {
   function removePiece() {
     setState((s) => {
       if (s.pieces.length <= 1) return s;
-      const pieces = s.pieces.filter((p) => p.id !== s.pieceId);
+      const pieces = s.pieces.filter((p) => p.id !== piece.id);
       return { ...s, pieces, pieceId: pieces[0]?.id ?? s.pieceId };
     });
   }
@@ -199,7 +206,7 @@ export function IntakeLabPage() {
             <button className={mode === "arm" ? "active" : ""} onClick={() => setMode("arm")}>
               Deploy / stow (arm)
             </button>
-            {mode === "pickup" && piece.shape === "tube" && (piece.lengthIn ?? 0) > piece.diameterIn && (
+            {mode === "pickup" && piece.shape !== "ball" && (piece.lengthIn ?? 0) > piece.diameterIn && (
               <select
                 value={state.orientation}
                 onChange={(e) => update({ orientation: e.target.value === "end-on" ? "end-on" : e.target.value === "standing" ? "standing" : "sideways" })}
@@ -430,21 +437,27 @@ export function IntakeLabPage() {
             <h2>Game piece</h2>
             <div className="il-buttons">
               <button onClick={addPiece}>+ Add piece</button>
-              <button className="danger" onClick={removePiece} disabled={state.pieces.length <= 1}>
+              <button className="danger" onClick={removePiece} disabled={state.pieces.length <= 1 || isPreviewPiece}>
                 Delete
               </button>
             </div>
           </div>
           <div className="field">
             <label>Piece to test</label>
-            <select value={state.pieceId} onChange={(e) => update({ pieceId: e.target.value })}>
-              {state.pieces.map((p) => (
+            <select value={piece.id} onChange={(e) => update({ pieceId: e.target.value })}>
+              {[...state.pieces, ...extra].map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name} ({p.diameterIn} in)
                 </option>
               ))}
             </select>
           </div>
+          {isPreviewPiece && (
+            <p className="muted">
+              This preview piece is fixed here. Change its friction and stiffness estimates in the <Link to="/preview/intake">intake preview</Link>.
+            </p>
+          )}
+          <fieldset className="pv-plain" disabled={isPreviewPiece}>
           <div className="field-row">
             <div className="field">
               <label>Name</label>
@@ -465,6 +478,7 @@ export function IntakeLabPage() {
               <select value={piece.shape} onChange={(e) => updatePiece({ shape: e.target.value === "tube" ? "tube" : "ball" })}>
                 <option value="tube">Tube / pipe (like coral)</option>
                 <option value="ball">Ball</option>
+                {piece.shape === "ellipsoid" && <option value="ellipsoid">Long ball</option>}
               </select>
             </div>
             <div className="field">
@@ -491,6 +505,7 @@ export function IntakeLabPage() {
               <Num value={piece.carpetMu} onChange={(v) => updatePiece({ carpetMu: Math.max(0, v) })} min={0} step={0.05} />
             </div>
           </div>
+          </fieldset>
           <p className="muted">
             Coral (2025): 4.5 in across, 11-7/8 in long, 1.1–1.8 lb. Cargo (2022): a 9.5 in ball. Add your own for any game.
           </p>

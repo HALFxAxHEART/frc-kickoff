@@ -8,8 +8,10 @@ export interface Context {
   ip: string;
   /** The x-team-code header, for the few actions that need the team code (strategy photos). Tests may leave it out. */
   teamCode?: string | null;
+  /** The x-preview-code header, for the mentor preview. */
+  previewCode?: string | null;
 }
 
 export function createContext({ req, resHeaders }: FetchCreateContextFnOptions, socketIp: string | null = null): Context {
-  return { resHeaders, ip: clientIp(req.headers.get("x-forwarded-for"), socketIp, env.CNC_PROXY_HOPS), teamCode: req.headers.get("x-team-code") };
+  return { resHeaders, ip: clientIp(req.headers.get("x-forwarded-for"), socketIp, env.CNC_PROXY_HOPS), teamCode: req.headers.get("x-team-code"), previewCode: req.headers.get("x-preview-code") };
 }

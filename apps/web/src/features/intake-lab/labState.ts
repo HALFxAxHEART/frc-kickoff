@@ -10,6 +10,7 @@ import {
   type PieceOrientation,
   type RollerSurfaceSpec,
 } from "@frckickoff/shared";
+import type { PreviewPiece } from "../preview/access";
 
 /** Everything the Intake Lab remembers between visits (saved in this browser only). */
 export interface LabState {
@@ -198,13 +199,31 @@ export function saveLabState(state: LabState): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
-export function activePiece(state: LabState): GamePieceSpec {
-  return state.pieces.find((p) => p.id === state.pieceId) ?? state.pieces[0] ?? GAME_PIECE_PRESETS[0]!;
+/** A saved lab may point at this id; while the preview is locked it simply falls back to the first piece. */
+export const PREVIEW_PIECE_ID = "preview-ball";
+
+/** The mentor preview ball as an Intake Lab piece. Built only from what the server sends after unlocking; never saved. */
+export function previewGamePiece(ball: PreviewPiece): GamePieceSpec {
+  return {
+    id: PREVIEW_PIECE_ID,
+    name: ball.name,
+    diameterIn: ball.halfWidthIn * 2,
+    lengthIn: ball.halfLengthIn * 2,
+    weightLb: ball.weightLb,
+    shape: "ellipsoid",
+    stiffnessNPerM: ball.stiffnessNPerM,
+    carpetMu: ball.carpetMu,
+  };
 }
 
-export function toConfig(state: LabState): IntakeLabConfig {
+/** `extra` = pieces offered on top of the saved ones (the mentor preview). */
+export function activePiece(state: LabState, extra: GamePieceSpec[] = []): GamePieceSpec {
+  return [...state.pieces, ...extra].find((p) => p.id === state.pieceId) ?? state.pieces[0] ?? GAME_PIECE_PRESETS[0]!;
+}
+
+export function toConfig(state: LabState, extra: GamePieceSpec[] = []): IntakeLabConfig {
   return {
-    piece: activePiece(state),
+    piece: activePiece(state, extra),
     pieceStartXIn: state.pieceStartXIn,
     bars: state.bars,
     driveSpeedFtPerSec: state.driveSpeedFtPerSec,

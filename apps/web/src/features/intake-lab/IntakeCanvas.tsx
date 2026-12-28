@@ -132,12 +132,12 @@ export function IntakeCanvas({ config, analysis, frames, frameIndex, focusBarId,
     const th = (focusAnalysis.firstTouchAngleDeg * Math.PI) / 180;
     const grabs = focusAnalysis.firstTouchAngleDeg >= focusAnalysis.minGrabAngleDeg;
     const arcR = Math.min(Math.max(R * 0.9, 1), 2.2);
-    let ghost: ReactNode;
-    let touchX: number;
-    let touchY: number;
+    let ghost: ReactNode = null;
+    let touchX = 0;
+    let touchY = 0;
     // θ is measured at this point, from level, up to the line toward the bar's center
-    let arcCx: number;
-    let arcCy: number;
+    let arcCx = 0;
+    let arcCy = 0;
     if (analysis.shape.kind === "circle") {
       // where the piece is, rolling on the carpet, at the moment it first touches this bar
       const reach = rp + R;
@@ -153,7 +153,7 @@ export function IntakeCanvas({ config, analysis, frames, frameIndex, focusBarId,
           <line x1={cx} y1={-rp} x2={focus.xIn} y2={-focus.yIn} className="il-dash" />
         </>
       );
-    } else {
+    } else if (analysis.shape.kind === "box") {
       // a box: the bar meets its top front corner (or its flat end face when θ = 0)
       const H = analysis.pieceHeightIn;
       const W = analysis.shape.hx * 2;
@@ -169,7 +169,8 @@ export function IntakeCanvas({ config, analysis, frames, frameIndex, focusBarId,
         </>
       );
     }
-    construction = (
+    // no construction drawing for a long ball: its first-touch angle is found numerically
+    construction = analysis.shape.kind === "ellipse" ? null : (
       <g className="il-construction">
         {ghost}
         {th > 0.01 && (
@@ -421,6 +422,17 @@ function PieceGlyph({ shape, x, y, angle, start = false, onPointerDown }: { shap
     );
   }
   const { hx, hy } = shape;
+  if (shape.kind === "ellipse") {
+    if (start) return <ellipse cx={x} cy={-y} rx={hx} ry={hy} className="il-start" onPointerDown={onPointerDown} />;
+    const alongLong = hx >= hy;
+    return (
+      <g transform={rot}>
+        <ellipse cx={x} cy={-y} rx={hx} ry={hy} className="il-piece" />
+        <ellipse cx={x} cy={-y} rx={hx * 0.8} ry={hy * 0.8} className="il-piece-inner" />
+        <line x1={x} y1={-y} x2={alongLong ? x + hx * 0.8 : x} y2={alongLong ? -y : -y - hy * 0.8} className="il-piece-mark" />
+      </g>
+    );
+  }
   if (start) return <rect x={x - hx} y={-y - hy} width={hx * 2} height={hy * 2} rx={0.15} className="il-start" onPointerDown={onPointerDown} />;
   // the tube's wall lines run along its long side
   const alongX = hx >= hy;

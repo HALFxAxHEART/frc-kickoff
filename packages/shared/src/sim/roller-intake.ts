@@ -1,3 +1,4 @@
+import { ellipseBoxContact, ellipseCircleContact, ellipseSupport, shellInertiaPerMass, type Ellipse } from "./ellipse";
 import { getMotor, freeSpeedRadPerSec } from "./motors";
 import { INCH_TO_M, LB_TO_KG } from "./units";
 
@@ -60,25 +61,28 @@ export interface GamePieceSpec {
   name: string;
   diameterIn: number;
   weightLb: number;
-  /** "tube" (mass at the outside, I = m r^2) or "ball" (hollow ball, I = 2/3 m r^2) */
-  shape: "tube" | "ball";
+  /** "tube" (mass at the outside, I = m r^2), "ball" (hollow ball, I = 2/3 m r^2) or "ellipsoid" (hollow, longer than it is wide) */
+  shape: "tube" | "ball" | "ellipsoid";
   /** How hard the piece itself is, N/m. PVC coral is very stiff; a foam ball is soft. */
   stiffnessNPerM: number;
   /** Friction of the piece sliding on carpet */
   carpetMu: number;
-  /** Tubes only: how long the tube is (coral: 11-7/8 in). Used when it points at the robot or stands up. */
+  /** Tubes and ellipsoids: how long the piece is. Tubes (coral: 11-7/8 in). Used when it points at the robot or stands up. */
   lengthIn?: number;
 }
 
 /** Which way a tube lies on the carpet, as seen from the side of the robot. */
 export type PieceOrientation = "sideways" | "end-on" | "standing";
 
-/** The piece as the simulator sees it from the side: a circle, or a box (half-width hx along x, half-height hy). */
-export type PieceShape = { kind: "circle"; r: number } | { kind: "box"; hx: number; hy: number };
+/** The piece as the simulator sees it from the side: a circle, a box or an ellipse (half-width hx along x, half-height hy). */
+export type PieceShape = { kind: "circle"; r: number } | { kind: "box"; hx: number; hy: number } | { kind: "ellipse"; hx: number; hy: number };
 
 export function pieceShapeIn(piece: GamePieceSpec, orientation: PieceOrientation = "sideways"): PieceShape {
   const r = piece.diameterIn / 2;
   const len = piece.lengthIn ?? 0;
+  if (piece.shape === "ellipsoid" && orientation !== "sideways" && len > piece.diameterIn) {
+    return orientation === "end-on" ? { kind: "ellipse", hx: len / 2, hy: r } : { kind: "ellipse", hx: r, hy: len / 2 };
+  }
   if (piece.shape !== "tube" || orientation === "sideways" || len <= piece.diameterIn) return { kind: "circle", r };
   return orientation === "end-on" ? { kind: "box", hx: len / 2, hy: r } : { kind: "box", hx: r, hy: len / 2 };
 }
@@ -160,6 +164,21 @@ export interface IntakeAnalysis {
   gaps: { fromId: string; toId: string; gapIn: number; squishIn: number }[];
 }
 
+/** Slides an ellipse resting on the carpet in from the front until it first meets the bar, and returns the contact angle. */
+export function ellipseFirstTouchDeg(hx: number, hy: number, barX: number, barY: number, barR: number): number | null {
+  const at = (cx: number) => ellipseCircleContact({ cx, cy: hy, angle: 0, a: hx, b: hy }, barX, barY, barR);
+  if (!at(barX)) return null;
+  let lo = barX; // touching
+  let hi = barX + hx + barR + 1; // clear
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (at(mid)) lo = mid;
+    else hi = mid;
+  }
+  const hit = at(lo)!;
+  return (Math.atan2(-hit.ny, hit.nx) * 180) / Math.PI;
+}
+
 export function analyzeIntake(cfg: IntakeLabConfig): IntakeAnalysis {
   const motor = getMotor(cfg.rollerMotorId);
   const rp = cfg.piece.diameterIn / 2;
@@ -175,6 +194,8 @@ export function analyzeIntake(cfg: IntakeLabConfig): IntakeAnalysis {
       const reach = rp + radiusIn;
       const dy = bar.yIn - rp;
       firstTouchAngleDeg = Math.abs(dy) < reach ? (Math.asin(dy / reach) * 180) / Math.PI : null;
+    } else if (shape.kind === "ellipse") {
+      firstTouchAngleDeg = ellipseFirstTouchDeg(shape.hx, shape.hy, bar.xIn, bar.yIn, radiusIn);
     } else {
       // a box sliding in: the bar meets its top front corner (or its flat end face if the bar is lower than the top)
       const above = bar.yIn - pieceHeightIn;
@@ -258,13 +279,17 @@ export function simulateIntake(cfg: IntakeLabConfig): IntakeSimResult {
   const motor = getMotor(cfg.rollerMotorId);
   const shapeIn = pieceShapeIn(cfg.piece, cfg.orientation);
   const shape: PieceShape =
-    shapeIn.kind === "circle" ? { kind: "circle", r: shapeIn.r * INCH_TO_M } : { kind: "box", hx: shapeIn.hx * INCH_TO_M, hy: shapeIn.hy * INCH_TO_M };
+    shapeIn.kind === "circle" ? { kind: "circle", r: shapeIn.r * INCH_TO_M } : { kind: shapeIn.kind, hx: shapeIn.hx * INCH_TO_M, hy: shapeIn.hy * INCH_TO_M };
   const rp = (cfg.piece.diameterIn / 2) * INCH_TO_M;
   /** half-height of the piece as it sits on the carpet */
   const restHalfHeight = shape.kind === "circle" ? shape.r : shape.hy;
   const m = Math.max(cfg.piece.weightLb * LB_TO_KG, 0.01);
   let I: number;
-  if (shape.kind === "circle") I = cfg.piece.shape === "tube" ? m * rp * rp : (2 / 3) * m * rp * rp;
+  if (cfg.piece.shape === "ellipsoid") {
+    // round side view = spinning about the long axis; otherwise tumbling end over end
+    const shell = shellInertiaPerMass(((cfg.piece.lengthIn ?? cfg.piece.diameterIn) * INCH_TO_M) / 2, rp);
+    I = m * (shape.kind === "circle" ? shell.long : shell.across);
+  } else if (shape.kind === "circle") I = cfg.piece.shape === "tube" ? m * rp * rp : (2 / 3) * m * rp * rp;
   else {
     // a thin-walled tube tumbling end over end: m (r^2 / 2 + L^2 / 12)
     const len = (cfg.piece.lengthIn ?? cfg.piece.diameterIn) * INCH_TO_M;
@@ -371,15 +396,23 @@ export function simulateIntake(cfg: IntakeLabConfig): IntakeSimResult {
           ]
         : [];
 
+    const ell: Ellipse | null = shape.kind === "ellipse" ? { cx: x, cy: y, angle, a: shape.hx, b: shape.hy } : null;
+
     // carpet
-    if (shape.kind === "circle") {
+    if (ell) {
+      const low = ellipseSupport(ell, 0, -1);
+      if (low.y < 0) contact("floor", low.x, low.y, 0, 1, -low.y, kFloor, cfg.piece.carpetMu, vFloor, 0);
+    } else if (shape.kind === "circle") {
       if (y < shape.r) contact("floor", x, y - shape.r, 0, 1, shape.r - y, kFloor, cfg.piece.carpetMu, vFloor, 0);
     } else {
       for (const p of corners) if (p.y < 0) contact("floor", p.x, p.y, 0, 1, -p.y, kFloor, cfg.piece.carpetMu, vFloor, 0);
     }
 
     // bumper (axis-aligned box, fixed to the robot)
-    if (shape.kind === "circle") {
+    if (ell) {
+      const hit = ellipseBoxContact(ell, bumper);
+      if (hit) contact("bumper", hit.px, hit.py, hit.nx, hit.ny, hit.depth, kBumper, 0.4, 0, 0);
+    } else if (shape.kind === "circle") {
       const qx = Math.min(Math.max(x, bumper.x0), bumper.x1);
       const qy = Math.min(Math.max(y, bumper.y0), bumper.y1);
       const dx = x - qx;
@@ -425,7 +458,11 @@ export function simulateIntake(cfg: IntakeLabConfig): IntakeSimResult {
       let nx: number;
       let ny: number;
       let depth: number;
-      if (shape.kind === "circle") {
+      if (ell) {
+        const hit = ellipseCircleContact(ell, b.x, b.y, b.r);
+        if (!hit) continue;
+        ({ px: qx, py: qy, nx, ny, depth } = hit);
+      } else if (shape.kind === "circle") {
         const dx = x - b.x;
         const dy = y - b.y;
         const d = Math.hypot(dx, dy);

@@ -97,8 +97,18 @@ ${a.surface.label}: μ ≈ ${f2(mu)}   →   θ must be more than atan(1 ÷ ${f2
           front roller.
         </p>
       )}
+      {analysis.shape.kind === "ellipse" && (
+        <p className="il-callout">
+          This piece is long, so from this side it is an ellipse. The simulator finds the first touch by sliding it in until it meets the roller; the
+          round-piece formulas below do not apply to it.
+        </p>
+      )}
       <pre className="il-formula">
-        {th === null
+        {analysis.shape.kind === "ellipse"
+          ? th === null
+            ? `${bar.id} never touches this piece while it rests on the carpet.`
+            : `first touch angle θ = ${f1(th)}°   (needs at least ${f1(a.minGrabAngleDeg)}° to grab)`
+          : th === null
           ? `${bar.id} never touches a ${f2(analysis.pieceHeightIn)} in tall piece sliding along the carpet (it's too high). It can still help once the piece is lifted.`
           : analysis.shape.kind === "circle"
             ? `first touch, piece on the carpet:  sin θ = (bar height − piece radius) ÷ (piece radius + bar radius)
