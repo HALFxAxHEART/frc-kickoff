@@ -1,4 +1,6 @@
-import { ellipseBoxContact, ellipseCircleContact, ellipseSupport, shellInertiaPerMass, type Ellipse } from "./ellipse";
+import { ellipseBoxContact, ellipseCircleContact, ellipseSupport, shellInertiaPerMass, type Ellipse, type EllipseContact } from "./ellipse";
+import { lieOf, pieceLies, type GamePiece, type PieceLie } from "./game-pieces";
+import { boxOutline, outlineBoxContacts, outlineCircleContact, outlineExtent, outlineInertia, outlineRadius, type Outline } from "./outline";
 import { getMotor, freeSpeedRadPerSec } from "./motors";
 import { INCH_TO_M, LB_TO_KG } from "./units";
 
@@ -93,6 +95,99 @@ export const GAME_PIECE_PRESETS: GamePieceSpec[] = [
   { id: "football", name: "Football (practice piece)", diameterIn: 7.52, lengthIn: 11.42, weightLb: 1, shape: "ellipsoid", stiffnessNPerM: 20000, carpetMu: 0.7 },
 ];
 
+/** The ways a piece can lie in this lab: the shared ones, plus a football balanced on its nose (old saves use it). */
+export function rollerLies(piece: GamePiece): PieceLie[] {
+  const all = pieceLies(piece);
+  if (piece.kind !== "football" || piece.lengthIn <= piece.widthIn) return all;
+  const nose = lieOf(piece, "nose");
+  const L = piece.lengthIn / 2;
+  const W = piece.widthIn / 2;
+  return [...all, { id: "standing", label: "Standing on its nose", side: { kind: "ellipse", a: W, b: L }, top: nose.top, roundSide: false, roundTop: true }];
+}
+
+export const rollerLie = (piece: GamePiece, id: string | undefined): PieceLie => {
+  const all = rollerLies(piece);
+  return all.find((q) => q.id === id) ?? all[0]!;
+};
+
+/** Everything the lab needs to know about the piece as it lies. Inches, except the inertia. */
+export interface LabPiece {
+  /** side view: x = travel, y = up, centred on the piece's middle */
+  outline: Outline;
+  /** a circle from the side */
+  round: boolean;
+  halfWidthIn: number;
+  halfHeightIn: number;
+  /** the smaller side view size: what a pinch between two rollers squeezes */
+  sizeIn: number;
+  weightLb: number;
+  stiffnessNPerM: number;
+  carpetMu: number;
+  /** moment of inertia per kg of piece, m^2 */
+  inertiaPerMassM2: number;
+}
+
+const isCircle = (o: Outline): boolean => o.kind === "ellipse" && Math.abs(o.a - o.b) < 1e-9;
+
+function gameInertia(piece: GamePiece, lieId: string, side: Outline): number {
+  const R = (piece.widthIn / 2) * INCH_TO_M;
+  const L = piece.lengthIn * INCH_TO_M;
+  const hole = (piece.holeIn / 2) * INCH_TO_M;
+  switch (piece.kind) {
+    case "ball":
+      return (2 / 3) * R * R;
+    case "football": {
+      const shell = shellInertiaPerMass(L / 2, R);
+      return lieId === "across" ? shell.long : shell.across;
+    }
+    case "tube":
+      return lieId === "across" ? R * R : (R * R) / 2 + (L * L) / 12;
+    case "disc": {
+      const rim = (L / 2) ** 2 + hole * hole;
+      return lieId === "rolling" ? rim / 2 : rim / 4 + (piece.heightIn * INCH_TO_M) ** 2 / 12;
+    }
+    default:
+      return outlineInertia(side) * INCH_TO_M * INCH_TO_M;
+  }
+}
+
+/** The side view of an old-style piece (saves from before the shared game piece list). */
+function specLabPiece(piece: GamePieceSpec, orientation: PieceOrientation): LabPiece {
+  const shape = pieceShapeIn(piece, orientation);
+  const rp = (piece.diameterIn / 2) * INCH_TO_M;
+  const len = (piece.lengthIn ?? piece.diameterIn) * INCH_TO_M;
+  const outline: Outline = shape.kind === "circle" ? { kind: "ellipse", a: shape.r, b: shape.r } : shape.kind === "ellipse" ? { kind: "ellipse", a: shape.hx, b: shape.hy } : boxOutline(shape.hx, shape.hy);
+  let inertia: number;
+  if (piece.shape === "ellipsoid") {
+    const shell = shellInertiaPerMass(len / 2, rp);
+    inertia = shape.kind === "circle" ? shell.long : shell.across;
+  } else if (shape.kind === "circle") inertia = piece.shape === "tube" ? rp * rp : (2 / 3) * rp * rp;
+  // a thin-walled tube tumbling end over end: m (r^2 / 2 + L^2 / 12)
+  else inertia = (rp * rp) / 2 + (len * len) / 12;
+  const halfWidthIn = shape.kind === "circle" ? shape.r : shape.hx;
+  const halfHeightIn = shape.kind === "circle" ? shape.r : shape.hy;
+  return { outline, round: shape.kind === "circle", halfWidthIn, halfHeightIn, sizeIn: piece.diameterIn, weightLb: piece.weightLb, stiffnessNPerM: piece.stiffnessNPerM, carpetMu: piece.carpetMu, inertiaPerMassM2: inertia };
+}
+
+export function labPiece(cfg: Pick<IntakeLabConfig, "piece" | "lie" | "orientation">): LabPiece {
+  const piece = cfg.piece;
+  if (!("kind" in piece)) return specLabPiece(piece, cfg.orientation ?? "sideways");
+  const lie = rollerLie(piece, cfg.lie);
+  const e = outlineExtent(lie.side, 0);
+  const halfWidthIn = Math.max(e.left, e.right);
+  return {
+    outline: lie.side,
+    round: isCircle(lie.side),
+    halfWidthIn,
+    halfHeightIn: e.down,
+    sizeIn: 2 * Math.min(halfWidthIn, e.down),
+    weightLb: piece.weightLb,
+    stiffnessNPerM: piece.stiffnessNPerM,
+    carpetMu: piece.carpetMu,
+    inertiaPerMassM2: gameInertia(piece, lie.id, lie.side),
+  };
+}
+
 export interface IntakeBar {
   id: string;
   /** Center of the bar, inches. x forward of the frame perimeter, y above the carpet. */
@@ -111,7 +206,9 @@ export interface IntakeBar {
 }
 
 export interface IntakeLabConfig {
-  piece: GamePieceSpec;
+  piece: GamePiece | GamePieceSpec;
+  /** How a shared game piece lies (rollerLies). Ignored for old-style pieces, which use `orientation`. */
+  lie?: string;
   /** Where the piece starts on the carpet, inches in front of the frame perimeter */
   pieceStartXIn: number;
   bars: IntakeBar[];
@@ -152,11 +249,13 @@ export interface BarAnalysis {
   firstTouchAngleDeg: number | null;
   /** How much the piece on the carpet would have to squish to pass under this bar (inches, <= 0 means it fits without touching) */
   floorSquishIn: number;
+  /** Where that first touch happens: the piece's centre x and the contact point, inches */
+  touch: { cxIn: number; pxIn: number; pyIn: number } | null;
 }
 
 export interface IntakeAnalysis {
   bars: BarAnalysis[];
-  shape: PieceShape;
+  piece: LabPiece;
   /** How tall the piece is on the carpet (in) */
   pieceHeightIn: number;
   /** The bar a piece on the carpet hits first (furthest forward that it can touch) */
@@ -165,42 +264,60 @@ export interface IntakeAnalysis {
   gaps: { fromId: string; toId: string; gapIn: number; squishIn: number }[];
 }
 
-/** Slides an ellipse resting on the carpet in from the front until it first meets the bar, and returns the contact angle. */
-export function ellipseFirstTouchDeg(hx: number, hy: number, barX: number, barY: number, barR: number): number | null {
-  const at = (cx: number) => ellipseCircleContact({ cx, cy: hy, angle: 0, a: hx, b: hy }, barX, barY, barR);
-  if (!at(barX)) return null;
-  let lo = barX; // touching
-  let hi = barX + hx + barR + 1; // clear
+/** Slides the piece along the carpet in from the front until it first meets the bar. null = it passes under. */
+export function firstTouch(piece: LabPiece, barX: number, barY: number, barR: number): { angleDeg: number; cxIn: number; pxIn: number; pyIn: number } | null {
+  const at = (cx: number) => outlineCircleContact(piece.outline, { cx, cy: piece.halfHeightIn, angle: 0 }, barX, barY, barR);
+  const clear = barX + piece.halfWidthIn + barR + 1;
+  // walk in from clear until it touches, then halve the last step
+  const step = Math.max(0.1, Math.min(barR, piece.halfWidthIn) / 2);
+  let hi = clear;
+  let lo: number | null = null;
+  for (let x = clear - step; x >= barX - piece.halfWidthIn - barR; x -= step) {
+    if (at(x)) {
+      lo = x;
+      break;
+    }
+    hi = x;
+  }
+  if (lo === null) return null;
+  let inner: number = lo;
   for (let i = 0; i < 40; i++) {
-    const mid = (lo + hi) / 2;
-    if (at(mid)) lo = mid;
+    const mid: number = (inner + hi) / 2;
+    if (at(mid)) inner = mid;
     else hi = mid;
   }
-  const hit = at(lo)!;
-  return (Math.atan2(-hit.ny, hit.nx) * 180) / Math.PI;
+  const hit = at(inner)!;
+  return { angleDeg: (Math.atan2(-hit.ny, hit.nx) * 180) / Math.PI, cxIn: inner, pxIn: hit.px, pyIn: hit.py };
 }
 
 export function analyzeIntake(cfg: IntakeLabConfig): IntakeAnalysis {
   const motor = getMotor(cfg.rollerMotorId);
-  const rp = cfg.piece.diameterIn / 2;
-  const shape = pieceShapeIn(cfg.piece, cfg.orientation);
-  const pieceHeightIn = shape.kind === "circle" ? shape.r * 2 : shape.hy * 2;
+  const piece = labPiece(cfg);
+  const rp = piece.halfHeightIn;
+  const pieceHeightIn = piece.halfHeightIn * 2;
   const driveInPerSec = Math.max(cfg.driveSpeedFtPerSec * 12, 1e-6);
   const bars: BarAnalysis[] = cfg.bars.map((bar) => {
     const { radiusIn, surface } = barContact(bar, cfg.surfaces);
     const freeRpm = (motor.freeSpeedRPM * cfg.rollerOutput) / Math.max(bar.ratio, 1e-6);
     const surfaceInPerSec = (Math.PI * 2 * radiusIn * freeRpm) / 60;
-    let firstTouchAngleDeg: number | null;
-    if (shape.kind === "circle") {
+    let firstTouchAngleDeg: number | null = null;
+    let touch: BarAnalysis["touch"] = null;
+    if (piece.round) {
       const reach = rp + radiusIn;
       const dy = bar.yIn - rp;
-      firstTouchAngleDeg = Math.abs(dy) < reach ? (Math.asin(dy / reach) * 180) / Math.PI : null;
-    } else if (shape.kind === "ellipse") {
-      firstTouchAngleDeg = ellipseFirstTouchDeg(shape.hx, shape.hy, bar.xIn, bar.yIn, radiusIn);
+      if (Math.abs(dy) < reach) {
+        const th = Math.asin(dy / reach);
+        firstTouchAngleDeg = (th * 180) / Math.PI;
+        const cx = bar.xIn + reach * Math.cos(th);
+        touch = { cxIn: cx, pxIn: cx - rp * Math.cos(th), pyIn: rp + rp * Math.sin(th) };
+      }
     } else {
-      // a box sliding in: the bar meets its top front corner (or its flat end face if the bar is lower than the top)
-      const above = bar.yIn - pieceHeightIn;
-      firstTouchAngleDeg = above >= radiusIn ? null : above <= 0 ? (bar.yIn + radiusIn > 0 ? 0 : null) : (Math.asin(above / radiusIn) * 180) / Math.PI;
+      const hit = firstTouch(piece, bar.xIn, bar.yIn, radiusIn);
+      if (hit) {
+        // a flat face met square on reads as exactly zero
+        firstTouchAngleDeg = Math.abs(hit.angleDeg) < 1e-6 ? 0 : hit.angleDeg;
+        touch = { cxIn: hit.cxIn, pxIn: hit.pxIn, pyIn: hit.pyIn };
+      }
     }
     return {
       id: bar.id,
@@ -212,6 +329,7 @@ export function analyzeIntake(cfg: IntakeLabConfig): IntakeAnalysis {
       minGrabAngleDeg: (Math.atan(1 / surface.mu) * 180) / Math.PI,
       firstTouchAngleDeg,
       floorSquishIn: pieceHeightIn - (bar.yIn - radiusIn),
+      touch,
     };
   });
   const touchable = cfg.bars
@@ -225,10 +343,10 @@ export function analyzeIntake(cfg: IntakeLabConfig): IntakeAnalysis {
       if (b.passes !== "over") continue;
       const gap = Math.hypot(a.xIn - b.xIn, a.yIn - b.yIn) - barContact(a, cfg.surfaces).radiusIn - barContact(b, cfg.surfaces).radiusIn;
       // only pairs the piece can actually be squeezed between
-      if (gap < cfg.piece.diameterIn + 0.5) gaps.push({ fromId: a.id, toId: b.id, gapIn: gap, squishIn: cfg.piece.diameterIn - gap });
+      if (gap < piece.sizeIn + 0.5) gaps.push({ fromId: a.id, toId: b.id, gapIn: gap, squishIn: piece.sizeIn - gap });
     }
   }
-  return { bars, shape, pieceHeightIn, frontBarId: touchable[0]?.b.id ?? null, gaps };
+  return { bars, piece, pieceHeightIn, frontBarId: touchable[0]?.b.id ?? null, gaps };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -272,30 +390,40 @@ export interface IntakeSimResult {
   peakBarForceN: number;
   /** Biggest push per bar (by bar id), newtons */
   peakForceByBarN: Record<string, number>;
+  /** Where the piece really started: moved further out when the asked spot was inside a roller or the bumper */
+  startXIn: number;
 }
 
 const G = 9.81;
 
+/** The asked start, or the first clear spot beyond it. */
+export function clearStartXIn(cfg: IntakeLabConfig, piece: LabPiece = labPiece(cfg)): number {
+  const box = { x0: 0, x1: cfg.bumper.depthIn, y0: cfg.bumper.bottomIn, y1: cfg.bumper.topIn };
+  const bars = cfg.bars.map((b) => ({ x: b.xIn, y: b.yIn, r: barContact(b, cfg.surfaces).radiusIn }));
+  let x = cfg.pieceStartXIn;
+  for (let i = 0; i < 600; i++, x += 0.25) {
+    const at = { cx: x, cy: piece.halfHeightIn, angle: 0 };
+    if (outlineBoxContacts(piece.outline, at, box).length === 0 && bars.every((b) => !outlineCircleContact(piece.outline, at, b.x, b.y, b.r))) break;
+  }
+  return x;
+}
+
 export function simulateIntake(cfg: IntakeLabConfig): IntakeSimResult {
   const motor = getMotor(cfg.rollerMotorId);
-  const shapeIn = pieceShapeIn(cfg.piece, cfg.orientation);
-  const shape: PieceShape =
-    shapeIn.kind === "circle" ? { kind: "circle", r: shapeIn.r * INCH_TO_M } : { kind: shapeIn.kind, hx: shapeIn.hx * INCH_TO_M, hy: shapeIn.hy * INCH_TO_M };
-  const rp = (cfg.piece.diameterIn / 2) * INCH_TO_M;
+  const piece = labPiece(cfg);
+  const inches = piece.outline;
+  const circleR = piece.round ? piece.halfHeightIn * INCH_TO_M : null;
+  const outline: Outline =
+    inches.kind === "ellipse"
+      ? { kind: "ellipse", a: inches.a * INCH_TO_M, b: inches.b * INCH_TO_M }
+      : { kind: "poly", corner: inches.corner * INCH_TO_M, pts: inches.pts.map((p) => ({ x: p.x * INCH_TO_M, y: p.y * INCH_TO_M })) };
+  const rp = (piece.sizeIn / 2) * INCH_TO_M;
+  const halfWidth = piece.halfWidthIn * INCH_TO_M;
   /** half-height of the piece as it sits on the carpet */
-  const restHalfHeight = shape.kind === "circle" ? shape.r : shape.hy;
-  const m = Math.max(cfg.piece.weightLb * LB_TO_KG, 0.01);
-  let I: number;
-  if (cfg.piece.shape === "ellipsoid") {
-    // round side view = spinning about the long axis; otherwise tumbling end over end
-    const shell = shellInertiaPerMass(((cfg.piece.lengthIn ?? cfg.piece.diameterIn) * INCH_TO_M) / 2, rp);
-    I = m * (shape.kind === "circle" ? shell.long : shell.across);
-  } else if (shape.kind === "circle") I = cfg.piece.shape === "tube" ? m * rp * rp : (2 / 3) * m * rp * rp;
-  else {
-    // a thin-walled tube tumbling end over end: m (r^2 / 2 + L^2 / 12)
-    const len = (cfg.piece.lengthIn ?? cfg.piece.diameterIn) * INCH_TO_M;
-    I = m * ((rp * rp) / 2 + (len * len) / 12);
-  }
+  const restHalfHeight = piece.halfHeightIn * INCH_TO_M;
+  const m = Math.max(piece.weightLb * LB_TO_KG, 0.009);
+  const I = m * piece.inertiaPerMassM2;
+  const startXIn = clearStartXIn(cfg, piece);
   const vFloor = -cfg.driveSpeedFtPerSec * 0.3048;
   const bumper = {
     x0: 0,
@@ -311,7 +439,7 @@ export function simulateIntake(cfg: IntakeLabConfig): IntakeSimResult {
       y: bar.yIn * INCH_TO_M,
       r: radiusIn * INCH_TO_M,
       mu: surface.mu,
-      k: 1 / (1 / surface.stiffnessNPerM + 1 / cfg.piece.stiffnessNPerM),
+      k: 1 / (1 / surface.stiffnessNPerM + 1 / piece.stiffnessNPerM),
       ratio: Math.max(bar.ratio, 1e-6),
       // sign of the bar's spin (counter-clockwise = +). See IntakeBar.passes.
       spin: bar.passes === "under" ? -1 : 1,
@@ -320,7 +448,7 @@ export function simulateIntake(cfg: IntakeLabConfig): IntakeSimResult {
   const motorFreeRad = freeSpeedRadPerSec(motor) * cfg.rollerOutput;
 
   // state
-  let x = cfg.pieceStartXIn * INCH_TO_M;
+  let x = startXIn * INCH_TO_M;
   let y = restHalfHeight;
   let vx = 0;
   let vy = 0;
@@ -329,7 +457,12 @@ export function simulateIntake(cfg: IntakeLabConfig): IntakeSimResult {
   let motorSpeedFrac = 1; // roller motor speed as a fraction of its commanded free speed
   let loadTorque = 0;
 
-  const dt = 5e-5;
+  const kFloor = 1 / (1 / 50000 + 1 / piece.stiffnessNPerM);
+  const kBumper = 1 / (1 / 8000 + 1 / piece.stiffnessNPerM);
+  // Light, stiff pieces ring faster than heavy soft ones: keep the step well under that time (the usual pieces stay at 5e-5 s).
+  const reachM = outlineRadius(outline);
+  const effMass = 1 / (1 / m + (reachM * reachM) / I);
+  const dt = Math.min(5e-5, Math.sqrt(effMass / Math.max(kFloor, kBumper, ...bars.map((b) => b.k))) / 20);
   const maxT = cfg.maxTimeS ?? 3;
   const frameEvery = 1 / 120;
   const frames: IntakeFrame[] = [];
@@ -344,8 +477,6 @@ export function simulateIntake(cfg: IntakeLabConfig): IntakeSimResult {
   let lastBarTouched: string | null = null;
   let outcome: IntakeOutcome | null = null;
 
-  const kFloor = 1 / (1 / 50000 + 1 / cfg.piece.stiffnessNPerM);
-  const kBumper = 1 / (1 / 8000 + 1 / cfg.piece.stiffnessNPerM);
   const vEps = 0.02; // m/s: smooths friction around zero slip so the integration stays stable
 
   for (let t = 0; t <= maxT; t += dt) {
@@ -354,11 +485,7 @@ export function simulateIntake(cfg: IntakeLabConfig): IntakeSimResult {
     let torque = 0;
     let stepLoad = 0;
     const contacts: ContactForce[] = [];
-    const cosA = Math.cos(angle);
-    const sinA = Math.sin(angle);
-    // body frame <-> world helpers (box shape)
-    const toLocal = (px: number, py: number) => ({ x: (px - x) * cosA + (py - y) * sinA, y: -(px - x) * sinA + (py - y) * cosA });
-    const toWorld = (lx: number, ly: number) => ({ x: x + lx * cosA - ly * sinA, y: y + lx * sinA + ly * cosA });
+    const at = { cx: x, cy: y, angle };
 
     /**
      * One contact. (px, py) = the touching point on the piece, (nx, ny) = unit normal pushing INTO the piece,
@@ -377,7 +504,9 @@ export function simulateIntake(cfg: IntakeLabConfig): IntakeSimResult {
       const tx = -ny;
       const ty = nx;
       const vt = (pvx - surfVx) * tx + (pvy - surfVy) * ty;
-      const Ft = -mu * N * Math.tanh(vt / vEps);
+      let Ft = -mu * N * Math.tanh(vt / vEps);
+      // flat-sided pieces touch at single corners: friction may stop the slip, never reverse it in one step
+      if (outline.kind === "poly") Ft = Math.sign(Ft) * Math.min(Math.abs(Ft), (effMass * Math.abs(vt)) / dt / 2);
       const Fx = N * nx + Ft * tx;
       const Fy = N * ny + Ft * ty;
       fx += Fx;
@@ -387,130 +516,54 @@ export function simulateIntake(cfg: IntakeLabConfig): IntakeSimResult {
       return Ft;
     };
 
-    const corners =
-      shape.kind === "box"
-        ? [
-            toWorld(-shape.hx, -shape.hy),
-            toWorld(shape.hx, -shape.hy),
-            toWorld(shape.hx, shape.hy),
-            toWorld(-shape.hx, shape.hy),
-          ]
-        : [];
-
-    const ell: Ellipse | null = shape.kind === "ellipse" ? { cx: x, cy: y, angle, a: shape.hx, b: shape.hy } : null;
+    const ell: Ellipse | null = outline.kind === "ellipse" && circleR === null ? { ...at, a: outline.a, b: outline.b } : null;
+    const hitWith = (who: string, hit: EllipseContact, k: number, mu: number, sx: number, sy: number) => contact(who, hit.px, hit.py, hit.nx, hit.ny, hit.depth, k, mu, sx, sy);
 
     // carpet
-    if (ell) {
+    if (circleR !== null) {
+      if (y < circleR) contact("floor", x, y - circleR, 0, 1, circleR - y, kFloor, piece.carpetMu, vFloor, 0);
+    } else if (ell) {
       const low = ellipseSupport(ell, 0, -1);
-      if (low.y < 0) contact("floor", low.x, low.y, 0, 1, -low.y, kFloor, cfg.piece.carpetMu, vFloor, 0);
-    } else if (shape.kind === "circle") {
-      if (y < shape.r) contact("floor", x, y - shape.r, 0, 1, shape.r - y, kFloor, cfg.piece.carpetMu, vFloor, 0);
-    } else {
-      for (const p of corners) if (p.y < 0) contact("floor", p.x, p.y, 0, 1, -p.y, kFloor, cfg.piece.carpetMu, vFloor, 0);
+      if (low.y < 0) contact("floor", low.x, low.y, 0, 1, -low.y, kFloor, piece.carpetMu, vFloor, 0);
+    } else if (outline.kind === "poly") {
+      const c = Math.cos(angle);
+      const sn = Math.sin(angle);
+      for (const q of outline.pts) {
+        const px = x + q.x * c - q.y * sn;
+        const py = y + q.x * sn + q.y * c - outline.corner;
+        if (py < 0) contact("floor", px, py, 0, 1, -py, kFloor, piece.carpetMu, vFloor, 0);
+      }
     }
 
     // bumper (axis-aligned box, fixed to the robot)
-    if (ell) {
-      const hit = ellipseBoxContact(ell, bumper);
-      if (hit) contact("bumper", hit.px, hit.py, hit.nx, hit.ny, hit.depth, kBumper, 0.4, 0, 0);
-    } else if (shape.kind === "circle") {
+    if (circleR !== null) {
       const qx = Math.min(Math.max(x, bumper.x0), bumper.x1);
       const qy = Math.min(Math.max(y, bumper.y0), bumper.y1);
       const dx = x - qx;
       const dy = y - qy;
       const d = Math.hypot(dx, dy);
-      if (d < shape.r && d > 1e-9) contact("bumper", x - (dx / d) * shape.r, y - (dy / d) * shape.r, dx / d, dy / d, shape.r - d, kBumper, 0.4, 0, 0);
+      if (d < circleR && d > 1e-9) contact("bumper", x - (dx / d) * circleR, y - (dy / d) * circleR, dx / d, dy / d, circleR - d, kBumper, 0.4, 0, 0);
+    } else if (ell) {
+      const hit = ellipseBoxContact(ell, bumper);
+      if (hit) hitWith("bumper", hit, kBumper, 0.4, 0, 0);
     } else {
-      // piece corners poking into the bumper: push out the shortest way
-      for (const p of corners) {
-        if (p.x <= bumper.x0 || p.x >= bumper.x1 || p.y <= bumper.y0 || p.y >= bumper.y1) continue;
-        const outs = [
-          { d: p.x - bumper.x0, nx: -1, ny: 0 },
-          { d: bumper.x1 - p.x, nx: 1, ny: 0 },
-          { d: p.y - bumper.y0, nx: 0, ny: -1 },
-          { d: bumper.y1 - p.y, nx: 0, ny: 1 },
-        ].sort((u, v) => u.d - v.d)[0]!;
-        contact("bumper", p.x, p.y, outs.nx, outs.ny, outs.d, kBumper, 0.4, 0, 0);
-      }
-      // bumper corners poking into the piece: push the piece off along its nearest face
-      for (const [bx, by] of [
-        [bumper.x0, bumper.y0],
-        [bumper.x1, bumper.y0],
-        [bumper.x1, bumper.y1],
-        [bumper.x0, bumper.y1],
-      ] as const) {
-        const l = toLocal(bx, by);
-        if (Math.abs(l.x) >= shape.hx || Math.abs(l.y) >= shape.hy) continue;
-        const dxFace = shape.hx - Math.abs(l.x);
-        const dyFace = shape.hy - Math.abs(l.y);
-        // outward normal of the piece face nearest the corner; the push on the piece is the opposite way
-        const ln = dxFace < dyFace ? { x: Math.sign(l.x) || 1, y: 0 } : { x: 0, y: Math.sign(l.y) || 1 };
-        const nWorld = { x: -(ln.x * cosA - ln.y * sinA), y: -(ln.x * sinA + ln.y * cosA) };
-        contact("bumper", bx, by, nWorld.x, nWorld.y, Math.min(dxFace, dyFace), kBumper, 0.4, 0, 0);
-      }
+      for (const hit of outlineBoxContacts(outline, at, bumper)) hitWith("bumper", hit, kBumper, 0.4, 0, 0);
     }
 
     // bars
     const barSpeed = motorFreeRad * motorSpeedFrac;
     for (const b of bars) {
       // closest point on the piece to the bar's center, and the normal from the bar into the piece
-      let qx: number;
-      let qy: number;
-      let nx: number;
-      let ny: number;
-      let depth: number;
-      if (ell) {
-        const hit = ellipseCircleContact(ell, b.x, b.y, b.r);
-        if (!hit) continue;
-        ({ px: qx, py: qy, nx, ny, depth } = hit);
-      } else if (shape.kind === "circle") {
+      let found: EllipseContact | null;
+      if (circleR !== null) {
         const dx = x - b.x;
         const dy = y - b.y;
         const d = Math.hypot(dx, dy);
-        depth = shape.r + b.r - d;
-        if (depth <= 0 || d < 1e-9) continue;
-        nx = dx / d;
-        ny = dy / d;
-        qx = x - nx * shape.r;
-        qy = y - ny * shape.r;
-      } else {
-        const l = toLocal(b.x, b.y);
-        const cx = Math.min(Math.max(l.x, -shape.hx), shape.hx);
-        const cy = Math.min(Math.max(l.y, -shape.hy), shape.hy);
-        let lnx = cx - l.x;
-        let lny = cy - l.y;
-        let d = Math.hypot(lnx, lny);
-        let lqx = cx;
-        let lqy = cy;
-        if (d < 1e-9) {
-          // bar center inside the box: push out through the nearest face
-          const dxFace = shape.hx - Math.abs(l.x);
-          const dyFace = shape.hy - Math.abs(l.y);
-          if (dxFace < dyFace) {
-            lqx = Math.sign(l.x || 1) * shape.hx;
-            lqy = l.y;
-            lnx = -Math.sign(l.x || 1);
-            lny = 0;
-            d = -dxFace;
-          } else {
-            lqx = l.x;
-            lqy = Math.sign(l.y || 1) * shape.hy;
-            lnx = 0;
-            lny = -Math.sign(l.y || 1);
-            d = -dyFace;
-          }
-        } else {
-          lnx /= d;
-          lny /= d;
-        }
-        depth = b.r - d;
-        if (depth <= 0) continue;
-        const wq = toWorld(lqx, lqy);
-        qx = wq.x;
-        qy = wq.y;
-        nx = lnx * cosA - lny * sinA;
-        ny = lnx * sinA + lny * cosA;
-      }
+        const depth = circleR + b.r - d;
+        found = depth <= 0 || d < 1e-9 ? null : { depth, nx: dx / d, ny: dy / d, px: x - (dx / d) * circleR, py: y - (dy / d) * circleR };
+      } else found = ell ? ellipseCircleContact(ell, b.x, b.y, b.r) : outlineCircleContact(outline, at, b.x, b.y, b.r);
+      if (!found) continue;
+      const { px: qx, py: qy, nx, ny, depth } = found;
       const omega = (b.spin * barSpeed) / b.ratio;
       // bar surface velocity at the point facing the piece: omega x (r * n)
       const sx = -omega * b.r * ny;
@@ -554,11 +607,11 @@ export function simulateIntake(cfg: IntakeLabConfig): IntakeSimResult {
       outcome = { kind: "in", timeS: t };
       break;
     }
-    if (x < bumper.x1 + (shape.kind === "circle" ? shape.r : shape.hx) + 0.02 && y < bumper.y1 && firstBarTouchT === null && t > 0.2 && Math.abs(vx) < 0.05) {
+    if (x < bumper.x1 + halfWidth + 0.02 && y < bumper.y1 && firstBarTouchT === null && t > 0.2 && Math.abs(vx) < 0.05) {
       outcome = { kind: "missed", timeS: t };
       break;
     }
-    if (y > 1.5 || x > cfg.pieceStartXIn * INCH_TO_M + 0.6) {
+    if (y > 1.5 || x > startXIn * INCH_TO_M + 0.6) {
       outcome = { kind: "thrown", timeS: t };
       break;
     }
@@ -581,5 +634,72 @@ export function simulateIntake(cfg: IntakeLabConfig): IntakeSimResult {
     minRollerSpeedFraction: minSpeed,
     peakBarForceN: peakBarForce,
     peakForceByBarN: peakForceByBar,
+    startXIn,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Fitting the starting layout to a piece
+
+export type RollerFit =
+  | { ok: true; bars: IntakeBar[]; pieceStartXIn: number; tried: number }
+  | { ok: false; reason: string; tried: number };
+
+/** Changes from the first guess, the ones that most often work first: [squeeze choice, grab angle, wheel size, reach, extra height] */
+const FIT_TRIES: [number, number, number, number, number][] = [];
+for (const sq of [0, 1]) for (const angle of [55, 68, 45]) for (const wheel of [0, 3]) for (const reach of [13, 16]) for (const up of [0, 2]) FIT_TRIES.push([sq, angle, wheel, reach, up]);
+FIT_TRIES.sort((a, b) => changes(a) - changes(b));
+function changes([sq, angle, wheel, reach, up]: [number, number, number, number, number]): number {
+  return (sq ? 3 : 0) + (angle === 55 ? 0 : 2.5) + (wheel ? 1 : 0) + (reach === 13 ? 0 : 1.1) + (up ? 1.2 : 0);
+}
+
+/**
+ * Rebuilds the five starting rollers around the piece (heights and gaps follow its size) and tries them in the simulator
+ * until one brings it in. Bumper, speed, motor and surfaces stay the user's. `squeezeIn` is how far rollers like to press in.
+ */
+export function fitRollers(cfg: IntakeLabConfig, squeezeIn: number, maxTries = 24): RollerFit {
+  const piece = labPiece(cfg);
+  const h = piece.halfHeightIn * 2;
+  const w = piece.halfWidthIn * 2;
+  if (piece.sizeIn < 0.5)
+    return {
+      ok: false,
+      tried: 0,
+      reason: `Seen from the side it is only ${piece.sizeIn.toFixed(2)} in ${h < w ? "tall" : "thick"}. Rollers cannot get under or around something that thin, so no layout of rollers picks it up from the floor. Try another way for it to lie, or a suction cup or hook.`,
+    };
+  const top = cfg.bumper.topIn;
+  const round2 = (v: number) => Math.round(v * 100) / 100;
+  let tried = 0;
+  for (const [sqChoice, angle, wheel, reach, up] of FIT_TRIES) {
+    if (tried >= maxTries) break;
+    const sq = sqChoice ? Math.min(1.2, h / 4) : Math.min(squeezeIn, h / 3);
+    const R = wheel ? wheel / 2 : 1;
+    const front = Math.max(R + 1.2, h / 2 + (h / 2 + R - sq) * Math.sin((angle * Math.PI) / 180));
+    const bar = (id: string, xIn: number, yIn: number, passes: IntakeBar["passes"], wheelOdIn = 0): IntakeBar => ({
+      id,
+      xIn,
+      yIn: round2(yIn),
+      tubeOdIn: 2,
+      tubeSurface: "poly-grip",
+      wheelOdIn,
+      wheelSurface: "star-flex-45a",
+      ratio: 2,
+      passes,
+    });
+    const bars = [
+      bar("B1", reach, front, "under", wheel),
+      bar("B2", 6.5, 1.6, "over"),
+      bar("B3", 7.5, top + h + R - sq + up - 0.5, "under", wheel),
+      bar("B4", cfg.bumper.depthIn - 0.2, top + 1.2, "over"),
+      bar("B5", -1, top + h + R - sq + up + 1.2, "under", wheel),
+    ];
+    const pieceStartXIn = Math.ceil(Math.max(22, reach + R + w / 2 + 3));
+    tried++;
+    if (simulateIntake({ ...cfg, bars, pieceStartXIn }).outcome.kind === "in") return { ok: true, bars, pieceStartXIn, tried };
+  }
+  return {
+    ok: false,
+    tried,
+    reason: `We tried ${tried} roller layouts for this piece (${w.toFixed(1)} in long and ${h.toFixed(1)} in tall as it lies) and none pulled it over the bumper. Try another way for it to lie, or move the rollers yourself.`,
   };
 }

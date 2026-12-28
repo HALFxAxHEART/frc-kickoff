@@ -6,7 +6,10 @@ import {
   simulateSlapdown,
   slapdownGeometry,
   rotateAbout,
-  type BallLie,
+  lieOf,
+  pieceLies,
+  slapMisfit,
+  type GamePiece,
   type Clearance,
   type SlapArm,
   type SlapRoller,
@@ -16,9 +19,9 @@ import { N_TO_LBF } from "../intake-lab/labState";
 import { PlayBar, Tile } from "./PlayBar";
 import { useLabState, usePlayback } from "./labHooks";
 import { SlapCanvas } from "./SlapCanvas";
-import { BallFields } from "./BallFields";
-import { isRound } from "./labBall";
-import { defaultSlapState, slapConfig, slapSchema, storedArm, storedBumper, storedRoller, surfaceSchema, type SlapState } from "./slapState";
+import { LieSelect, PieceFields, PieceSelect } from "../pieces/PiecePicker";
+import { useFit } from "./useFit";
+import { defaultSlapState, liftIn, slapConfig, slapSchema, storedArm, storedBumper, storedRoller, surfaceSchema, type SlapState } from "./slapState";
 import { FrameHeight } from "../intake-lab/FrameHeight";
 import { DrawingExport } from "../drawing/DrawingExport";
 import { slapDrawing } from "../drawing/specs";
@@ -29,8 +32,6 @@ import "../sim/setup/setup.css";
 import "./preview.css";
 
 const SPEEDS = [1, 3, 5, 7, 9, 12];
-const LIES: BallLie[] = ["side", "nose"];
-const LIE_NAME: Record<BallLie, string> = { side: "Side-on", nose: "Nose-first" };
 const RESULT = { got: "Got it", stuck: "Stuck", pushed: "Pushed away" } as const;
 const isResult = (v: string): v is keyof typeof RESULT => v in RESULT;
 
@@ -58,8 +59,13 @@ function Lab() {
   const sim = useMemo(() => simulateSlapdown(slow, lie), [slow, lie]);
   const deploy = useMemo(() => simulateDeploy(slow), [slow]);
   const geometry = useMemo(() => slapdownGeometry(slow), [slow]);
-  // a round ball lies the same both ways, so one row is enough
-  const sweep = useSweep(() => ({ kind: "slap", cfg: { ...config, driveFtPerSec: 0 }, speeds: SPEEDS, lies: isRound(state.ball) ? (["side"] as BallLie[]) : LIES }));
+  const lies = pieceLies(state.piece);
+  const lieNow = lieOf(state.piece, state.lie);
+  const sweep = useSweep(() => ({ kind: "slap", cfg: { ...config, driveFtPerSec: 0 }, speeds: SPEEDS, lies: lies.map((l) => l.id) }));
+  const fit = useFit(JSON.stringify([state.piece, state.lie]));
+  const misfit = slapMisfit(config, state.lie);
+  const simStale = slow !== config || lie !== state.lie;
+  const picksUp = sim.outcome.kind === "got";
 
   const times = mode === "pickup" ? sim.frames : deploy.frames;
   const play = usePlayback(mode === "pickup" ? sim : deploy, times.length, dragging);
@@ -77,7 +83,15 @@ function Lab() {
   const setArm = (patch: Partial<SlapArm>) => setState((s) => ({ ...s, arm: { ...s.arm, ...storedArm(s, patch) } }));
   const setRoller = (id: string, patch: Partial<SlapRoller>) => setState((s) => ({ ...s, rollers: s.rollers.map((r) => (r.id === id ? { ...r, ...storedRoller(s, patch) } : r)) }));
   const setBumper = (patch: Partial<SlapState["bumper"]>) => setState((s) => ({ ...s, bumper: storedBumper(s, { ...slapConfig(s).bumper, ...patch }) }));
-  const round = isRound(state.ball);
+  const setPiece = (piece: GamePiece) =>
+    setState((s) => ({ ...s, piece, lie: pieceLies(piece).some((l) => l.id === s.lie) ? s.lie : pieceLies(piece)[0]!.id }));
+  const runFit = () => {
+    // the starting layout, with the motors and settings chosen here
+    const base = slapConfig({ ...state, frameHeightIn: defaultSlapState().frameHeightIn, bumpersMove: false });
+    fit.start({ kind: "fit", cfg: base, lie: state.lie, liftIn: liftIn(state), bumpersMove: state.bumpersMove }, (found) =>
+      setState((s) => ({ ...s, rollers: found.rollers, arm: found.arm })),
+    );
+  };
   const heights = {
     downIn: Math.max(config.bumper.topIn, config.frame?.y1 ?? 0, ...config.rollers.map((r) => rotateAbout(config.arm.pivot, r, config.arm.deployDeg).y + r.r)),
     foldedIn: Math.max(config.bumper.topIn, config.frame?.y1 ?? 0, geometry.stowedTopIn),
@@ -87,12 +101,33 @@ function Lab() {
   return (
     <div className="preview-page">
       <p className="lede">
-        A one-pivot slap-down intake and a ball, seen from the side. Drag the pivot or any roller. The starting layout is from a concept CAD. This is a 2D
+        A one-pivot slap-down intake and a game piece, seen from the side. Drag the pivot or any roller. The starting layout is from a concept CAD. This is a 2D
         estimate, not a prototype result.
       </p>
       <SetupBar tool="slapdownlab" />
 
       <div className="card il-stage">
+        <div className="pv-controls">
+          <PieceSelect piece={state.piece} onChange={setPiece} />
+          <LieSelect piece={state.piece} lie={state.lie} onChange={(id) => setState((s) => ({ ...s, lie: id }))} />
+        </div>
+        {!simStale && !picksUp && !fit.message && (
+          <div className="il-callout" role="status">
+            <p>{misfit ?? "This layout does not pick the piece up this way."}</p>
+            <button className="primary" onClick={runFit} disabled={fit.running}>
+              {fit.running ? "Trying layouts…" : "Fit the layout to this piece"}
+            </button>
+          </div>
+        )}
+        {fit.message && (
+          <p className="il-callout" role="status">
+            {fit.message}
+          </p>
+        )}
+        <p className="muted">
+          Side view only: the piece cannot turn sideways or bend, holes are drawn but only its outside touches.
+          {state.piece.kind === "cone" && " A cone's weight is taken at its middle height."}
+        </p>
         <div className="row-between il-toolbar">
           <div className="il-modes">
             <button className={mode === "pickup" ? "active" : ""} onClick={() => setMode("pickup")}>
@@ -101,12 +136,6 @@ function Lab() {
             <button className={mode === "deploy" ? "active" : ""} onClick={() => setMode("deploy")}>
               Deploy
             </button>
-            {mode === "pickup" && !round && (
-              <select aria-label="How the ball lies" value={state.lie} onChange={(e) => setState((s) => ({ ...s, lie: e.target.value === "nose" ? "nose" : "side" }))}>
-                <option value="side">Ball side-on</option>
-                <option value="nose">Ball nose-first</option>
-              </select>
-            )}
             <button onClick={() => replace({})}>Reset to the starting layout</button>
           </div>
           <span className={"badge " + (badge.good ? "good" : "bad")} role="status">
@@ -115,9 +144,9 @@ function Lab() {
         </div>
         <SlapCanvas
           cfg={config}
-          lie={round ? "side" : state.lie}
+          lie={state.lie}
           armDeg={armDeg}
-          ball={mode === "pickup" && frame ? frame : null}
+          piece={mode === "pickup" && frame ? frame : null}
           contacts={frame?.contacts ?? []}
           time={times[play.index]?.t ?? 0}
           onPivot={(x, y) => setArm({ pivot: { x: clamp(x, -30, 30), y: clamp(y, 0, 45) } })}
@@ -132,7 +161,7 @@ function Lab() {
               <Tile k="Result" v={RESULT[sim.outcome.kind]} tone={sim.outcome.kind === "got" ? "good" : "bad"} />
               <Tile k="Time from first touch" v={sim.pickupTimeS === null ? "-" : `${sim.pickupTimeS.toFixed(2)} s`} />
               <Tile k="Peak roller motor load (of stall)" v={`${(sim.peakMotorLoadFraction * 100).toFixed(0)}%`} />
-              <Tile k="Ball pushes the arm up" v={`${sim.peakArmLiftDeg.toFixed(0)}°`} />
+              <Tile k="Piece pushes the arm up" v={`${sim.peakArmLiftDeg.toFixed(0)}°`} />
             </div>
             <div className="il-table-wrap">
               <table className="il-table">
@@ -178,7 +207,7 @@ function Lab() {
           </div>
         )}
         <p className="hint">
-          Drag the square pivot or a roller. Dashed arcs are the path to folded up. Red lines are forces on the ball. Clearances check the rollers only, not
+          Drag the square pivot or a roller. Dashed arcs are the path to folded up. Red lines are forces on the piece. Clearances check the rollers only, not
           the side plates.
         </p>
         <FrameHeight
@@ -189,7 +218,7 @@ function Lab() {
           downIn={heights.downIn}
           foldedIn={heights.foldedIn}
         />
-        <DrawingExport spec={() => slapDrawing(config)} />
+        <DrawingExport spec={() => slapDrawing(config, state.lie)} />
       </div>
 
       <div className="card">
@@ -199,7 +228,7 @@ function Lab() {
             {sweep.running ? `Running ${sweep.cells.length} of ${sweep.total}…` : "Run sweep"}
           </button>
         </div>
-        <p className="muted">{round ? "Every drive speed" : "Every drive speed with the ball lying each way"}, using the layout above.</p>
+        <p className="muted">{lies.length === 1 ? "Every drive speed" : "Every drive speed with the piece lying each way"}, using the layout above.</p>
         {sweep.job && (
           <div className="il-table-wrap">
             <table className="pv-grid">
@@ -214,7 +243,7 @@ function Lab() {
               <tbody>
                 {(sweep.job.kind === "slap" ? sweep.job.lies : []).map((l, row) => (
                   <tr key={l}>
-                    <th>{sweep.job?.kind === "slap" && sweep.job.lies.length === 1 ? "Round ball" : LIE_NAME[l]}</th>
+                    <th>{sweep.job?.kind === "slap" ? lieOf(sweep.job.cfg.piece, l).label : l}</th>
                     {SPEEDS.map((v, col) => {
                       const cell = sweep.cells[row * SPEEDS.length + col];
                       const good = cell?.outcome === "got";
@@ -240,7 +269,7 @@ function Lab() {
         <h2>Settings</h2>
         <div className="pv-controls">
           <div className="field">
-            <label>Drive speed into the ball (ft/s)</label>
+            <label>Drive speed into the piece (ft/s)</label>
             <Num value={state.driveFtPerSec} min={0} step={0.5} onChange={(v) => setState((s) => ({ ...s, driveFtPerSec: clamp(v, 0, 20) }))} />
           </div>
           <div className="field">
@@ -304,8 +333,8 @@ function Lab() {
             <Num value={config.bumper.topIn} min={1} step={0.25} onChange={(v) => setBumper({ topIn: clamp(v, 1, 20) })} />
           </div>
         </div>
-        <h3>Ball</h3>
-        <BallFields size={state.ball} tune={state.tune} onChange={(ball, tune) => setState((s) => ({ ...s, ball, tune }))} />
+        <h3>Game piece: {state.piece.name}, {lieNow.label.toLowerCase()}</h3>
+        <PieceFields piece={state.piece} onChange={setPiece} />
         <h3>Rollers</h3>
         <div className="il-table-wrap">
           <table className="il-table">
@@ -359,7 +388,7 @@ function Lab() {
         </div>
         <p className="muted">
           x is inches in front of the frame edge, y is inches above the carpet, both with the arm down. The arm weight is split evenly over the rollers that
-          move. "Got it" means the ball is past the frame edge and up on the ramp.
+          move. "Got it" means the piece is past the frame edge and up on the ramp.
         </p>
       </div>
     </div>

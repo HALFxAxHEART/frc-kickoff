@@ -1,5 +1,7 @@
 /** Roller path: automatic roller placement, motor grouping, the starting layouts and the drawing export. */
 import type { Pt } from "./intake-arm";
+import { findPiece, lieOf, pieceLies, OWN_PIECE_ID, type GamePiece } from "./game-pieces";
+import { outlineExtent, outlinePoints } from "./outline";
 import type { DrawingDim, DrawingSpec } from "./drawing";
 import type { Layer } from "./sketch-export";
 import type { Shape } from "./sketch";
@@ -10,6 +12,7 @@ import {
   dist,
   makeSweep,
   pathAt,
+  poseAt,
   pulleyDiaIn,
   robotBoxes,
   rollerName,
@@ -32,17 +35,81 @@ export * from "./roller-path";
 
 // ---------------------------------------------------------------- pieces
 
-const piece = (id: string, name: string, lengthIn: number, thickIn: number, shape: PathPiece["shape"], squeezeIn: number, minRadiusIn = 0): PathPiece => ({ id, name, lengthIn, thickIn, shape, squeezeIn, minRadiusIn });
+const piece = (id: string, name: string, lengthIn: number, thickIn: number, shape: PathPiece["shape"], squeezeIn: number, gameId: string, lie: string, minRadiusIn = 0): PathPiece => ({
+  id,
+  name,
+  lengthIn,
+  thickIn,
+  shape,
+  squeezeIn,
+  minRadiusIn,
+  game: { ...findPiece(gameId)!, squeezeIn },
+  lie,
+});
 
 export const PATH_PIECES: PathPiece[] = [
-  piece("ring", "Ring lying flat (14 in, bends)", 14, 2, "flex", 0.25, 5),
-  piece("football-nose", "Football, nose first", 11.42, 7.52, "ellipse", 0.5),
-  piece("football-side", "Football, sideways", 7.52, 7.52, "round", 0.5),
-  piece("ball7", "Ball 7 in (2020)", 7, 7, "round", 0.75),
-  piece("ball9", "Ball 9.5 in (2022)", 9.5, 9.5, "round", 0.75),
-  piece("ball6", "Ball 5.91 in (2026)", 5.91, 5.91, "round", 0.75),
-  piece("coral", "Coral tube, end first (4.5 x 11.875)", 11.875, 4.5, "box", 0.5),
+  piece("ring", "Ring lying flat (14 in, bends)", 14, 2, "flex", 0.25, "note-2024", "flat", 5),
+  piece("football-nose", "Football, nose first", 11.42, 7.52, "ellipse", 0.5, "football", "nose"),
+  piece("football-side", "Football, sideways", 7.52, 7.52, "round", 0.5, "football", "across"),
+  piece("ball7", "Ball 7 in (2020)", 7, 7, "round", 0.75, "powercell-2020", "ball"),
+  piece("ball9", "Ball 9.5 in (2022)", 9.5, 9.5, "round", 0.75, "cargo-2022", "ball"),
+  piece("ball6", "Ball 5.91 in (2026)", 5.91, 5.91, "round", 0.75, "fuel-2026", "ball"),
+  piece("coral", "Coral tube, end first (4.5 x 11.875)", 11.875, 4.5, "box", 0.5, "coral-2025", "end"),
 ];
+
+/** A shared game piece, lying one way, as the path sees it: its side view, length along the path and thickness across it. */
+export function pathPieceFrom(game: GamePiece, lieId?: string): PathPiece {
+  const lie = lieOf(game, lieId ?? "");
+  const e = outlineExtent(lie.side, 0);
+  const lengthIn = Math.round((e.left + e.right) * 1000) / 1000;
+  const thickIn = Math.round((e.up + e.down) * 1000) / 1000;
+  const flex = game.bends && lie.id === "flat";
+  const o = lie.side;
+  const shape: PathPiece["shape"] = flex ? "flex" : o.kind === "ellipse" ? (Math.abs(o.a - o.b) < 1e-9 ? "round" : "ellipse") : "box";
+  // cones keep their taper and soft cubes their round corners; pipes, discs and crates are close enough to rectangles
+  const shaped = shape === "box" && o.kind === "poly" && (game.kind === "cone" || o.corner > 0.6);
+  const label = pieceLies(game).length > 1 ? `, ${lie.label.toLowerCase()}` : "";
+  return {
+    id: game.id === OWN_PIECE_ID ? "own" : `${game.id}/${lie.id}`,
+    name: `${game.name}${label}`.slice(0, 80),
+    lengthIn,
+    thickIn,
+    shape,
+    minRadiusIn: flex ? Math.round(lengthIn * 0.36 * 4) / 4 : 0,
+    squeezeIn: Math.min(game.squeezeIn, thickIn / 3),
+    ...(shaped ? { outline: outlinePoints(o, 3).map((p) => ({ x: Math.round((p.x + (e.left - e.right) / 2) * 1000) / 1000, y: Math.round((p.y + (e.down - e.up) / 2) * 1000) / 1000 })) } : {}),
+    game,
+    lie: lie.id,
+  };
+}
+
+/** A library piece as this tab starts it: the ring keeps the light squeeze the practice layout was built with. */
+export const pathLibraryPiece = (game: GamePiece): GamePiece => (game.id === "note-2024" ? { ...game, squeezeIn: 0.25 } : game);
+
+/** The game piece behind a design, including designs saved before the shared list. */
+export function pathGame(p: PathPiece): { game: GamePiece; lie: string } {
+  if (p.game) return { game: p.game, lie: p.lie ?? pieceLies(p.game)[0]!.id };
+  const old = PATH_PIECES.find((q) => q.id === p.id);
+  if (old) return { game: old.game!, lie: old.lie! };
+  const kind = p.shape === "round" ? "ball" : p.shape === "ellipse" ? "football" : p.shape === "flex" ? "disc" : "box";
+  const template = findPiece(kind === "ball" ? "fuel-2026" : kind === "football" ? "football" : kind === "disc" ? "note-2024" : "cube-2018")!;
+  const thick = p.thickIn;
+  const game: GamePiece = {
+    ...template,
+    id: OWN_PIECE_ID,
+    name: "My own piece",
+    kind,
+    lengthIn: p.lengthIn,
+    widthIn: kind === "box" || kind === "disc" ? p.lengthIn : thick,
+    heightIn: thick,
+    holeIn: 0,
+    bends: p.shape === "flex",
+    squeezeIn: p.squeezeIn,
+    note: "Your own numbers.",
+    weightKnown: true,
+  };
+  return { game, lie: kind === "football" ? "nose" : kind === "disc" ? "flat" : kind === "box" ? "flat" : "ball" };
+}
 
 /** How far along the path one roller stays pressed on the piece. */
 export function contactSpan(p: PathPiece, rollerR: number): number {
@@ -269,6 +336,117 @@ export const PATH_EXAMPLES: PathExample[] = [
   })),
 ];
 
+// ---------------------------------------------------------------- fitting the layout to a piece
+
+export type PathFit = { ok: true; design: PathDesign; notes: string[] } | { ok: false; reason: string };
+
+/** An arc of `deg` degrees from `from`, heading `headingDeg`, turning clockwise (-1) or counter-clockwise (+1). */
+function arcPoints(from: Pt, headingDeg: number, radius: number, deg: number, turn: 1 | -1, n: number): Pt[] {
+  const at = (h: number): Pt => ({ x: Math.cos((h * Math.PI) / 180), y: Math.sin((h * Math.PI) / 180) });
+  const toCentre = at(headingDeg + 90 * turn);
+  const centre = { x: from.x + toCentre.x * radius, y: from.y + toCentre.y * radius };
+  return Array.from({ length: n }, (_, i) => {
+    const out = at(headingDeg + turn * ((deg * (i + 1)) / n) - 90 * turn);
+    return { x: Math.round((centre.x + out.x * radius) * 100) / 100, y: Math.round((centre.y + out.y * radius) * 100) / 100 };
+  });
+}
+
+const round2 = (v: number) => Math.round(v * 100) / 100;
+
+interface Shape2 {
+  trunk: Pt[];
+  shooter: Pt[];
+  amp: Pt[];
+}
+
+/** Path shapes worth trying for a piece, gentlest first: the current one, curved towers, then a straight ramp. */
+function pathShapes(d: PathDesign): Shape2[] {
+  const T = d.piece.thickIn;
+  const L = d.piece.lengthIn;
+  const half = d.robot.frameLengthIn / 2;
+  // the tightest curve this piece likes
+  const need = d.piece.shape === "flex" ? d.piece.minRadiusIn * 1.3 : d.piece.shape === "round" ? T * 0.8 + 2 : L / 2 + T / 2 + 3;
+  const out: Shape2[] = [{ trunk: d.trunk, shooter: d.shooter, amp: d.amp }];
+  const y0 = round2(Math.max(T / 2 + 0.4, 1.2));
+  const twoExits = d.amp.length > 0;
+  const tower = (radius: number) => {
+    const x0 = round2(half - 2);
+    // back and up: from level, turning until the piece climbs at `climb` degrees
+    for (const climb of [70, 90, 50]) {
+      const start = { x: x0, y: y0 };
+      const curve = arcPoints(start, 180, radius, climb, -1, 4);
+      const end = curve[curve.length - 1]!;
+      const heading = 180 - climb;
+      const up = { x: round2(end.x + Math.cos((heading * Math.PI) / 180) * 4), y: round2(end.y + Math.sin((heading * Math.PI) / 180) * 4) };
+      if (up.x < -half + 2) continue;
+      const shooter = arcPoints(up, heading, radius, heading - 45, -1, 3);
+      const trunk = [start, ...curve, up];
+      if (twoExits) out.push({ trunk, shooter, amp: arcPoints(up, heading, radius, 45, 1, 3) });
+      out.push({ trunk, shooter, amp: [] });
+    }
+  };
+  tower(need);
+  // no bends at all: a straight ramp up and back, for long stiff pieces
+  for (const deg of [30, 45, 60]) {
+    const x0 = half - 3;
+    const rise = Math.tan((deg * Math.PI) / 180);
+    const start = { x: round2(x0), y: round2(Math.max(y0, T / 2 / Math.cos((deg * Math.PI) / 180) + 0.3)) };
+    const along = (x: number): Pt => ({ x: round2(x), y: round2(start.y + (x0 - x) * rise) });
+    const end = Math.max(-half + 3, x0 - Math.max(12, L));
+    out.push({ trunk: [start, along((x0 + end) / 2)], shooter: [along(end)], amp: [] });
+  }
+  tower(need * 1.5);
+  tower(need * 2.2);
+  return out;
+}
+
+const laneErrors = (a: Analysis): number => a.problems.filter((p) => p.severity === "error" && !p.text.includes("can stall")).length;
+const topOf = (s: Shape2): number => Math.max(...[...s.trunk, ...s.shooter, ...s.amp].map((p) => p.y));
+
+/**
+ * Looks for a path, roller size and roller placement with no blocking problems for this piece: the current path first,
+ * then gentler curves, then a straight ramp. Frame height and height limit go up only if nothing fits under them.
+ */
+export function fitPathLayout(d: PathDesign, maxBuilds = 24): PathFit {
+  const T = d.piece.thickIn;
+  const shapes = pathShapes(d);
+  const dias = [...new Set([d.rollerDiaIn, 2, ...(d.piece.shape === "box" || T > 10 ? [3] : [])])];
+  const modes: RollerMode[] = [...new Set<RollerMode>([d.mode, "right", "left"])];
+  // how tall the robot is allowed to get, in steps
+  const ceilings = [d.robot.maxHeightIn, 52, 66].filter((v, i) => i === 0 || v > d.robot.maxHeightIn);
+  let builds = 0;
+  for (const ceiling of ceilings) {
+    const fitting = shapes.filter((s) => topOf(s) + T / 2 <= ceiling - 0.5);
+    for (const s of fitting) {
+      const robot = { ...d.robot, maxHeightIn: ceiling, frameHeightIn: Math.min(ceiling, Math.max(d.robot.frameHeightIn, Math.ceil(topOf(s) + T / 2 + 3))) };
+      const bare: PathDesign = { ...d, ...s, backUpIn: s.amp.length ? d.backUpIn : 0, robot, rollers: [], motors: [] };
+      if (laneErrors(analyzeRollerPath(bare))) continue;
+      for (const rollerDiaIn of dias) {
+        for (const mode of modes) {
+          if (builds++ >= maxBuilds) return { ok: false, reason: noFit(d) };
+          const built = autoBuild({ ...bare, rollerDiaIn, mode });
+          if (analyzeRollerPath(built).problems.some((p) => p.severity === "error")) continue;
+          const notes: string[] = [];
+          if (s.trunk !== d.trunk) notes.push("the path was redrawn");
+          if (d.amp.length && !s.amp.length) notes.push("there is only one exit now");
+          if (rollerDiaIn !== d.rollerDiaIn) notes.push(`rollers are now ${rollerDiaIn} in`);
+          if (robot.frameHeightIn !== d.robot.frameHeightIn) notes.push(`frame height is now ${robot.frameHeightIn} in`);
+          if (ceiling !== d.robot.maxHeightIn) notes.push(`the height limit is now ${ceiling} in: check that your game allows it`);
+          return { ok: true, design: built, notes };
+        }
+      }
+    }
+  }
+  return { ok: false, reason: noFit(d) };
+}
+
+const noFit = (d: PathDesign): string =>
+  d.piece.lengthIn < 0.5
+    ? `Seen from the side it is only ${d.piece.lengthIn.toFixed(2)} in long, so rollers cannot keep hold of it as it moves. Try another way for it to lie.`
+    : d.piece.thickIn > 14 || d.piece.lengthIn > 16
+    ? `This piece is ${d.piece.lengthIn.toFixed(1)} in long and ${d.piece.thickIn.toFixed(1)} in thick in this view. A ${d.robot.frameLengthIn} in robot has no room to carry it up through rollers. Teams usually hold a piece this size outside the robot with an intake and arm.`
+    : `No path we tried keeps this piece held with no clashes. Try another way for it to lie, a longer frame, or shape the path yourself.`;
+
 // ---------------------------------------------------------------- drawing
 
 const layer = (name: string, color: number, stroke: string, dashed = false): Layer => ({ name, color, stroke, dashed, shapes: [], points: [], texts: [] });
@@ -350,6 +528,10 @@ export function pathDrawingSpec(d: PathDesign, a: Analysis): DrawingSpec {
     belts.shapes.push(seg(pt(run.a.x + n.x, run.a.y + n.y), pt(run.b.x + n.x, run.b.y + n.y)), seg(pt(run.a.x - n.x, run.a.y - n.y), pt(run.b.x - n.x, run.b.y - n.y)));
   }
   const fork = pathAt(a.lanes.shooter, a.lanes.forkS).p;
+  // the piece as it enters
+  const sketch = layer("PIECE", 4, "#1a8f8f", true);
+  const entry = poseAt(a.lanes.shooter, 0, d.piece);
+  sketch.shapes.push({ kind: "poly", pts: entry.outline });
   const dims: DrawingDim[] = [
     { kind: "linear", a: pt(-half, 0), b: pt(half, 0), axis: "x", offset: -4, label: `frame ${d.robot.frameLengthIn}` },
     { kind: "linear", a: pt(xs[0]!, 0), b: pt(xs[0]!, d.robot.maxHeightIn), axis: "y", offset: -3, label: `limit ${d.robot.maxHeightIn}` },
@@ -359,7 +541,7 @@ export function pathDrawingSpec(d: PathDesign, a: Analysis): DrawingSpec {
     title: `Roller path: ${d.piece.name}`,
     fileName: "roller-path",
     view: "Side view. x forward from robot centre, y up from the floor, inches",
-    geometry: [frame, limit, plate, shooter, amp, driven, idle, belts].filter((l) => l.shapes.length),
+    geometry: [frame, limit, sketch, plate, shooter, amp, driven, idle, belts].filter((l) => l.shapes.length),
     dims,
     table: {
       heading: "Rollers and spin direction",
@@ -371,6 +553,7 @@ export function pathDrawingSpec(d: PathDesign, a: Analysis): DrawingSpec {
       }),
     },
     notes: [
+      `Game piece: ${d.piece.name}: ${d.piece.lengthIn.toFixed(2)} in along the path, ${d.piece.thickIn.toFixed(2)} in thick.`,
       "Geometry and speed estimate, not a force simulation. Check with a prototype.",
       `CCW = ${spinText(1)}, CW = ${spinText(-1)}, as seen in this view.`,
       ...d.motors.flatMap((m) => {

@@ -2,13 +2,22 @@ import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   DEFAULT_SLIP,
-  PIECE_PRESETS,
   STIFFNESS_WINDOW,
+  editPiece,
   encodeSetupParams,
+  findPiece,
+  gamePieceSchema,
+  lieOf,
+  outlineExtent,
+  pieceGrip,
+  squeezeWindow,
+  stiffnessClass,
   shooterResult,
   type ShooterInput,
   type ShooterStiffness,
   type ShooterStyle,
+  type GamePiece,
+  type SetupValue,
   type ShotLog,
 } from "@frckickoff/shared";
 import { useSetupField } from "../features/sim/setup/SetupScope";
@@ -18,6 +27,7 @@ import { XYChart } from "../features/calc/XYChart";
 import { TestLog } from "../features/shooter/TestLog";
 import { toShots } from "../features/shooter/shots";
 import { FlightLab } from "../features/shooter/FlightLab";
+import { LieSelect, PieceFields, PieceSelect, outlinePath } from "../features/pieces/PiecePicker";
 
 export function ShooterLabPage() {
   const [params, setParams] = useSearchParams();
@@ -63,6 +73,10 @@ function Lab() {
   const [size, setSize] = useSetupField("pieceIn", 5.91);
   const [mass, setMass] = useSetupField("pieceLb", 0.47);
   const [stiffRaw, setStiff] = useSetupField<ShooterStiffness>("stiffness", "foam");
+  // the whole piece is only stored when it is your own; a past piece is stored by its id
+  const [ownRaw, setOwn] = useSetupField<SetupValue>("gp", null);
+  const [lieRaw, setLie] = useSetupField("lie", "");
+  const [gripRaw, setGrip] = useSetupField("grip", "tb");
   const [styleRaw, setStyle] = useSetupField<ShooterStyle>("style", "hood");
   const [wheel, setWheel] = useSetupField("wheelIn", 4);
   const [duro, setDuro] = useSetupField("durometer", "medium");
@@ -87,8 +101,19 @@ function Lab() {
 
   const style: ShooterStyle = styleRaw === "two" ? "two" : "hood";
   const stiffness: ShooterStiffness = stiffRaw in STIFFNESS_WINDOW ? stiffRaw : "foam";
-  const past = PIECE_PRESETS.find((p) => p.id === preset) ?? null;
-  const window_ = past ?? STIFFNESS_WINDOW[stiffness];
+  const stored = gamePieceSchema.safeParse(ownRaw);
+  // setups saved before the shared list hold only a size and a weight for "my own": read those as a ball
+  const piece: GamePiece = stored.success
+    ? stored.data
+    : (findPiece(preset) ?? editPiece(findPiece("fuel-2026")!, { lengthIn: Math.min(40, Math.max(0.1, size)), weightLb: Math.min(20, Math.max(0.02, mass)) }));
+  const lie = lieOf(piece, lieRaw).id;
+  const grip = gripRaw === "lr" ? "lr" : "tb";
+  const held = pieceGrip(piece, lie, grip);
+  const window_ = squeezeWindow(piece.id, held.sizeIn, stiffness);
+  const gripMatters = (() => {
+    const [a, b] = [pieceGrip(piece, lie, "tb"), pieceGrip(piece, lie, "lr")];
+    return Math.abs(a.sizeIn - b.sizeIn) > 0.01 || (a.rollDiaIn === null) !== (b.rollDiaIn === null);
+  })();
   const motorId = knownMotor(motor, "kraken-x60");
   const slip = slipSet > 0 ? slipSet : DEFAULT_SLIP[style];
   const shots = toShots(rawShots);
@@ -110,6 +135,8 @@ function Lab() {
     wheelsWeightLb: wheelsLb,
     extraFlywheelLb: flyLb,
     extraFlywheelDiameterIn: flyIn,
+    rollDiaIn: held.rollDiaIn === null ? null : size,
+    inertiaFactor: held.inertiaFactor,
   };
   const key = JSON.stringify(input);
   const r = useMemo(() => shooterResult(input), [key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -119,14 +146,33 @@ function Lab() {
   const minIn = (size * window_.minPct) / 100;
   const maxIn = (size * window_.maxPct) / 100;
 
-  const choosePreset = (id: string) => {
-    setPreset(id);
-    const p = PIECE_PRESETS.find((x) => x.id === id);
-    if (!p) return;
-    setSize(p.sizeIn);
-    setMass(p.massLb);
-    setStiff(p.stiffness);
-    setGap(Number((p.sizeIn * (1 - (p.minPct + p.maxPct) / 200)).toFixed(2)));
+  const gapFor = (sizeIn: number, w: { minPct: number; maxPct: number }) => Number((sizeIn * (1 - (w.minPct + w.maxPct) / 200)).toFixed(2));
+
+  /** Sets the squeezed size and a starting gap for a piece, pose and grip. */
+  const holdIt = (p: GamePiece, lieId: string, side: "tb" | "lr", stiff: ShooterStiffness) => {
+    const g = pieceGrip(p, lieId, side);
+    setLie(lieId);
+    setGrip(side);
+    setSize(g.sizeIn);
+    setGap(gapFor(g.sizeIn, squeezeWindow(p.id, g.sizeIn, stiff)));
+  };
+
+  const choosePiece = (p: GamePiece) => {
+    setPreset(p.id);
+    setOwn(p.id === "own" ? p : null);
+    setMass(p.weightLb);
+    const stiff = stiffnessClass(p);
+    setStiff(stiff);
+    holdIt(p, lieOf(p, "").id, "tb", stiff);
+  };
+
+  /** Editing a number keeps the pose, grip and gap unless the squeezed size changes. */
+  const editedPiece = (p: GamePiece) => {
+    const next = pieceGrip(p, lieOf(p, lie).id, grip);
+    setPreset(p.id);
+    setOwn(p);
+    setMass(p.weightLb);
+    if (Math.abs(next.sizeIn - held.sizeIn) > 1e-6) holdIt(p, lieOf(p, lie).id, grip, stiffness);
   };
 
   const trajectory = `/simulate?tool=trajectory&s=${encodeSetupParams({
@@ -147,28 +193,27 @@ function Lab() {
       <div className="two-col">
         <div className="card">
           <h3>Game piece and wheel</h3>
-          <div className="field">
-            <label>Game piece</label>
-            <select value={past ? past.id : "custom"} onChange={(e) => choosePreset(e.target.value)}>
-              <option value="custom">My own (type it in)</option>
-              {PIECE_PRESETS.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
+          <div className="pv-controls">
+            <PieceSelect piece={piece} onChange={choosePiece} />
+            <LieSelect piece={piece} lie={lie} onChange={(id) => holdIt(piece, id, grip, stiffness)} />
+            {gripMatters && (
+              <div className="field">
+                <label htmlFor="sh-grip">Squeezed from</label>
+                <select id="sh-grip" value={grip} onChange={(e) => holdIt(piece, lie, e.target.value === "lr" ? "lr" : "tb", stiffness)}>
+                  <option value="tb">Top and bottom</option>
+                  <option value="lr">Left and right (side wheels)</option>
+                </select>
+              </div>
+            )}
           </div>
           <div className="field-row">
-            <NumField label={preset === "note-2024" ? "Thickness squeezed (in)" : "Diameter (in)"} value={size} onChange={setSize} step={0.05} min={0.5} />
+            <NumField label="Squeezed size (in)" value={size} onChange={setSize} step={0.05} min={0.1} />
             <NumField label="Weight (lb)" value={mass} onChange={setMass} step={0.01} min={0.01} />
             <div className="field">
               <label>Stiffness feel</label>
               <select
                 value={stiffness}
-                onChange={(e) => {
-                  setStiff(e.target.value === "hard" ? "hard" : e.target.value === "inflated" ? "inflated" : "foam");
-                  setPreset("custom");
-                }}
+                onChange={(e) => setStiff(e.target.value === "hard" ? "hard" : e.target.value === "inflated" ? "inflated" : "foam")}
               >
                 {(Object.keys(STIFFNESS_WINDOW) as ShooterStiffness[]).map((k) => (
                   <option key={k} value={k}>
@@ -178,6 +223,11 @@ function Lab() {
               </select>
             </div>
           </div>
+          <details>
+            <summary>Piece numbers</summary>
+            <PieceFields piece={piece} onChange={editedPiece} feel={false} />
+          </details>
+          {held.rollDiaIn === null && <p className="calc-hint">Held this way it has a flat side, so it slides through and gets no spin.</p>}
           <div className="field">
             <label>Shooter layout</label>
             <select value={style} onChange={(e) => setStyle(e.target.value === "two" ? "two" : "hood")}>
@@ -217,13 +267,19 @@ function Lab() {
             <Stat label="Recommended start" value={`${window_.minPct} to ${window_.maxPct} %`} sub={`${minIn.toFixed(2)} to ${maxIn.toFixed(2)} in`} />
             <Stat label="Gap for that window" value={`${(size - maxIn).toFixed(2)} to ${(size - minIn).toFixed(2)} in`} />
           </div>
-          <p className="muted">{past ? past.source : STIFFNESS_WINDOW[stiffness].note}</p>
+          <p className="muted">{window_.source}</p>
+          {size < 0.5 && <p className="il-bad">Only {size.toFixed(2)} in thick this way: too thin to squeeze by a repeatable amount. Try another grip or pose.</p>}
+          {(r.squishIn <= 0 || r.squishPct > 2 * window_.maxPct) && (
+            <p>
+              <button onClick={() => setGap(gapFor(size, window_))}>Fit the layout to this piece</button>
+            </p>
+          )}
           <p>
             <strong>Too little:</strong> slipping, low and uneven exit speed, very sensitive to worn pieces.
             <br />
             <strong>Too much:</strong> high current, the wheel bogs down, the piece deforms and leaves unpredictably, wheels and pieces get chewed up.
           </p>
-          <ShooterDrawing style={style} size={size} wheel={wheel} gap={gap} />
+          <ShooterDrawing style={style} size={size} wheel={wheel} gap={gap} piece={piece} lie={lie} grip={grip} />
         </div>
       </div>
 
@@ -288,9 +344,11 @@ function Lab() {
         <Link className="button" to={trajectory}>
           Open the trajectory calculator with these numbers →
         </Link>
+        {piece.kind !== "ball" && <p className="muted">That calculator treats the piece as a ball. Use the Flight tab for its real shape.</p>}
       </div>
 
       <TestLog
+        key={`${piece.id} ${lie} ${grip}`}
         shots={shots}
         onChange={setShots}
         pieceSizeIn={size}
@@ -304,10 +362,10 @@ function Lab() {
         <pre>{`compression       = piece size − gap                          = ${r.squishIn.toFixed(2)} in (${r.squishPct.toFixed(0)} %)
 surface speed     = π × wheel diameter × RPM                  = ${r.surfaceSpeedFtPerSec.toFixed(1)} ft/s
 exit speed        = surface speed × factor${style === "two" ? " (average of the two)" : ""}             = ${r.exitSpeedFtPerSec.toFixed(1)} ft/s
-spin              = ${style === "hood" ? "2 × exit speed ÷ diameter (ball rolls on the hood)" : "difference in wheel speeds × factor ÷ diameter"}
-ball energy       = ½ m v² + ½ I ω²  (solid ball, I = 2/5 m r²)  = ${r.ballEnergyJ.toFixed(1)} J
+spin              = ${held.rollDiaIn === null ? "none: a flat side slides" : style === "hood" ? "2 × exit speed ÷ diameter (it rolls on the hood)" : "difference in wheel speeds × factor ÷ diameter"}
+piece energy      = ½ m v² + ½ I ω²  (I = ${held.inertiaFactor.toFixed(2)} m r²; no spin if it slides)  = ${r.ballEnergyJ.toFixed(1)} J
 wheel inertia     = ½ m r² for wheels plus flywheel               = ${r.inertiaKgM2.toExponential(2)} kg·m²
-energy taken      = 2 × ball energy (about half is lost to slip)
+energy taken      = 2 × piece energy (about half is lost to slip)
 spin-up, recovery = motor curve under the current limit, stepped in time`}</pre>
         <Assumptions>
           <li>{MOTOR_SOURCE}</li>
@@ -321,17 +379,25 @@ spin-up, recovery = motor curve under the current limit, stepped in time`}</pre>
   );
 }
 
-function ShooterDrawing({ style, size, wheel, gap }: { style: ShooterStyle; size: number; wheel: number; gap: number }) {
-  const extent = Math.max(wheel * 2 + gap, wheel + size + 2, 6);
-  const s = 180 / extent;
+/** The piece as it sits in the wheels, at full size. With side wheels the picture is the view from above. */
+function ShooterDrawing({ style, size, wheel, gap, piece, lie, grip }: { style: ShooterStyle; size: number; wheel: number; gap: number; piece: GamePiece; lie: string; grip: "tb" | "lr" }) {
+  const pose = lieOf(piece, lie);
+  const outline = grip === "tb" ? pose.side : pose.top;
+  const e = outlineExtent(outline, 0);
+  const high = Math.max(0.01, e.up + e.down);
+  // inches per outline inch: the squeezed size may have been typed over
+  const k = size / high;
+  const long = (e.left + e.right) * k;
+  const s = Math.min(180 / Math.max(wheel * 2 + gap, wheel + size + 1, 6), 300 / Math.max(long, wheel, 1));
   const R = (wheel / 2) * s;
   const cx = 160;
   const bottom = 195;
   const wheelY = bottom - R;
   const top = wheelY - R - Math.max(0, gap) * s;
-  const ballR = (size / 2) * s;
+  const middle = (top + wheelY - R) / 2;
+  const hole = (grip === "tb" ? pose.roundSide : pose.roundTop) ? (piece.holeIn / 2) * k * s : 0;
   return (
-    <svg className="calc-draw" viewBox="0 0 320 200" role="img" aria-label="The piece squeezed between the wheel and the backing">
+    <svg className="calc-draw" viewBox="0 0 320 200" role="img" aria-label={`${piece.name} squeezed between the wheel and the backing`}>
       <circle cx={cx} cy={wheelY} r={R} fill="none" stroke="var(--series-1)" strokeWidth={3} />
       <circle cx={cx} cy={wheelY} r={3} fill="var(--series-1)" />
       {style === "hood" ? (
@@ -339,8 +405,13 @@ function ShooterDrawing({ style, size, wheel, gap }: { style: ShooterStyle; size
       ) : (
         <circle cx={cx} cy={top - R} r={R} fill="none" stroke="var(--series-3)" strokeWidth={3} />
       )}
-      <circle cx={cx} cy={(top + wheelY - R) / 2} r={ballR} fill="var(--series-2)" fillOpacity={0.25} stroke="var(--series-2)" strokeDasharray="4 3" />
-      <text x={6} y={14}>Dashed: the piece at full size</text>
+      <g transform={`translate(${cx} ${middle + ((e.up - e.down) / 2) * k * s})`} fill="var(--series-2)" fillOpacity={0.25} stroke="var(--series-2)" strokeDasharray="4 3">
+        <path d={outlinePath(outline, k * s, true)} />
+        {hole > 0 && <circle r={hole} fill="none" />}
+      </g>
+      <text x={6} y={14} fill="currentColor">
+        {grip === "tb" ? "Dashed: the piece at full size" : "From above. Dashed: the piece"}
+      </text>
     </svg>
   );
 }

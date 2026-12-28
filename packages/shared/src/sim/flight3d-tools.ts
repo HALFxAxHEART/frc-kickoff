@@ -1,5 +1,5 @@
 /** Things built on the 3D flight: wheels to launch speed, find the shot, forgiveness map, repeated shots. */
-import { crossTarget, flyShot, type FlightInput, type FlightLaunch, type FlightResult, type FlightResultKind, type FlightShape, type FootballThrow } from "./flight3d";
+import { crossTarget, flyShot, goalPasses, isFlat, isTumbling, type FlightInput, type FlightLaunch, type FlightResult, type FlightResultKind, type FlightShape, type FootballThrow } from "./flight3d";
 import { DEFAULT_SLIP, surfaceSpeedMPerSec } from "./shooter";
 
 export * from "./flight3d";
@@ -31,7 +31,8 @@ export interface WheelLaunch {
   warnings: string[];
 }
 
-export function wheelLaunch(w: FlightWheels, shape: FlightShape, pieceDiaIn: number, footballThrow: FootballThrow): WheelLaunch {
+/** `pieceDiaIn` is the size the wheels squeeze (see `grippedIn`). `lie` matters for a disc on edge. */
+export function wheelLaunch(w: FlightWheels, shape: FlightShape, pieceDiaIn: number, footballThrow: FootballThrow, lie = ""): WheelLaunch {
   const slip = w.slip > 0 ? w.slip : DEFAULT_SLIP[w.mode === "hood" ? "hood" : "two"];
   const ratio = Math.max(0.1, w.ratio);
   const v1 = surfaceSpeedMPerSec(w.motorRpm / ratio, w.wheelIn);
@@ -40,7 +41,10 @@ export function wheelLaunch(w: FlightWheels, shape: FlightShape, pieceDiaIn: num
   const rpm = (radS: number) => (radS * 60) / (2 * Math.PI);
   const tilt = w.mode === "tilted" ? (w.tiltDeg * Math.PI) / 180 : 0;
   const exit = w.mode === "hood" ? v1 * slip : w.mode === "tilted" ? v1 * Math.cos(tilt) * slip : ((v1 + v2) / 2) * slip;
-  const flat = shape === "disc" || shape === "ring";
+  const flat = isFlat(shape);
+  const tumbling = isTumbling(shape);
+  // a disc leaving on edge like a wheel is spun by rollers above and below, not beside it
+  const onEdge = flat && lie === "rolling";
   const out: WheelLaunch = { speedFps: exit / 0.3048, backRpm: 0, sideRpm: 0, axisRpm: 0, slip, warnings: [] };
   const hoodSpin = rpm((2 * exit) / d);
   const diffSpin = rpm(((v1 - v2) * slip) / d);
@@ -49,14 +53,16 @@ export function wheelLaunch(w: FlightWheels, shape: FlightShape, pieceDiaIn: num
     if (flat) out.axisRpm = hoodSpin;
     else out.backRpm = hoodSpin;
   } else if (w.mode === "two") {
-    if (flat) out.warnings.push("Wheels above and below would flip a disc or ring instead of spinning it flat. Use side wheels.");
+    if (onEdge) out.axisRpm = diffSpin;
+    else if (flat) out.warnings.push("Wheels above and below would flip a disc or ring instead of spinning it flat. Use side wheels.");
     else out.backRpm = diffSpin;
   } else if (w.mode === "side") {
     if (flat) out.axisRpm = diffSpin;
-    else if (shape === "ball") out.sideRpm = -diffSpin;
+    else if (shape === "ball" || tumbling) out.sideRpm = -diffSpin;
     else if (Math.abs(diffSpin) > 1) out.warnings.push("Unequal side wheels would yaw a football. That is not modelled: use equal speeds, or the tilted layout for a spiral.");
   } else {
     if (flat) out.warnings.push("Tilted wheels would roll a disc or ring over. Use side wheels.");
+    else if (tumbling) out.warnings.push("Tilted wheels do not spiral this shape here. It is flown tumbling.");
     else out.axisRpm = rpm((v1 * Math.sin(tilt) * slip) / (d / 2));
   }
   if (shape === "football") {
@@ -90,12 +96,25 @@ export interface FindShot {
   shots: FoundShot[];
   /** Why there is nothing, in plain words. */
   why: string | null;
+  /** True when the goal has an inner goal the piece cannot pass, so the outer opening was aimed at. */
+  outerOnly: boolean;
 }
 
 export function findShot(input: FlightInput, solve: "angle" | "speed", spinFollows: boolean): FindShot {
   const { goal, place } = input;
   const top = goal.shape === "top";
-  const inner = top ? null : goal.inner;
+  const fits = goalPasses(input.piece, goal);
+  const outerOnly = fits.inner !== null && fits.inner !== "yes";
+  if (fits.outer !== "yes")
+    return {
+      shots: [],
+      outerOnly,
+      why:
+        fits.outer === "no"
+          ? "This piece is too big for the goal. It does not fit however it is held."
+          : "It would only fit held just right. It is flown tumbling here, so there is no sure shot through this goal.",
+    };
+  const inner = top || outerOnly ? null : goal.inner;
   const tx = place.distanceIn + (inner?.depthIn ?? 0);
   const ty = -place.offsetIn;
   const tz = inner?.centreIn ?? goal.centreIn;
@@ -153,6 +172,7 @@ export function findShot(input: FlightInput, solve: "angle" | "speed", spinFollo
   }
   found.sort((a, b) => (a.result === b.result ? a.angleDeg - b.angleDeg || a.speedFps - b.speedFps : a.result === "inner" ? -1 : 1));
   return {
+    outerOnly,
     shots: found,
     why: found.length
       ? null
@@ -160,7 +180,7 @@ export function findShot(input: FlightInput, solve: "angle" | "speed", spinFollo
         ? "The middle of the piece can be aimed at the target, but the piece clips the goal on the way."
         : solve === "angle"
           ? "Cannot reach: no launch angle gets there at this speed."
-          : "Cannot reach: no speed up to 120 ft/s gets there at this angle.",
+          : "Cannot reach: no speed up to 120 ft/s gets there at this angle. A light, big piece loses speed fast: move closer or change the angle.",
   };
 }
 

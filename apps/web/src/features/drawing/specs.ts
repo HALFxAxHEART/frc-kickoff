@@ -3,6 +3,8 @@ import {
   analyzeArm,
   barContact,
   exitXIn,
+  lieOf,
+  straightShape,
   FRAME_BOX,
   MOTOR_SPECS,
   ROLLER_SURFACES,
@@ -12,11 +14,13 @@ import {
   type ArmAnalysis,
   type DrawingDim,
   type DrawingSpec,
+  type GamePiece,
   type Layer,
   type Pt,
   type Shape,
   type SlapdownConfig,
   type StraightenerConfig,
+  rollerLie,
 } from "@frckickoff/shared";
 import type { LabState } from "../intake-lab/labState";
 
@@ -60,6 +64,24 @@ const highest = (circles: { x: number; y: number; r: number }[]): Pt => circles.
 const furthest = (circles: { x: number; y: number; r: number }[]): Pt => circles.reduce<Pt>((best, c) => (c.x + c.r > best.x ? { x: c.x + c.r, y: c.y } : best), { x: -Infinity, y: 0 });
 
 const BLOCK_NOTE = "x = inches in front of the frame edge (negative = inside the robot). y = inches above the carpet.";
+
+/** The piece's own sizes in words. */
+const sizeText = (p: LabState["piece"]): string => {
+  const [l, w, h] = [n2(p.lengthIn), n2(p.widthIn), n2(p.heightIn)];
+  switch (p.kind) {
+    case "ball":
+      return `${l} in diameter`;
+    case "football":
+    case "tube":
+      return `${l} in long, ${w} in across`;
+    case "disc":
+      return `${l} in across, ${h} in thick${p.holeIn ? `, ${n2(p.holeIn)} in hole` : ""}`;
+    case "box":
+      return `${l} x ${w} x ${h} in`;
+    case "cone":
+      return `${l} in tall, ${w} in base`;
+  }
+};
 
 // ---------------------------------------------------------------- roller bars and 4-bar
 
@@ -147,6 +169,7 @@ export function rollerDrawing(view: LabState, arm: ArmAnalysis = analyzeArm(view
     },
     notes: [
       BLOCK_NOTE,
+      `Tested with ${view.piece.name}, ${rollerLie(view.piece, view.lie).label.toLowerCase()}: ${sizeText(view.piece)}, ${n2(view.piece.weightLb)} lb${view.piece.weightKnown ? "" : " (weight is a guess)"}.`,
       `Link lengths, pin to pin: A-C ${length(l.a, l.c)}, B-D ${length(l.b, l.d)}, C-D ${length(l.c, l.d)}, A-B ${length(l.a, l.b)}.`,
       `Roller motor ${motorName(view.rollerMotorId)}. Arm motor ${motorName(view.armDrive.motorId)}. Spin is as seen here, front of robot to the right.`,
       stowedPose ? "Side plates, belts and motors are not drawn." : "This linkage cannot make the whole move, so no folded position is drawn.",
@@ -156,7 +179,10 @@ export function rollerDrawing(view: LabState, arm: ArmAnalysis = analyzeArm(view
 
 // ---------------------------------------------------------------- slap-down
 
-export function slapDrawing(cfg: SlapdownConfig): DrawingSpec {
+/** "2025 Coral (pipe): 11.88 x 4.50 x 4.50 in, 1.45 lb" */
+const pieceText = (p: GamePiece) => `${p.name}: ${n2(p.lengthIn)} x ${n2(p.widthIn)} x ${n2(p.heightIn)} in${p.holeIn > 0 ? `, ${n2(p.holeIn)} in hole` : ""}, ${n2(p.weightLb)} lb`;
+
+export function slapDrawing(cfg: SlapdownConfig, lie = ""): DrawingSpec {
   const pivot = cfg.arm.pivot;
   const down = cfg.rollers.map((r) => ({ ...r, ...rotateAbout(pivot, r, cfg.arm.deployDeg) }));
   const up = cfg.rollers.map((r) => ({ ...r, ...rotateAbout(pivot, r, cfg.arm.stowDeg) }));
@@ -224,6 +250,7 @@ export function slapDrawing(cfg: SlapdownConfig): DrawingSpec {
       BLOCK_NOTE,
       `Arm ${n2(cfg.arm.deployDeg)} deg down, ${n2(cfg.arm.stowDeg)} deg folded. Arm motor ${motorName(cfg.arm.motorId)}. Roller motor ${motorName(cfg.rollerMotorId)}.`,
       `Closest to bumper ${n2(geometry.bumper.gapIn)} in, to frame ${n2(geometry.frame.gapIn)} in through the swing (negative = hits). Rollers only.`,
+      `Piece ${pieceText(cfg.piece)}. ${lieOf(cfg.piece, lie).label}.`,
       "Positions come from a 2D estimate. Side plates, belts and motors are not drawn.",
     ],
   };
@@ -272,7 +299,7 @@ export function straightDrawing(cfg: StraightenerConfig): DrawingSpec {
   };
 
   return {
-    title: "Ball straightener",
+    title: "Game piece straightener",
     fileName: "straightener",
     view: "Top view, into the robot is up",
     geometry: [walls, centre, wheels],
@@ -284,7 +311,8 @@ export function straightDrawing(cfg: StraightenerConfig): DrawingSpec {
     },
     notes: [
       "Zero is the middle of the lane at the straightener entrance.",
-      `Gap = clear space between wheel faces. Ball ${n2(cfg.ball.halfLengthIn * 2)} x ${n2(cfg.ball.halfWidthIn * 2)} in.`,
+      "Gap = clear space between wheel faces.",
+      `Piece ${pieceText(cfg.piece)}. ${straightShape(cfg.piece, cfg.lie).label}.`,
       "Positions come from a flat 2D estimate. Frame, motors and belts are not drawn.",
     ],
   };

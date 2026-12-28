@@ -9,6 +9,7 @@
  * (side -1) clockwise, because its surface at the piece has to move the same way the piece does.
  */
 import type { Pt } from "./intake-arm";
+import type { GamePiece } from "./game-pieces";
 import { loopLength, nearestLoops, getDriveKind, pitchDiameter, type DriveKind } from "./belts";
 import { MOTOR_SPECS } from "./motors";
 
@@ -25,6 +26,11 @@ export interface PathPiece {
   minRadiusIn: number;
   /** How far a roller is normally pushed into the piece. */
   squeezeIn: number;
+  /** For shapes that are not a plain rectangle (cones, soft cubes): the convex side view, x along the path, y across. */
+  outline?: Pt[];
+  /** The shared game piece and how it lies. Saves from before the shared list do not have them. */
+  game?: GamePiece;
+  lie?: string;
 }
 
 /** motorId null = idle (free spinning) roller. */
@@ -269,6 +275,26 @@ export function poseAt(path: LanePath, s: number, piece: PathPiece): PiecePose {
     return [d.x * u.x + d.y * u.y, d.x * v.x + d.y * v.y];
   };
   const reach = Math.hypot(L / 2, T / 2);
+  if (piece.shape === "box" && piece.outline) {
+    const outline = piece.outline.map((q) => world(q.x, q.y));
+    return {
+      sd: (q) => {
+        let m = Infinity;
+        let inside = true;
+        for (let i = 0; i < outline.length; i++) {
+          const a0 = outline[i]!;
+          const b0 = outline[(i + 1) % outline.length]!;
+          m = Math.min(m, segDist(q, a0, b0));
+          if ((b0.x - a0.x) * (q.y - a0.y) - (b0.y - a0.y) * (q.x - a0.x) < -1e-9) inside = false;
+        }
+        return inside ? -m : m;
+      },
+      outline,
+      centre: c,
+      dir: u,
+      reach,
+    };
+  }
   if (piece.shape === "box") {
     return {
       sd: (q) => {

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { loopLength, pitchDiameter } from "./belts";
+import { findPiece, GAME_PIECES, pieceLies } from "./game-pieces";
 import {
   analyzeRollerPath,
   beltFor,
@@ -7,8 +8,11 @@ import {
   laneNeed,
   PATH_EXAMPLES,
   PATH_PIECES,
+  fitPathLayout,
+  pathGame,
+  pathLibraryPiece,
+  pathPieceFrom,
   DEFAULT_ROBOT,
-  pathAt,
   pathDrawingSpec,
   placeRollers,
   poseAt,
@@ -152,6 +156,51 @@ describe("pieces", () => {
     expect(poseAt(lanes.shooter, 10, box).sd({ x: 0, y: 14 })).toBeCloseTo(4 - 4.5 / 2, 6);
     const ring = PATH_PIECES.find((p) => p.id === "ring")!;
     expect(poseAt(lanes.shooter, 10, ring).sd({ x: 3, y: 13 })).toBeCloseTo(2, 6);
+  });
+});
+
+describe("shared game pieces", () => {
+  test("the practice pieces keep their sizes and squeeze, and match the shared list", () => {
+    for (const [old, id, lie] of [["ring", "note-2024", "flat"], ["football-nose", "football", "nose"], ["ball6", "fuel-2026", "ball"]] as const) {
+      const was = PATH_PIECES.find((p) => p.id === old)!;
+      const now = pathPieceFrom(pathLibraryPiece(findPiece(id)!), lie);
+      expect([now.shape, now.lengthIn, now.thickIn, now.squeezeIn]).toEqual([was.shape, was.lengthIn, was.thickIn, was.squeezeIn]);
+    }
+  });
+
+  test("a saved piece from before the list still names a game piece", () => {
+    const { game: _game, lie: _lie, ...old } = PATH_PIECES.find((p) => p.id === "coral")!;
+    expect([pathGame(old).game.id, pathGame(old).lie]).toEqual(["coral-2025", "end"]);
+    expect(pathGame({ ...old, id: "own", thickIn: 6, lengthIn: 6, shape: "round" }).game.kind).toBe("ball");
+  });
+
+  test("every piece, every way it lies: fits the layout or says why not", () => {
+    const report: string[] = [];
+    for (const p of GAME_PIECES) {
+      for (const lie of pieceLies(p)) {
+        const d = { ...PATH_EXAMPLES[0]!.design(), piece: pathPieceFrom(pathLibraryPiece(p), lie.id) };
+        const fit = fitPathLayout(d);
+        if (fit.ok) {
+          const a = analyzeRollerPath(fit.design);
+          expect(a.problems.filter((x) => x.severity === "error")).toEqual([]);
+          expect(a.branches.every((b) => Number.isFinite(b.timeS) && Number.isFinite(b.lengthIn))).toBe(true);
+          expect(fit.design.rollers.every((r) => Number.isFinite(r.x) && Number.isFinite(r.y))).toBe(true);
+        } else expect(fit.reason.length).toBeGreaterThan(20);
+        report.push(`${p.id}/${lie.id}: ${fit.ok ? fit.notes.join("; ") || "current path" : "NO FIT"}`);
+      }
+    }
+    console.log(report.join("\n"));
+    expect(report.filter((r) => r.includes("NO FIT")).map((r) => r.split(":")[0])).toEqual(["hatch-2019/edge"]);
+  }, 60000);
+
+  test("a cone keeps its taper", () => {
+    const cone = pathPieceFrom(findPiece("cone-2023")!, "tip");
+    expect(cone.outline!.length).toBeGreaterThan(8);
+    const lanes = buildLanes(straight([], { amp: [] }));
+    const pose = poseAt(lanes.shooter, 10, cone);
+    // 4 in above the lane centre is inside at the wide back end, outside at the tip
+    expect(pose.sd({ x: -5, y: 13 })).toBeLessThan(0);
+    expect(pose.sd({ x: 5, y: 13 })).toBeGreaterThan(0);
   });
 });
 

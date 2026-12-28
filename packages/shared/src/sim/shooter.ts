@@ -1,3 +1,6 @@
+import type { GamePiece } from "./game-pieces";
+import { lieOf } from "./game-pieces";
+import { squeezedIn } from "./flight3d";
 import { simulateFlywheel, type FlywheelSimResult } from "./flywheel";
 import { getMotor } from "./motors";
 import { GRAVITY } from "./drivetrain";
@@ -32,6 +35,47 @@ export const STIFFNESS_WINDOW: Record<ShooterStiffness, { label: string; minPct:
   hard: { label: "Hard ball", minPct: 3, maxPct: 8, note: "Weak guidance: there is little data for hard pieces. Use soft wheels and test." },
 };
 
+// ---------------------------------------------------------------- any game piece
+
+export function stiffnessClass(g: GamePiece): ShooterStiffness {
+  if (g.stiffnessNPerM >= 25000) return "hard";
+  return g.stiffnessNPerM >= 8000 || g.stiffnessNPerM <= 2500 || g.squeezeIn >= 0.9 ? "inflated" : "foam";
+}
+
+export interface PieceGrip {
+  /** The size the wheels squeeze, in. */
+  sizeIn: number;
+  /** Diameter it rolls on, or null when it slides through flat-sided. */
+  rollDiaIn: number | null;
+  /** Spin inertia as a share of m r²: solid ball 0.4, solid disc or rod 0.5, more with a hole. */
+  inertiaFactor: number;
+}
+
+/** "tb": wheel under the piece and a hood or wheel above. "lr": a wheel or rail on each side. */
+export function pieceGrip(g: GamePiece, lie: string, grip: "tb" | "lr"): PieceGrip {
+  const pose = lieOf(g, lie);
+  const sizeIn = squeezedIn(g, lie, grip);
+  const rolls = g.kind === "football" || (grip === "tb" ? pose.roundSide : pose.roundTop);
+  const hole = g.holeIn > 0 ? g.holeIn / g.widthIn : 0;
+  return { sizeIn, rollDiaIn: rolls ? sizeIn : null, inertiaFactor: g.kind === "ball" || g.kind === "football" ? 0.4 : 0.5 * (1 + hole * hole) };
+}
+
+export interface SqueezeWindow {
+  minPct: number;
+  maxPct: number;
+  source: string;
+  /** True when team reports or a manual are behind it. */
+  sourced: boolean;
+}
+
+/** The sourced window for the four pieces that have one (gripped the way the source gripped them), else the class guidance. */
+export function squeezeWindow(pieceId: string, sizeIn: number, stiffness: ShooterStiffness): SqueezeWindow {
+  const past = PIECE_PRESETS.find((p) => p.id === pieceId);
+  if (past && past.stiffness === stiffness && Math.abs(sizeIn - past.sizeIn) <= past.sizeIn * 0.02) return { minPct: past.minPct, maxPct: past.maxPct, source: past.source, sourced: true };
+  const w = STIFFNESS_WINDOW[stiffness];
+  return { minPct: w.minPct, maxPct: w.maxPct, source: `No team data for this piece gripped this way. General ${w.label.toLowerCase()} guidance: ${w.note}`, sourced: false };
+}
+
 export const DEFAULT_SLIP: Record<ShooterStyle, number> = { hood: 0.4, two: 0.85 };
 
 export interface ShooterInput {
@@ -55,6 +99,10 @@ export interface ShooterInput {
   wheelsWeightLb: number;
   extraFlywheelLb: number;
   extraFlywheelDiameterIn: number;
+  /** Diameter the piece rolls on. Left out: the squeezed size (a ball). null: it does not roll, so no spin. */
+  rollDiaIn?: number | null;
+  /** Spin inertia as a share of m r². Left out: solid ball, 0.4. */
+  inertiaFactor?: number;
 }
 
 export interface ShooterResult {
@@ -92,13 +140,15 @@ export function shooterResult(input: ShooterInput): ShooterResult {
   const squishIn = size - input.gapIn;
   const v = driveSurfaceSpeed(input.style, rpm, D, second);
   const exit = v * Math.max(0, input.slipFactor);
-  const d = size * INCH_TO_M;
+  const rolls = input.rollDiaIn !== null;
+  const d = Math.max(0.1, input.rollDiaIn ?? size) * INCH_TO_M;
   // Hood: the ball rolls on the still hood, so it spins at 2·v_exit / d. Two wheels: the speed difference turns it.
-  const spinRad =
-    input.style === "hood" ? (2 * exit) / d : (surfaceSpeedMPerSec(rpm, D) * (1 - second) * Math.max(0, input.slipFactor)) / d;
+  const spinRad = !rolls
+    ? 0
+    : input.style === "hood" ? (2 * exit) / d : (surfaceSpeedMPerSec(rpm, D) * (1 - second) * Math.max(0, input.slipFactor)) / d;
   const m = Math.max(0.01, input.pieceMassLb) * LB_TO_KG;
   const r = d / 2;
-  const Ib = 0.4 * m * r * r; // solid ball
+  const Ib = (input.inertiaFactor ?? 0.4) * m * r * r; // left out: solid ball
   const ballEnergyJ = 0.5 * m * exit * exit + 0.5 * Ib * spinRad * spinRad;
   const wheelR = (D / 2) * INCH_TO_M;
   const flyR = (Math.max(0, input.extraFlywheelDiameterIn) / 2) * INCH_TO_M;

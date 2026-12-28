@@ -1,8 +1,8 @@
 /** Runs the test sweeps off the main thread so the page stays responsive. */
-import { simulateSlapdown, simulateStraightener, type BallLie, type SlapdownConfig, type StraightenerConfig } from "@frckickoff/shared";
+import { simulateSlapdown, simulateStraightener, type SlapdownConfig, type StraightenerConfig } from "@frckickoff/shared";
 
 export type SweepJob =
-  | { kind: "slap"; cfg: SlapdownConfig; speeds: number[]; lies: BallLie[] }
+  | { kind: "slap"; cfg: SlapdownConfig; speeds: number[]; lies: string[] }
   | { kind: "straight"; cfg: StraightenerConfig; angles: number[]; offsets: number[] };
 
 export interface SweepCell {

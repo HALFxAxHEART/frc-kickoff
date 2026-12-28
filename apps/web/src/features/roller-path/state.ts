@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DRIVE_KINDS, MAX_ROLLERS, MOTOR_SPECS, type PathDesign } from "@frckickoff/shared";
+import { DRIVE_KINDS, gamePieceSchema, MAX_ROLLERS, MOTOR_SPECS, type PathDesign } from "@frckickoff/shared";
 
 const num = (min: number, max: number) => z.number().min(min).max(max);
 const point = z.object({ x: num(-60, 60), y: num(-10, 90) });
@@ -8,11 +8,15 @@ export const pathSchema: z.ZodType<PathDesign> = z.object({
   piece: z.object({
     id: z.string().max(40),
     name: z.string().max(80),
-    lengthIn: num(1, 40),
-    thickIn: num(0.5, 20),
+    lengthIn: num(0.1, 40),
+    thickIn: num(0.1, 40),
     shape: z.enum(["round", "box", "ellipse", "flex"]),
     minRadiusIn: num(0, 60),
-    squeezeIn: num(0, 3),
+    squeezeIn: num(0, 4),
+    // shapes and the shared piece came later: older saves have neither
+    outline: z.array(z.object({ x: num(-30, 30), y: num(-30, 30) })).max(80).optional(),
+    game: gamePieceSchema.optional(),
+    lie: z.string().max(20).optional(),
   }),
   trunk: z.array(point).min(2).max(20),
   shooter: z.array(point).min(1).max(20),

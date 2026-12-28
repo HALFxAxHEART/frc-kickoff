@@ -2,8 +2,14 @@ import { z } from "zod";
 import {
   FLIGHT_COEFS,
   FLIGHT_GOALS,
-  FLIGHT_PIECES,
   decodeSetupParams,
+  findPiece,
+  flightPiece,
+  gamePieceSchema,
+  isFlat,
+  isTumbling,
+  squeezedIn,
+  upgradeFlightPiece,
   encodeSetupParams,
   flightCoefs,
   wheelLaunch,
@@ -16,14 +22,8 @@ const num = (min: number, max: number) => z.number().min(min).max(max);
 
 const shotShape = {
   pieceId: z.string().max(40),
-  piece: z.object({
-    shape: z.enum(["ball", "football", "disc", "ring"]),
-    diaIn: num(1, 40),
-    lengthIn: num(1, 60),
-    thickIn: num(0.1, 12),
-    holeIn: num(0, 38),
-    massLb: num(0.02, 20),
-  }),
+  piece: gamePieceSchema,
+  lie: z.string().max(20).default(""),
   power: z.enum(["speed", "wheels"]),
   speedFps: num(0, 150),
   angleDeg: num(-10, 89),
@@ -62,23 +62,43 @@ const shotShape = {
   coefs: z.record(z.string(), num(-90, 1000)),
 };
 
-const shotSchema = z.object(shotShape);
+const oldPieceSchema = z.object({
+  shape: z.enum(["ball", "football", "disc", "ring"]),
+  diaIn: num(1, 40),
+  lengthIn: num(1, 60),
+  thickIn: num(0.1, 12),
+  holeIn: num(0, 38),
+  massLb: num(0.02, 20),
+});
+
+/** Links, saved copies and kept shots made before the shared piece list stored a smaller piece: convert it. */
+function upgrade(value: unknown): unknown {
+  if (typeof value !== "object" || value === null || !("piece" in value)) return value;
+  const old = oldPieceSchema.safeParse(value.piece);
+  if (!old.success) return value;
+  const piece = upgradeFlightPiece("pieceId" in value && typeof value.pieceId === "string" ? value.pieceId : "own", old.data);
+  return { ...value, piece, pieceId: piece.id, lie: "" };
+}
+
+const shotSchema = z.preprocess(upgrade, z.object(shotShape));
 export type ShotSettings = z.infer<typeof shotSchema>;
 
-export const flightSchema = z.object({
+const stateShape = z.object({
   ...shotShape,
   spread: z.object({ speedPct: num(0, 30), angleDeg: num(0, 20), aimDeg: num(0, 20), spinPct: num(0, 60) }),
   seed: num(0, 1_000_000),
   compare: z.array(shotSchema).max(3),
 });
+export const flightSchema = z.preprocess(upgrade, stateShape);
 export type FlightState = z.infer<typeof flightSchema>;
 
 export function defaultFlightState(): FlightState {
-  const p = FLIGHT_PIECES[0]!;
+  const p = findPiece("powercell-2020")!;
   const g = FLIGHT_GOALS[0]!;
   return {
     pieceId: p.id,
-    piece: { shape: p.shape, diaIn: p.diaIn, lengthIn: p.lengthIn, thickIn: p.thickIn, holeIn: p.holeIn, massLb: p.massLb },
+    piece: p,
+    lie: "ball",
     power: "speed",
     speedFps: 36,
     angleDeg: 29.5,
@@ -109,14 +129,19 @@ export function defaultFlightState(): FlightState {
 
 /** The engine's input for one set of settings. With wheels, speed and spin come from the wheels. */
 export function toShot(s: ShotSettings): { input: FlightInput; wheel: WheelLaunch | null } {
-  const wheel = s.power === "wheels" ? wheelLaunch(s.wheels, s.piece.shape, s.piece.diaIn, s.footballThrow) : null;
-  const spins = wheel ?? { speedFps: s.speedFps, backRpm: s.backRpm, sideRpm: s.piece.shape === "ball" ? s.sideRpm : 0, axisRpm: s.axisRpm };
-  const flat = s.piece.shape === "disc" || s.piece.shape === "ring";
-  const spiral = s.piece.shape === "football" && s.footballThrow === "spiral";
+  const piece = flightPiece(s.piece);
+  const flat = isFlat(piece.shape);
+  const tumbling = isTumbling(piece.shape);
+  // side wheels, and the wheel and rail beside a flat disc, squeeze it from left and right
+  const grip = s.wheels.mode === "side" || s.wheels.mode === "tilted" || (flat && s.lie !== "rolling" && s.lie !== "edge") ? "lr" : "tb";
+  const wheel = s.power === "wheels" ? wheelLaunch(s.wheels, piece.shape, squeezedIn(s.piece, s.lie, grip), s.footballThrow, s.lie) : null;
+  const spins = wheel ?? { speedFps: s.speedFps, backRpm: s.backRpm, sideRpm: tumbling ? 0 : s.sideRpm, axisRpm: s.axisRpm };
+  const sided = piece.shape === "ball" || tumbling;
+  const spiral = piece.shape === "football" && s.footballThrow === "spiral";
   return {
     wheel,
     input: {
-      piece: s.piece,
+      piece,
       goal: s.goal,
       place: { distanceIn: s.distanceIn, offsetIn: s.offsetIn },
       coefs: flightCoefs(s.coefs),
@@ -126,7 +151,8 @@ export function toShot(s: ShotSettings): { input: FlightInput; wheel: WheelLaunc
         aimDeg: s.aimDeg,
         releaseIn: s.releaseIn,
         backRpm: flat || spiral ? 0 : spins.backRpm,
-        sideRpm: s.piece.shape === "ball" ? spins.sideRpm : 0,
+        sideRpm: sided ? spins.sideRpm : 0,
+        lie: s.lie,
         axisRpm: flat || spiral ? spins.axisRpm : 0,
         footballThrow: s.footballThrow,
         noseDeg: s.noseDeg,

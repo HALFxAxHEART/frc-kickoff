@@ -19,7 +19,7 @@ export function FindTool({ state, change }: { state: FlightState; change: Change
   return (
     <div className="card">
       <h3>Find the shot</h3>
-      <p className="muted">Aims the middle of the piece at the middle of the {state.goal.inner ? "inner goal" : "goal"} and corrects the aim for drift.</p>
+      <p className="muted">Aims the middle of the piece at the middle of the {state.goal.inner && state.goal.shape !== "top" ? "inner goal (the outer opening if the piece cannot pass it)" : "goal"} and corrects the aim for drift.</p>
       <div className="fl-buttons">
         <button onClick={() => run("angle")}>Find the angle for this speed</button>
         <button onClick={() => run("speed")}>Find the speed for this angle</button>

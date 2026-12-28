@@ -42,3 +42,7 @@
 /* fields written as one label around the text and the box */
 .pv-controls label.field > span { display: block; margin-bottom: 4px; }
 .pv-controls label.field > input { font-size: 1rem; width: 100%; }
+
+/* the hole of a ring or the inside of a pipe, seen straight on */
+.pv-hole { fill: var(--surface-raised); stroke: var(--text-muted, #888); stroke-width: 0.12; }
+.il-stage .il-callout { margin: 0 0 10px; }

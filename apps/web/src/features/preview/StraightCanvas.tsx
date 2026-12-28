@@ -1,7 +1,8 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { exitXIn, straightenerWalls, type StraightContact, type StraightenerConfig } from "@frckickoff/shared";
+import { exitXIn, outlineExtent, outlinePoints, straightenerWalls, straightShape, type StraightContact, type StraightenerConfig } from "@frckickoff/shared";
+import { holeRadiusIn } from "./PieceShape";
 
-export type StraightTarget = { kind: "wheel"; pair: number; side: "left" | "right" } | { kind: "ball" };
+export type StraightTarget = { kind: "wheel"; pair: number; side: "left" | "right" } | { kind: "piece" };
 
 interface Props {
   cfg: StraightenerConfig;
@@ -22,11 +23,15 @@ export function StraightCanvas({ cfg, ball, entry, path, contacts, time, onDrag,
   const svg = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<StraightTarget | null>(null);
   const R = cfg.wheelDiaIn / 2;
-  const A = cfg.ball.halfLengthIn;
-  const B = cfg.ball.halfWidthIn;
+  const outline = straightShape(cfg.piece, cfg.lie).outline;
+  const nose = outlineExtent(outline, 0).right * 0.85;
+  const hole = holeRadiusIn(cfg.piece, outline);
   const half = cfg.laneWidthIn / 2;
   const walls = straightenerWalls(cfg, Math.max(18, exitXIn(cfg) + 6));
-  const live = { halfW: Math.max(half + 7.5, 15.5), bottom: -15, top: Math.max(17, exitXIn(cfg) + 7) };
+  // room for the piece waiting at the entrance, whatever its size
+  const reach = outlineExtent(outline, 0).right;
+  const wheelOut = Math.max(...cfg.pairs.flatMap((p) => [Math.abs(p.left.y), Math.abs(p.right.y)])) + R;
+  const live = { halfW: Math.max(half + 7.5, wheelOut + 2, 15.5), bottom: -Math.max(15, 2 * reach + 3), top: Math.max(17, exitXIn(cfg) + 7) };
   const frozen = useRef(live);
   const view = drag ? frozen.current : live;
 
@@ -53,11 +58,12 @@ export function StraightCanvas({ cfg, ball, entry, path, contacts, time, onDrag,
     onDragging(false);
   }
 
-  const ellipse = (xIn: number, yIn: number, angleDeg: number, className: string) => (
-    // on screen the long axis of a nose-first ball points up; +angle turns it toward the right
+  // on screen the robot is up, so body (x, y) lands at (y, -x) and +angle turns toward the right
+  const shape = (xIn: number, yIn: number, angleDeg: number, className: string) => (
     <g transform={`rotate(${angleDeg} ${yIn} ${-xIn})`}>
-      <ellipse cx={yIn} cy={-xIn} rx={B} ry={A} className={className} />
-      <line x1={yIn} y1={-xIn} x2={yIn} y2={-xIn - A * 0.85} className="il-piece-mark" />
+      <path d={`${outlinePoints(outline).map((p, i) => `${i ? "L" : "M"}${(yIn + p.y).toFixed(3)} ${(-xIn - p.x).toFixed(3)}`).join("")}Z`} className={className} />
+      {hole > 0 && <circle cx={yIn} cy={-xIn} r={hole} className="pv-hole" />}
+      <line x1={yIn} y1={-xIn} x2={yIn} y2={-xIn - nose} className="il-piece-mark" />
     </g>
   );
 
@@ -89,10 +95,10 @@ export function StraightCanvas({ cfg, ball, entry, path, contacts, time, onDrag,
         <line key={i} x1={w.p0.y} y1={-w.p0.x} x2={w.p1.y} y2={-w.p1.x} className="pv-wall" />
       ))}
       <polyline points={path.map((p) => `${p.yIn},${-p.xIn}`).join(" ")} className="il-path" />
-      <g className="pv-entry" onPointerDown={start({ kind: "ball" })}>
-        {ellipse(entry.xIn, entry.yIn, entry.angleDeg, "il-start")}
+      <g className="pv-entry" onPointerDown={start({ kind: "piece" })}>
+        {shape(entry.xIn, entry.yIn, entry.angleDeg, "il-start")}
       </g>
-      {ellipse(ball.xIn, ball.yIn, (ball.angleRad * 180) / Math.PI, "il-piece pv-ball")}
+      {shape(ball.xIn, ball.yIn, (ball.angleRad * 180) / Math.PI, "il-piece pv-ball")}
       {wheels.map((w) => {
         const inward = (w.side === "left" ? cfg.leftDir : cfg.rightDir) === "in" ? 1 : -1;
         const speed = w.side === "left" ? cfg.leftSpeedFtPerSec : cfg.rightSpeedFtPerSec;

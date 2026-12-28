@@ -1,30 +1,23 @@
 import { z } from "zod";
-import { DEFAULT_FRAME_HEIGHT_IN, defaultSlapdown, liftSlapdown, MOTOR_SPECS, ROLLER_SURFACES, type EllipsoidBall, type SlapArm, type SlapdownConfig, type SlapRoller } from "@frckickoff/shared";
-import { ballSchema, FOOTBALL_SIZE, labBall } from "./labBall";
-
-/** Changes to the built-in estimates for the ball. null = use the estimate. */
-export const tuneSchema = z.object({
-  gripMu: z.number().min(0.05).max(3).nullable(),
-  carpetMu: z.number().min(0).max(3).nullable(),
-  stiffnessNPerM: z.number().min(500).max(200000).nullable(),
-});
-export type BallTune = z.infer<typeof tuneSchema>;
-export const NO_TUNE: BallTune = { gripMu: null, carpetMu: null, stiffnessNPerM: null };
-
-export const tunedBall = (ball: EllipsoidBall, t: BallTune): EllipsoidBall => ({
-  halfLengthIn: ball.halfLengthIn,
-  halfWidthIn: ball.halfWidthIn,
-  weightLb: ball.weightLb,
-  gripMu: t.gripMu ?? ball.gripMu,
-  carpetMu: t.carpetMu ?? ball.carpetMu,
-  stiffnessNPerM: t.stiffnessNPerM ?? ball.stiffnessNPerM,
-});
+import {
+  DEFAULT_FRAME_HEIGHT_IN,
+  DEFAULT_PIECE,
+  defaultSlapdown,
+  gamePieceSchema,
+  liftSlapdown,
+  MOTOR_SPECS,
+  ROLLER_SURFACES,
+  type SlapArm,
+  type SlapdownConfig,
+  type SlapRoller,
+} from "@frckickoff/shared";
+import { withOldPieces } from "./labPiece";
 
 export const surfaceSchema = z.enum(ROLLER_SURFACES.map((s) => s.id) as [(typeof ROLLER_SURFACES)[number]["id"], ...(typeof ROLLER_SURFACES)[number]["id"][]]);
 const motorSchema = z.string().refine((id) => MOTOR_SPECS.some((m) => m.id === id));
 const num = (min: number, max: number) => z.number().min(min).max(max);
 
-export const slapSchema = z.object({
+const slapShape = z.object({
   rollers: z.array(
     z.object({
       id: z.string(),
@@ -52,17 +45,19 @@ export const slapSchema = z.object({
   rollerOutput: num(0, 1),
   bumper: z.object({ depthIn: num(0.5, 8), bottomIn: num(-10, 20), topIn: num(-9, 25) }),
   driveFtPerSec: num(0, 20),
-  lie: z.enum(["side", "nose"]),
-  tune: tuneSchema,
-  ball: ballSchema.default(FOOTBALL_SIZE),
+  piece: gamePieceSchema,
+  /** pieceLies(piece)[].id */
+  lie: z.string().max(20),
   /** underside of the frame above the carpet. Rollers and the pivot are STORED as drawn at the default height. */
   frameHeightIn: num(0.25, 10).default(DEFAULT_FRAME_HEIGHT_IN),
   bumpersMove: z.boolean().default(false),
 });
-export type SlapState = z.infer<typeof slapSchema>;
+export type SlapState = z.infer<typeof slapShape>;
+/** Also reads setups from before the game piece list: "side" meant lying side-on. */
+export const slapSchema = withOldPieces<SlapState>(slapShape, (lie) => (lie === "nose" ? "nose" : "across"));
 
 export function defaultSlapState(): SlapState {
-  const d = defaultSlapdown(labBall(FOOTBALL_SIZE));
+  const d = defaultSlapdown(DEFAULT_PIECE);
   return {
     rollers: d.rollers,
     arm: d.arm,
@@ -70,9 +65,8 @@ export function defaultSlapState(): SlapState {
     rollerOutput: d.rollerOutput,
     bumper: d.bumper,
     driveFtPerSec: d.driveFtPerSec,
-    lie: "side",
-    tune: NO_TUNE,
-    ball: FOOTBALL_SIZE,
+    piece: DEFAULT_PIECE,
+    lie: "across",
     frameHeightIn: DEFAULT_FRAME_HEIGHT_IN,
     bumpersMove: false,
   };
@@ -85,10 +79,9 @@ export const liftIn = (state: Pick<SlapState, "frameHeightIn">): number => state
  * picture, the number boxes and dragging all use these heights, and edits are stored with the lift taken off.
  */
 export function slapConfig(state: SlapState): SlapdownConfig {
-  const ball = labBall(state.ball);
-  const d = defaultSlapdown(ball);
+  const d = defaultSlapdown(state.piece);
   const drawn: SlapdownConfig = {
-    ball: tunedBall(ball, state.tune),
+    piece: state.piece,
     rollers: state.rollers,
     arm: state.arm,
     rollerMotorId: state.rollerMotorId,

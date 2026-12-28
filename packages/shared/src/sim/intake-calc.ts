@@ -1,6 +1,8 @@
 import { getMotor, freeSpeedRadPerSec } from "./motors";
 import { limitedTorqueNm } from "./motion";
 import { INCH_TO_M, LB_TO_N } from "./units";
+import { lieOf, type GamePiece } from "./game-pieces";
+import { outlineExtent } from "./outline";
 
 export interface RollerInput {
   motorId: string;
@@ -74,6 +76,15 @@ export const INTAKE_COMPRESSION: Record<PieceStiffness, CompressionRange> = {
   rigid: { label: "Hard (PVC pipe, plastic)", minIn: 0.5, maxIn: 0.75, note: "The piece will not give, so the wheels must: use compliant or flex wheels, or a sprung roller." },
   inflated: { label: "Inflated balls and cubes", minIn: 1, maxIn: 2, note: "Inflation changes; test at both ends of the allowed pressure." },
 };
+
+/** What the calculator starts from for a shared game piece: the size the rollers squeeze (its thinner side view size) and how hard it is. */
+export function compressionStart(piece: GamePiece, lie: string): { sizeIn: number; stiffness: PieceStiffness } {
+  const e = outlineExtent(lieOf(piece, lie).side, 0);
+  const sizeIn = Math.round(Math.min(e.left + e.right, e.up + e.down) * 100) / 100;
+  // inflated pieces are the ones that like about an inch of squeeze
+  const stiffness: PieceStiffness = piece.squeezeIn >= 1 ? "inflated" : piece.stiffnessNPerM >= 10000 ? "rigid" : "foam";
+  return { sizeIn, stiffness };
+}
 
 export interface CompressionResult {
   squishIn: number;

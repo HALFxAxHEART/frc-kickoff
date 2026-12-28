@@ -2,22 +2,28 @@ import { z } from "zod";
 import {
   barContact,
   DEFAULT_FRAME_HEIGHT_IN,
-  GAME_PIECE_PRESETS,
+  findPiece,
+  gamePieceSchema,
+  OWN_PIECE_ID,
+  rollerLie,
   ROLLER_SURFACES,
-  type GamePieceSpec,
+  type GamePiece,
   type ArmAnalysis,
   type IntakeArmDrive,
   type IntakeBar,
   type IntakeLabConfig,
   type IntakeLinkage,
-  type PieceOrientation,
   type RollerSurfaceSpec,
 } from "@frckickoff/shared";
 
 /** Everything the Intake Lab remembers between visits (saved in this browser only). */
 export interface LabState {
-  pieces: GamePieceSpec[];
-  pieceId: string;
+  /** the piece being tested: one from the shared list, or the user's own */
+  piece: GamePiece;
+  /** how it lies (rollerLies ids) */
+  lie: string;
+  /** the user's own pieces kept for later */
+  myPieces: GamePiece[];
   pieceStartXIn: number;
   bars: IntakeBar[];
   driveSpeedFtPerSec: number;
@@ -27,14 +33,10 @@ export interface LabState {
   surfaces: RollerSurfaceSpec[];
   linkage: IntakeLinkage;
   armDrive: IntakeArmDrive;
-  /** how a tube-shaped piece lies on the carpet for the pickup test */
-  orientation: PieceOrientation;
   /** underside of the frame above the carpet. Bars and joints are STORED as drawn at the default height: see liftedLab. */
   frameHeightIn: number;
   /** false = the bumpers keep their own height when the frame is raised */
   bumpersMove: boolean;
-  /** the built-in football has been offered to this save (so deleting it sticks) */
-  footballAdded: boolean;
 }
 
 const bar = (id: string, xIn: number, yIn: number, passes: IntakeBar["passes"]): IntakeBar => ({
@@ -70,8 +72,9 @@ export function defaultArmDrive(): IntakeArmDrive {
 
 export function defaultLabState(): LabState {
   return {
-    pieces: GAME_PIECE_PRESETS.map((p) => ({ ...p })),
-    pieceId: "coral-2025",
+    piece: { ...findPiece("coral-2025")! },
+    lie: "across",
+    myPieces: [],
     pieceStartXIn: 22,
     bars: DEFAULT_BARS.map((b) => ({ ...b })),
     driveSpeedFtPerSec: 8,
@@ -81,10 +84,8 @@ export function defaultLabState(): LabState {
     surfaces: ROLLER_SURFACES.map((s) => ({ ...s })),
     linkage: defaultLinkage(),
     armDrive: defaultArmDrive(),
-    orientation: "sideways",
     frameHeightIn: DEFAULT_FRAME_HEIGHT_IN,
     bumpersMove: false,
-    footballAdded: true,
   };
 }
 
@@ -103,22 +104,27 @@ const surfaceId = z.enum([
   "stealth-wheel",
 ]);
 const pt = z.object({ x: z.number(), y: z.number() });
+/** A piece as saved before the shared game piece list. */
+const oldPieceSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  diameterIn: z.number(),
+  weightLb: z.number(),
+  shape: z.enum(["tube", "ball", "ellipsoid"]),
+  stiffnessNPerM: z.number(),
+  carpetMu: z.number(),
+  lengthIn: z.number().optional(),
+});
+type OldPiece = z.infer<typeof oldPieceSchema>;
+
 const labSchema = z.object({
-  pieces: z
-    .array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        diameterIn: z.number(),
-        weightLb: z.number(),
-        shape: z.enum(["tube", "ball", "ellipsoid"]),
-        stiffnessNPerM: z.number(),
-        carpetMu: z.number(),
-        lengthIn: z.number().optional(),
-      }),
-    )
-    .min(1),
-  pieceId: z.string(),
+  piece: gamePieceSchema.optional(),
+  lie: z.string().max(20).optional(),
+  myPieces: z.array(gamePieceSchema).optional(),
+  // older saves: their own list, the chosen id and how a long piece lay
+  pieces: z.array(oldPieceSchema).optional(),
+  pieceId: z.string().optional(),
+  orientation: z.enum(["sideways", "end-on", "standing"]).optional(),
   pieceStartXIn: z.number(),
   bars: z.array(
     z.object({
@@ -173,13 +179,67 @@ const labSchema = z.object({
     })
     .optional()
     .transform((v) => v ?? defaultArmDrive()),
-  orientation: z.enum(["sideways", "end-on", "standing"]).optional().transform((v) => v ?? "sideways"),
   frameHeightIn: z.number().min(MIN_FRAME_HEIGHT_IN).max(MAX_FRAME_HEIGHT_IN).optional().transform((v) => v ?? DEFAULT_FRAME_HEIGHT_IN),
   bumpersMove: z.boolean().optional().transform((v) => v ?? false),
-  footballAdded: z.boolean().optional().transform((v) => v ?? false),
 });
 
 const STORAGE_KEY = "intake-lab-v1";
+
+/** The built-in pieces as they used to be: unchanged ones become the shared list's piece. */
+const OLD_PRESETS: OldPiece[] = [
+  { id: "coral-2025", name: "Coral (2025)", diameterIn: 4.5, weightLb: 1.5, shape: "tube", stiffnessNPerM: 200000, carpetMu: 0.4, lengthIn: 11.875 },
+  { id: "cargo-2022", name: "Cargo (2022)", diameterIn: 9.5, weightLb: 0.6, shape: "ball", stiffnessNPerM: 6000, carpetMu: 0.6 },
+  { id: "football", name: "Football (practice piece)", diameterIn: 7.52, lengthIn: 11.42, weightLb: 1, shape: "ellipsoid", stiffnessNPerM: 20000, carpetMu: 0.7 },
+];
+/** the id an earlier version used for the football */
+const OLD_FOOTBALL_ID = "preview-ball";
+
+const unchanged = (p: OldPiece): boolean => {
+  const stock = OLD_PRESETS.find((q) => q.id === p.id);
+  // coral saved before tubes had a length counts as unchanged
+  return !!stock && (["name", "diameterIn", "weightLb", "shape", "stiffnessNPerM", "carpetMu"] as const).every((k) => stock[k] === p[k]) && (p.lengthIn === undefined || p.lengthIn === stock.lengthIn);
+};
+
+const within = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** An old-style piece the user changed or made, as a shared-format piece with the same numbers. */
+function convertPiece(p: OldPiece): GamePiece {
+  const coral = p.id === "coral-2025";
+  const d = within(p.diameterIn, 0.1, 40);
+  const length = p.shape === "ball" ? d : within(Math.max(p.lengthIn ?? (coral ? 11.875 : d), p.shape === "ellipsoid" ? d : 0.1), 0.1, 40);
+  return {
+    id: OWN_PIECE_ID,
+    name: p.name.slice(0, 80),
+    kind: p.shape === "ellipsoid" ? "football" : p.shape === "tube" ? "tube" : "ball",
+    lengthIn: length,
+    widthIn: d,
+    heightIn: d,
+    holeIn: coral ? Math.min(4, d * 0.95) : 0,
+    weightLb: within(p.weightLb, 0.02, 20),
+    weightKnown: true,
+    bends: false,
+    stiffnessNPerM: within(p.stiffnessNPerM, 500, 400000),
+    gripMu: p.id === "football" ? 0.9 : 1,
+    carpetMu: within(p.carpetMu, 0, 3),
+    squeezeIn: 0.5,
+    note: "Your own numbers.",
+  };
+}
+
+const oldLie = (piece: GamePiece, orientation: "sideways" | "end-on" | "standing"): string => {
+  if (orientation === "standing") return rollerLie(piece, "standing").id;
+  if (orientation === "end-on") return rollerLie(piece, piece.kind === "football" ? "nose" : "end").id;
+  return rollerLie(piece, "across").id;
+};
+
+function pieceFields(raw: z.infer<typeof labSchema>): Pick<LabState, "piece" | "lie" | "myPieces"> {
+  if (raw.piece) return { piece: raw.piece, lie: rollerLie(raw.piece, raw.lie).id, myPieces: raw.myPieces ?? [] };
+  const old = raw.pieces ?? [];
+  const id = raw.pieceId === OLD_FOOTBALL_ID ? "football" : raw.pieceId;
+  const chosen = old.find((p) => p.id === id) ?? (id && findPiece(id) ? undefined : old[0]);
+  const piece = chosen && !unchanged(chosen) ? convertPiece(chosen) : { ...(findPiece(chosen?.id ?? id ?? "") ?? findPiece("coral-2025")!) };
+  return { piece, lie: oldLie(piece, raw.orientation ?? "sideways"), myPieces: old.filter((p) => !unchanged(p)).map(convertPiece) };
+}
 
 export function loadLabState(): LabState {
   const raw = localStorage.getItem(STORAGE_KEY);
@@ -198,16 +258,10 @@ export function loadLabState(): LabState {
             barsFixed: barsFixed ?? raw.bars.filter((b) => !(barsOnArm ?? []).includes(b.id) && b.xIn <= 0).map((b) => b.id),
           }
         : defaultLinkage();
-      const data: LabState = { ...raw, linkage };
+      const { pieces: _oldPieces, pieceId: _oldId, orientation: _oldWay, piece: _piece, lie: _lie, myPieces: _mine, ...rest } = raw;
       // surfaces added after this setup was saved (e.g. WCP Star Flex) get their default numbers
-      const missing = ROLLER_SURFACES.filter((d) => !data.surfaces.some((s) => s.id === d.id)).map((d) => ({ ...d }));
-      // coral saved before tubes had a length gets its real length back
-      const pieces = data.pieces.map((p) => (p.id === "coral-2025" && p.lengthIn === undefined ? { ...p, lengthIn: 11.875 } : p));
-      // saves from before the football was built in get it added once
-      const football = GAME_PIECE_PRESETS.find((p) => p.id === FOOTBALL_ID);
-      if (!data.footballAdded && football && !pieces.some((p) => p.id === FOOTBALL_ID)) pieces.push({ ...football });
-      const pieceId = data.pieceId === OLD_FOOTBALL_ID ? FOOTBALL_ID : data.pieceId;
-      return { ...data, pieces, pieceId, footballAdded: true, surfaces: [...data.surfaces, ...missing] };
+      const missing = ROLLER_SURFACES.filter((d) => !raw.surfaces.some((s) => s.id === d.id)).map((d) => ({ ...d }));
+      return { ...rest, ...pieceFields(raw), linkage, surfaces: [...raw.surfaces, ...missing] };
     }
     console.warn("Intake Lab: saved setup didn't match the current format, starting fresh", parsed.error);
   } catch (err) {
@@ -218,14 +272,6 @@ export function loadLabState(): LabState {
 
 export function saveLabState(state: LabState): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-}
-
-const FOOTBALL_ID = "football";
-/** the id an earlier version used for the same ball */
-const OLD_FOOTBALL_ID = "preview-ball";
-
-export function activePiece(state: LabState): GamePieceSpec {
-  return state.pieces.find((p) => p.id === state.pieceId) ?? state.pieces[0] ?? GAME_PIECE_PRESETS[0]!;
 }
 
 /** How far the robot is raised above the height the layout was drawn at. */
@@ -283,7 +329,8 @@ export function intakeHeights(view: LabState, arm: ArmAnalysis): { downIn: numbe
 /** Pass the lifted state (see liftedLab). */
 export function toConfig(state: LabState): IntakeLabConfig {
   return {
-    piece: activePiece(state),
+    piece: state.piece,
+    lie: state.lie,
     pieceStartXIn: state.pieceStartXIn,
     bars: state.bars,
     driveSpeedFtPerSec: state.driveSpeedFtPerSec,
@@ -291,7 +338,6 @@ export function toConfig(state: LabState): IntakeLabConfig {
     rollerOutput: state.rollerOutput,
     bumper: state.bumper,
     surfaces: state.surfaces,
-    orientation: state.orientation,
   };
 }
 

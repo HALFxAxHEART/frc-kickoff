@@ -1,19 +1,20 @@
 import { describe, expect, test } from "bun:test";
 import {
   analyzeArm,
+  DEFAULT_PIECE,
   defaultSlapdown,
-  FOOTBALL,
+  GAME_PIECES,
   FRAME_BOX,
-  GAME_PIECE_PRESETS,
+  pieceLies,
   simulateSlapdown,
-  simulateStraightener,
+  straightLies,
   slapdownGeometry,
   simulateIntake,
 } from "@frckickoff/shared";
-import { activePiece, defaultLabState, intakeHeights, liftedLab, loadLabState, saveLabState, storedBar, storedBumper, toConfig, type LabState } from "../intake-lab/labState";
-import { BALL_PRESETS, FOOTBALL_SIZE, labBall, resizeBall } from "./labBall";
+import { defaultLabState, intakeHeights, liftedLab, loadLabState, saveLabState, storedBar, storedBumper, toConfig, type LabState } from "../intake-lab/labState";
+import { pieceFromBall } from "./labPiece";
 import { defaultSlapState, slapConfig, slapSchema, storedArm, storedRoller } from "./slapState";
-import { compressionIn, defaultStraightState, straightConfig, straightSchema, withCompression, withSpacing, pairSpacingIn } from "./straightState";
+import { compressionIn, defaultStraightState, straightSchema, withCompression, withSpacing, pairSpacingIn } from "./straightState";
 
 const store = new Map<string, string>();
 globalThis.localStorage = {
@@ -26,47 +27,47 @@ globalThis.localStorage = {
 };
 
 const KEY = "intake-lab-v1";
-/** A save from before the football, frame height and bumper choice existed. */
-function oldSave(change: (s: LabState) => Partial<LabState> = () => ({})): string {
-  const s = defaultLabState();
-  const { frameHeightIn: _h, bumpersMove: _b, footballAdded: _f, ...rest } = { ...s, pieces: s.pieces.filter((p) => p.id !== "football"), ...change(s) };
-  return JSON.stringify(rest);
+/** A save from before the shared game piece list, frame height and bumper choice existed. */
+function oldSave(extra: Record<string, unknown> = {}): string {
+  const { frameHeightIn: _h, bumpersMove: _b, piece: _p, lie: _l, myPieces: _m, ...rest } = defaultLabState();
+  const pieces = [
+    { id: "coral-2025", name: "Coral (2025)", diameterIn: 4.5, weightLb: 1.5, shape: "tube", stiffnessNPerM: 200000, carpetMu: 0.4, lengthIn: 11.875 },
+    { id: "cargo-2022", name: "Cargo (2022)", diameterIn: 9.5, weightLb: 0.6, shape: "ball", stiffnessNPerM: 6000, carpetMu: 0.6 },
+  ];
+  return JSON.stringify({ ...rest, pieces, pieceId: "coral-2025", ...extra });
 }
 
-describe("the football is a built-in piece", () => {
-  test("new labs have it, at the right size", () => {
-    const f = defaultLabState().pieces.find((p) => p.id === "football")!;
-    expect([f.name, f.lengthIn, f.diameterIn, f.weightLb, f.stiffnessNPerM, f.carpetMu]).toEqual(["Football (practice piece)", 11.42, 7.52, 1, 20000, 0.7]);
-    expect(FOOTBALL.halfLengthIn * 2).toBeCloseTo(11.42, 9);
-    expect(FOOTBALL.halfWidthIn * 2).toBeCloseTo(7.52, 9);
-    expect(FOOTBALL.gripMu).toBe(0.9);
-    expect(GAME_PIECE_PRESETS.map((p) => p.id)).toContain("football");
+describe("intake lab saves and the shared game pieces", () => {
+  test("new labs start on coral lying sideways", () => {
+    const s = defaultLabState();
+    expect([s.piece.id, s.lie, s.myPieces.length]).toEqual(["coral-2025", "across", 0]);
   });
 
-  test("an old save gets it added and keeps its own numbers", () => {
-    store.set(KEY, oldSave((s) => ({ driveSpeedFtPerSec: 11, bars: s.bars.slice(0, 2), pieceId: "cargo-2022" })));
+  test("an old save keeps its settings and gets the list's piece", () => {
+    store.set(KEY, oldSave({ driveSpeedFtPerSec: 11, pieceId: "cargo-2022", orientation: "sideways" }));
     const s = loadLabState();
     expect(s.driveSpeedFtPerSec).toBe(11);
-    expect(s.bars.length).toBe(2);
-    expect(s.pieceId).toBe("cargo-2022");
-    expect(s.pieces.map((p) => p.id)).toEqual(["coral-2025", "cargo-2022", "football"]);
+    expect([s.piece.id, s.lie]).toEqual(["cargo-2022", "ball"]);
+    expect(s.myPieces).toEqual([]);
     expect([s.frameHeightIn, s.bumpersMove]).toEqual([1, false]);
   });
 
   test("an old save pointing at the old ball selects the football", () => {
-    store.set(KEY, oldSave(() => ({ pieceId: "preview-ball" })));
+    store.set(KEY, oldSave({ pieceId: "preview-ball", orientation: "end-on" }));
     const s = loadLabState();
-    expect(s.pieceId).toBe("football");
-    expect(activePiece(s).name).toBe("Football (practice piece)");
+    expect([s.piece.id, s.lie]).toEqual(["football", "nose"]);
   });
 
-  test("once offered, deleting it sticks, and a long ball of your own survives a reload", () => {
-    const s = defaultLabState();
-    const own = { id: "custom-1", name: "mine", diameterIn: 6, lengthIn: 9, weightLb: 1, shape: "ellipsoid" as const, stiffnessNPerM: 9000, carpetMu: 0.5 };
-    saveLabState({ ...s, pieces: [...s.pieces.filter((p) => p.id !== "football"), own], pieceId: "custom-1" });
-    const back = loadLabState();
-    expect(back.pieces.some((p) => p.id === "football")).toBe(false);
-    expect(activePiece(back)).toEqual(own);
+  test("the user's own and edited pieces are kept, and survive another reload", () => {
+    const own = { id: "custom-1", name: "mine", diameterIn: 6, lengthIn: 9, weightLb: 1, shape: "ellipsoid", stiffnessNPerM: 9000, carpetMu: 0.5 };
+    const edited = { id: "coral-2025", name: "Coral (2025)", diameterIn: 4.5, weightLb: 1.8, shape: "tube", stiffnessNPerM: 200000, carpetMu: 0.4, lengthIn: 11.875 };
+    store.set(KEY, oldSave({ pieces: [edited, own], pieceId: "custom-1", orientation: "standing" }));
+    const s = loadLabState();
+    expect([s.piece.id, s.piece.name, s.piece.kind, s.piece.lengthIn, s.piece.widthIn, s.lie]).toEqual(["own", "mine", "football", 9, 6, "standing"]);
+    expect(s.myPieces.map((p) => [p.name, p.weightLb])).toEqual([["Coral (2025)", 1.8], ["mine", 1]]);
+    expect(toConfig(s).piece).toEqual(s.piece);
+    saveLabState(s);
+    expect(loadLabState()).toEqual(s);
   });
 });
 
@@ -76,13 +77,13 @@ describe("frame height", () => {
     expect(liftedLab(s)).toBe(s);
     const slap = defaultSlapState();
     const cfg = slapConfig(slap);
-    const plain = defaultSlapdown(labBall(FOOTBALL_SIZE));
+    const plain = defaultSlapdown(DEFAULT_PIECE);
     expect(cfg.rollers).toEqual(plain.rollers);
     expect(cfg.arm).toEqual(plain.arm);
     expect(cfg.bumper).toEqual(plain.bumper);
     expect(cfg.ramp).toEqual(plain.ramp);
     expect(cfg.frame).toEqual(FRAME_BOX);
-    expect(simulateSlapdown(cfg, "nose", { frames: false })).toEqual(simulateSlapdown({ ...plain, ball: cfg.ball }, "nose", { frames: false }));
+    expect(simulateSlapdown(cfg, "nose", { frames: false })).toEqual(simulateSlapdown({ ...plain, piece: cfg.piece }, "nose", { frames: false }));
   });
 
   test("roller lab: bars and joints rise, bumpers only when asked, and the linkage keeps its shape", () => {
@@ -116,42 +117,48 @@ describe("frame height", () => {
   });
 });
 
-describe("ball shapes", () => {
-  test("every preset, and a round ball, runs in both engines without bad numbers", () => {
-    for (const preset of BALL_PRESETS) {
-      const slap = slapConfig({ ...defaultSlapState(), ball: preset.size });
-      for (const lie of ["side", "nose"] as const) {
-        const r = simulateSlapdown(slap, lie);
-        expect(r.frames.every((f) => [f.xIn, f.yIn, f.angleRad, f.energyJ, f.armDeg].every(Number.isFinite))).toBe(true);
-      }
-      const straight = straightConfig({ ...defaultStraightState(), ball: preset.size });
-      const r = simulateStraightener(straight, 35, 1.5);
-      expect([r.errorDeg, r.angleDeg, r.offsetIn, r.timeS, r.peakWheelForceN].every(Number.isFinite)).toBe(true);
-      expect(r.frames.every((f) => [f.xIn, f.yIn, f.angleRad, f.energyJ].every(Number.isFinite))).toBe(true);
+const OLD_TUNE = { gripMu: null, carpetMu: null, stiffnessNPerM: null };
+
+/** What an older version of each lab saved. */
+function oldShape(state: { piece: unknown; lie: unknown }, extra: Record<string, unknown>) {
+  const { piece: _p, lie: _l, ...rest } = state;
+  return { ...rest, tune: OLD_TUNE, ...extra };
+}
+
+describe("game pieces in the two labs", () => {
+  test("every piece and way of lying passes the saved-setup checks", () => {
+    for (const piece of GAME_PIECES) {
+      for (const lie of pieceLies(piece)) expect(slapSchema.parse({ ...defaultSlapState(), piece, lie: lie.id }).piece).toEqual(piece);
+      for (const lie of straightLies(piece)) expect(straightSchema.parse({ ...defaultStraightState(), piece, lie: lie.id }).piece).toEqual(piece);
     }
-  });
-
-  test("a round ball lies the same either way", () => {
-    const cfg = slapConfig({ ...defaultSlapState(), ball: { lengthIn: 7, widthIn: 7, weightLb: 0.31 } });
-    expect(simulateSlapdown(cfg, "nose", { frames: false })).toEqual(simulateSlapdown(cfg, "side", { frames: false }));
-  });
-
-  test("a ball is never wider than it is long", () => {
-    expect(resizeBall(FOOTBALL_SIZE, { widthIn: 13 })).toEqual({ lengthIn: 13, widthIn: 13, weightLb: 1 });
-    expect(resizeBall(FOOTBALL_SIZE, { lengthIn: 5 })).toEqual({ lengthIn: 5, widthIn: 5, weightLb: 1 });
   });
 });
 
 describe("saved lab states", () => {
-  test("the defaults pass their own checks, and states without the new fields get them", () => {
-    const slap = defaultSlapState();
-    const straight = defaultStraightState();
-    expect(slapSchema.safeParse(slap).success).toBe(true);
-    expect(straightSchema.safeParse(straight).success).toBe(true);
-    const { ball: _b, frameHeightIn: _h, bumpersMove: _m, ...old } = slap;
-    expect(slapSchema.parse(old)).toEqual(slap);
-    expect(slapConfig(slap).ball.gripMu).toBe(0.9);
-    expect(slapConfig({ ...slap, tune: { ...slap.tune, gripMu: 0.5 } }).ball.gripMu).toBe(0.5);
+  test("the defaults pass their own checks", () => {
+    expect(slapSchema.parse(defaultSlapState())).toEqual(defaultSlapState());
+    expect(straightSchema.parse(defaultStraightState())).toEqual(defaultStraightState());
+  });
+
+  test("an old football setup opens as the built-in football, lying the same way", () => {
+    const football = { lengthIn: 11.42, widthIn: 7.52, weightLb: 1 };
+    expect(slapSchema.parse(oldShape(defaultSlapState(), { lie: "side", ball: football }))).toEqual(defaultSlapState());
+    expect(slapSchema.parse(oldShape(defaultSlapState(), { lie: "nose", ball: football }))).toEqual({ ...defaultSlapState(), lie: "nose" });
+    expect(straightSchema.parse(oldShape(defaultStraightState(), { ball: football }))).toEqual(defaultStraightState());
+    // saved before the labs had ball, frame height or bumper fields at all
+    const { frameHeightIn: _h, bumpersMove: _m, ...older } = oldShape(defaultSlapState(), { lie: "side" }) as Record<string, unknown>;
+    expect(slapSchema.parse(older)).toEqual(defaultSlapState());
+  });
+
+  test("an old ball and its tuning keep their exact numbers", () => {
+    const old = oldShape(defaultSlapState(), { lie: "side", ball: { lengthIn: 7, widthIn: 7, weightLb: 0.31 }, tune: { gripMu: 0.5, carpetMu: null, stiffnessNPerM: 6000 } });
+    const s = slapSchema.parse(old);
+    expect([s.piece.kind, s.piece.lengthIn, s.piece.widthIn, s.piece.weightLb, s.piece.gripMu, s.piece.carpetMu, s.piece.stiffnessNPerM]).toEqual(["ball", 7, 7, 0.31, 0.5, 0.7, 6000]);
+    expect(pieceFromBall({ lengthIn: 9, widthIn: 6, weightLb: 1 }, OLD_TUNE).kind).toBe("football");
+    // and survives being saved again in the new shape
+    expect(slapSchema.parse(s)).toEqual(s);
+    expect(straightSchema.safeParse(oldShape(defaultStraightState(), { ball: { lengthIn: 7, widthIn: 7, weightLb: 0.31 } })).success).toBe(true);
+    expect(slapSchema.safeParse({ junk: 1 }).success).toBe(false);
   });
 
   test("squeeze and spacing controls move the wheels to the value asked for", () => {

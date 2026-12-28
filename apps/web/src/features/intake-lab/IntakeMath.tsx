@@ -20,7 +20,8 @@ export function IntakeMath({ config, analysis, sim, focusBarId }: IntakeMathProp
   if (!bar || !a) return <div className="card">Add a bar to see the math.</div>;
 
   const motor = getMotor(config.rollerMotorId);
-  const rp = config.piece.diameterIn / 2;
+  const piece = analysis.piece;
+  const rp = piece.halfHeightIn;
   const R = a.contactDiameterIn / 2;
   const mu = a.surface.mu;
   const D = a.contactDiameterIn;
@@ -32,7 +33,7 @@ export function IntakeMath({ config, analysis, sim, focusBarId }: IntakeMathProp
   const heightAtMin = rp + (rp + R - squishGuess) * Math.sin(rad(Math.min(a.minGrabAngleDeg + 5, 85)));
   const th = a.firstTouchAngleDeg;
   const pinch = analysis.gaps.find((g) => g.fromId === bar.id || g.toId === bar.id);
-  const pinchForceN = pinch && pinch.squishIn > 0 ? pinch.squishIn * 0.0254 * (1 / (1 / a.surface.stiffnessNPerM + 1 / config.piece.stiffnessNPerM)) : 0;
+  const pinchForceN = pinch && pinch.squishIn > 0 ? pinch.squishIn * 0.0254 * (1 / (1 / a.surface.stiffnessNPerM + 1 / piece.stiffnessNPerM)) : 0;
   const stallNm = motor.stallTorqueNm;
   const kt = motor.stallTorqueNm / motor.stallCurrentA;
   // No pinch for this bar? Use the biggest push the simulator actually saw on it instead.
@@ -88,46 +89,35 @@ ${a.surface.label}: μ ≈ ${f2(mu)}   →   θ must be more than atan(1 ÷ ${f2
           piece shorter than the bumper gets lifted up and over it. The grab-angle rule below is for "under" bars.
         </p>
       )}
-      {analysis.shape.kind === "box" && (
+      {!piece.round && (
         <p className="il-callout">
-          The piece is <b>{analysis.shape.hx > analysis.shape.hy ? "pointing at the robot" : "standing on end"}</b>, so from the side it's a{" "}
-          {f2(analysis.shape.hx * 2)} in × {f2(analysis.pieceHeightIn)} in rectangle, not a circle. A roller now meets its <b>top front corner</b> (or, if the
-          roller is lower than the top, its flat end face square on, θ = 0°, which can only shove). Same rule, new geometry: θ is the angle from that corner
-          up to the roller's center. Watch which bar actually does the work in the animation: often it's a low "over" bar lifting the front end, not the
-          front roller.
-        </p>
-      )}
-      {analysis.shape.kind === "ellipse" && (
-        <p className="il-callout">
-          This piece is long, so from this side it is an ellipse. The simulator finds the first touch by sliding it in until it meets the roller; the
-          round-piece formulas below do not apply to it.
+          From this side the piece is <b>not round</b> ({f2(piece.halfWidthIn * 2)} in long, {f2(analysis.pieceHeightIn)} in tall), so the simulator finds the first touch
+          by sliding its real outline in until it meets the roller. θ is measured at that touch point. A flat end met square on is θ = 0°, which can only shove.
         </p>
       )}
       <pre className="il-formula">
-        {analysis.shape.kind === "ellipse"
-          ? th === null
-            ? `${bar.id} never touches this piece while it rests on the carpet.`
-            : `first touch angle θ = ${f1(th)}°   (needs at least ${f1(a.minGrabAngleDeg)}° to grab)`
-          : th === null
+        {th === null
           ? `${bar.id} never touches a ${f2(analysis.pieceHeightIn)} in tall piece sliding along the carpet (it's too high). It can still help once the piece is lifted.`
-          : analysis.shape.kind === "circle"
-            ? `first touch, piece on the carpet:  sin θ = (bar height − piece radius) ÷ (piece radius + bar radius)
-                                   sin θ = (${f2(bar.yIn)} − ${f2(rp)}) ÷ (${f2(rp)} + ${f2(R)}) = ${f2(Math.sin(rad(th)))}   →   θ = ${f1(th)}°
-${th >= a.minGrabAngleDeg ? `${f1(th)}° > ${f1(a.minGrabAngleDeg)}°  ✓  this bar can grab the piece` : `${f1(th)}° < ${f1(a.minGrabAngleDeg)}°  ✗  this bar will shove the piece away (raise it, or add grip)`}`
-            : bar.yIn <= analysis.pieceHeightIn
-              ? `bar height ${f2(bar.yIn)} in ≤ piece height ${f2(analysis.pieceHeightIn)} in  →  it hits the flat end face square on (θ = 0°)  ✗  it can only shove`
-              : `first touch, top front corner:  sin θ = (bar height − piece height) ÷ bar radius
-                                sin θ = (${f2(bar.yIn)} − ${f2(analysis.pieceHeightIn)}) ÷ ${f2(R)} = ${f2(Math.sin(rad(th)))}   →   θ = ${f1(th)}°
-${th >= a.minGrabAngleDeg ? `${f1(th)}° > ${f1(a.minGrabAngleDeg)}°  ✓  this bar can grab the corner` : `${f1(th)}° < ${f1(a.minGrabAngleDeg)}°  ✗  this bar will shove it (needs a bar height between ${f2(analysis.pieceHeightIn + R * Math.sin(rad(a.minGrabAngleDeg)))} and ${f2(analysis.pieceHeightIn + R)} in)`}`}
+          : `${
+              piece.round
+                ? `first touch, piece on the carpet:  sin θ = (bar height − piece radius) ÷ (piece radius + bar radius)
+                                   sin θ = (${f2(bar.yIn)} − ${f2(rp)}) ÷ (${f2(rp)} + ${f2(R)}) = ${f2(Math.sin(rad(th)))}   →   θ = ${f1(th)}°`
+                : `first touch angle θ = ${f1(th)}°`
+            }
+${th >= a.minGrabAngleDeg ? `${f1(th)}° ≥ ${f1(a.minGrabAngleDeg)}°  ✓  this bar can grab the piece` : `${f1(th)}° < ${f1(a.minGrabAngleDeg)}°  ✗  this bar will shove the piece away (raise it, or add grip)`}`}
       </pre>
 
-      <h3>3. How high should the front roller's axle be?</h3>
-      <p>Turn the formula around to find the height for an angle you pick. "Squish" is how far the roller sinks into the piece.</p>
-      <pre className="il-formula">
-        {`axle height = piece radius + (piece radius + roller radius − squish) × sin θ
+      {piece.round && (
+        <>
+          <h3>3. How high should the front roller's axle be?</h3>
+          <p>Turn the formula around to find the height for an angle you pick. "Squish" is how far the roller sinks into the piece.</p>
+          <pre className="il-formula">
+            {`axle height = piece radius + (piece radius + roller radius − squish) × sin θ
 at θ = 50°:   ${f2(rp)} + (${f2(rp)} + ${f2(R)} − ${f2(squishGuess)}) × ${f2(Math.sin(rad(50)))} = ${f2(heightAt50)} in
 just above the minimum (θ = ${f1(Math.min(a.minGrabAngleDeg + 5, 85))}°): ${f2(heightAtMin)} in`}
-      </pre>
+          </pre>
+        </>
+      )}
 
       <h3>4. Squish and squeeze</h3>
       <p>
@@ -138,7 +128,7 @@ just above the minimum (θ = ${f1(Math.min(a.minGrabAngleDeg + 5, 85))}°): ${f2
         {pinch
           ? `pinch between ${pinch.fromId} and ${pinch.toId}:
 gap      = center distance − both radii = ${f2(pinch.gapIn)} in
-squish   = piece diameter − gap = ${f2(config.piece.diameterIn)} − ${f2(pinch.gapIn)} = ${f2(pinch.squishIn)} in
+squish   = piece size − gap = ${f2(piece.sizeIn)} − ${f2(pinch.gapIn)} = ${f2(pinch.squishIn)} in
 ${
               pinch.squishIn > 0
                 ? `squeeze  ≈ stiffness × squish ≈ ${pinchForceN.toFixed(0)} N (${(pinchForceN * N_TO_LBF).toFixed(0)} lbf)

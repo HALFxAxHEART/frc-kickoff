@@ -1,14 +1,15 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { FRAME_BOX, rotateAbout, sideViewAxes, type BallLie, type SlapContact, type SlapdownConfig } from "@frckickoff/shared";
+import { FRAME_BOX, lieOf, outlineExtent, rotateAbout, type SlapContact, type SlapdownConfig } from "@frckickoff/shared";
+import { PieceShape } from "./PieceShape";
 
 type Target = { kind: "pivot" } | { kind: "roller"; id: string };
 
 interface Props {
   cfg: SlapdownConfig;
-  lie: BallLie;
+  lie: string;
   /** arm angle to draw now */
   armDeg: number;
-  ball: { xIn: number; yIn: number; angleRad: number } | null;
+  piece: { xIn: number; yIn: number; angleRad: number } | null;
   contacts: SlapContact[];
   time: number;
   onPivot: (x: number, y: number) => void;
@@ -19,17 +20,18 @@ interface Props {
 const round1 = (v: number) => Math.round(v * 10) / 10;
 
 /** Side view in inches. SVG's y axis points down, so every y is drawn as -y. */
-export function SlapCanvas({ cfg, lie, armDeg, ball, contacts, time, onPivot, onRoller, onDragging }: Props) {
+export function SlapCanvas({ cfg, lie, armDeg, piece, contacts, time, onPivot, onRoller, onDragging }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<Target | null>(null);
-  const axes = sideViewAxes(cfg.ball, lie);
+  const view0 = lieOf(cfg.piece, lie).side;
+  const size = outlineExtent(view0, 0);
   const pivot = cfg.arm.pivot;
 
   const down = cfg.rollers.map((r) => ({ ...r, ...rotateAbout(pivot, r, cfg.arm.deployDeg) }));
   const up = cfg.rollers.map((r) => ({ ...r, ...rotateAbout(pivot, r, cfg.arm.stowDeg) }));
   const now = cfg.rollers.map((r) => ({ ...r, ...rotateAbout(pivot, r, armDeg) }));
-  const xs = [-11, ...[...down, ...up].flatMap((r) => [r.x - r.r - 1, r.x + r.r + 1]), Math.max(...down.map((r) => r.x)) + 2 * axes.a + 3];
-  const ys = [22, cfg.bumper.topIn + 3, ...[...down, ...up].map((r) => r.y + r.r + 2), pivot.y + 4];
+  const xs = [-11, ...[...down, ...up].flatMap((r) => [r.x - r.r - 1, r.x + r.r + 1]), Math.max(...down.map((r) => r.x + r.r)) + size.left + size.right + 2];
+  const ys = [22, size.down + size.up + 2, cfg.bumper.topIn + 3, ...[...down, ...up].map((r) => r.y + r.r + 2), pivot.y + 4];
   const live = { minX: Math.min(...xs), maxX: Math.max(...xs), maxY: Math.max(...ys) };
   // the view holds still while dragging, or the thing being dragged would slide away from the finger
   const frozen = useRef(live);
@@ -109,10 +111,9 @@ export function SlapCanvas({ cfg, lie, armDeg, ball, contacts, time, onPivot, on
         <line key={r.id} x1={pivot.x} y1={-pivot.y} x2={r.x} y2={-r.y} className="pv-arm" />
       ))}
 
-      {ball && (
-        <g transform={`rotate(${(-ball.angleRad * 180) / Math.PI} ${ball.xIn} ${-ball.yIn})`}>
-          <ellipse cx={ball.xIn} cy={-ball.yIn} rx={axes.a} ry={axes.b} className="il-piece pv-ball" />
-          <line x1={ball.xIn} y1={-ball.yIn} x2={ball.xIn + axes.a * 0.85} y2={-ball.yIn} className="il-piece-mark" />
+      {piece && (
+        <g transform={`translate(${piece.xIn} ${-piece.yIn}) rotate(${(-piece.angleRad * 180) / Math.PI})`}>
+          <PieceShape piece={cfg.piece} outline={view0} />
         </g>
       )}
 

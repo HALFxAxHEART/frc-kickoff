@@ -4,11 +4,14 @@ import {
   analyzeArm,
   analyzeIntake,
   barContact,
+  editPiece,
+  fitRollers,
+  rollerLies,
   simulateArmMove,
   MOTOR_SPECS,
   ROLLER_SURFACES,
   simulateIntake,
-  type GamePieceSpec,
+  type GamePiece,
   type IntakeArmDrive,
   type IntakeBar,
   type IntakeLinkage,
@@ -20,11 +23,11 @@ import { IntakeCanvas } from "./IntakeCanvas";
 import { IntakeMath } from "./IntakeMath";
 import { ArmPanel } from "./ArmPanel";
 import { Num } from "./Num";
+import { PieceFields, PieceSelect } from "../pieces/PiecePicker";
 import { FrameHeight } from "./FrameHeight";
 import { DrawingExport } from "../drawing/DrawingExport";
 import { rollerDrawing } from "../drawing/specs";
 import {
-  activePiece,
   defaultLabState,
   loadLabState,
   intakeHeights,
@@ -54,12 +57,6 @@ const SHORT_LABELS: Record<RollerSurfaceId, string> = {
   "star-flex-45a": "WCP Star 45A",
   "star-flex-60a": "WCP Star 60A",
 };
-const PIECE_HARDNESS: { label: string; stiffnessNPerM: number }[] = [
-  { label: "Hard (PVC, plastic)", stiffnessNPerM: 200000 },
-  { label: "Medium (rubber ball)", stiffnessNPerM: 20000 },
-  { label: "Soft (foam ball)", stiffnessNPerM: 6000 },
-];
-
 function outcomeText(o: IntakeOutcome): { text: string; good: boolean } {
   switch (o.kind) {
     case "in":
@@ -94,7 +91,11 @@ export function RollerLab() {
   const deferredConfig = useDeferredValue(config);
   const analysis = useMemo(() => analyzeIntake(config), [config]);
   const sim = useMemo(() => simulateIntake(deferredConfig), [deferredConfig]);
-  const piece = activePiece(state);
+  const piece = state.piece;
+  const lies = rollerLies(piece);
+  const [fitting, setFitting] = useState(false);
+  const [fitNote, setFitNote] = useState<{ key: string; good: boolean; text: string; undo?: Pick<LabState, "bars" | "pieceStartXIn" | "linkage"> } | null>(null);
+  const pieceKey = JSON.stringify([piece, state.lie]);
   const outcome = outcomeText(sim.outcome);
   const armAnalysis = useMemo(
     () => analyzeArm(view.linkage, view.armDrive, view.bars, view.bumper, view.surfaces),
@@ -145,8 +146,27 @@ export function RollerLab() {
   const update = (patch: Partial<LabState>) => setState((s) => ({ ...s, ...patch }));
   const updateBar = (id: string, patch: Partial<IntakeBar>) => setState((s) => ({ ...s, bars: s.bars.map((b) => (b.id === id ? { ...b, ...storedBar(s, patch) } : b)) }));
   const updateBumper = (patch: Partial<LabState["bumper"]>) => setState((s) => ({ ...s, bumper: storedBumper(s, { ...liftedLab(s).bumper, ...patch }) }));
-  const updatePiece = (patch: Partial<GamePieceSpec>) =>
-    setState((s) => ({ ...s, pieces: s.pieces.map((p) => (p.id === piece.id ? { ...p, ...patch } : p)) }));
+  const setPiece = (next: GamePiece) => setState((s) => ({ ...s, piece: next, lie: rollerLies(next).some((q) => q.id === s.lie) ? s.lie : rollerLies(next)[0]!.id }));
+  const savedIndex = state.myPieces.findIndex((p) => JSON.stringify(p) === JSON.stringify(piece));
+
+  function fit() {
+    setFitting(true);
+    // let the button repaint before the search, which can take a few seconds
+    setTimeout(() => {
+      const result = fitRollers(config, piece.squeezeIn);
+      setFitting(false);
+      if (!result.ok) return setFitNote({ key: pieceKey, good: false, text: result.reason });
+      const undo = { bars: state.bars, pieceStartXIn: state.pieceStartXIn, linkage: state.linkage };
+      setState((s) => ({
+        ...s,
+        bars: result.bars.map((b) => ({ ...b, ...storedBar(s, b) })),
+        pieceStartXIn: result.pieceStartXIn,
+        linkage: { ...s.linkage, barsFixed: ["B5"] },
+      }));
+      setFocusBarId("B1");
+      setFitNote({ key: pieceKey, good: true, text: "New rollers placed for this piece. The 4-bar joints were left alone: check Deploy / stow.", undo });
+    }, 30);
+  }
   const updateLinkage = (patch: Partial<IntakeLinkage>) => setState((s) => ({ ...s, linkage: { ...s.linkage, ...storedLinkage(s, patch) } }));
   const updateArmDrive = (patch: Partial<IntakeArmDrive>) => setState((s) => ({ ...s, armDrive: { ...s.armDrive, ...patch } }));
   const updateSurface = (id: RollerSurfaceId, patch: Partial<RollerSurfaceSpec>) =>
@@ -158,22 +178,6 @@ export function RollerLab() {
     const newBar: IntakeBar = { id, xIn: 8, yIn: 9, tubeOdIn: 2, tubeSurface: "poly-grip", wheelOdIn: 0, wheelSurface: "flex-wheel", ratio: 2, passes: "under" };
     setState((s) => ({ ...s, bars: [...s.bars, newBar] }));
     setFocusBarId(id);
-  }
-
-  function addPiece() {
-    setState((s) => {
-      const id = `custom-${Date.now()}`;
-      const p: GamePieceSpec = { id, name: `My piece ${s.pieces.length + 1}`, diameterIn: 6, weightLb: 1, shape: "ball", stiffnessNPerM: 20000, carpetMu: 0.5 };
-      return { ...s, pieces: [...s.pieces, p], pieceId: id };
-    });
-  }
-
-  function removePiece() {
-    setState((s) => {
-      if (s.pieces.length <= 1) return s;
-      const pieces = s.pieces.filter((p) => p.id !== piece.id);
-      return { ...s, pieces, pieceId: pieces[0]?.id ?? s.pieceId };
-    });
   }
 
   function resetAll() {
@@ -211,16 +215,13 @@ export function RollerLab() {
             <button className={mode === "arm" ? "active" : ""} onClick={() => setMode("arm")}>
               Deploy / stow (arm)
             </button>
-            {mode === "pickup" && piece.shape !== "ball" && (piece.lengthIn ?? 0) > piece.diameterIn && (
-              <select
-                value={state.orientation}
-                onChange={(e) => update({ orientation: e.target.value === "end-on" ? "end-on" : e.target.value === "standing" ? "standing" : "sideways" })}
-                aria-label="How the piece lies"
-                style={{ width: "auto" }}
-              >
-                <option value="sideways">{piece.name}: lying sideways</option>
-                <option value="end-on">{piece.name}: pointing at the robot</option>
-                <option value="standing">{piece.name}: standing on end</option>
+            {mode === "pickup" && lies.length > 1 && (
+              <select value={state.lie} onChange={(e) => update({ lie: e.target.value })} aria-label="How the piece lies" style={{ width: "auto", maxWidth: "100%" }}>
+                {lies.map((q) => (
+                  <option key={q.id} value={q.id}>
+                    {q.label}
+                  </option>
+                ))}
               </select>
             )}
             {mode === "arm" && (
@@ -241,6 +242,40 @@ export function RollerLab() {
           <p className="muted il-stats">
             dashed colored lines = the path each roller takes from stowed to deployed · dashed gray = stowed · peak current {armMove.peakCurrentA.toFixed(0)} A
           </p>
+        )}
+        {mode === "pickup" && (sim.outcome.kind !== "in" || fitNote?.key === pieceKey) && (
+          <div className="il-fit" role="status">
+            {sim.outcome.kind !== "in" && (
+              <>
+                <p>
+                  {analysis.frontBarId === null
+                    ? `These rollers miss the ${piece.name}: every one is above it.`
+                    : analysis.bars.some((b) => b.floorSquishIn > analysis.pieceHeightIn * 0.6 && b.firstTouchAngleDeg !== null && b.firstTouchAngleDeg < 1)
+                      ? `The ${piece.name} is too big for these rollers: it runs into them square on.`
+                      : `This layout does not pick up the ${piece.name} like this.`}
+                </p>
+                <button className="primary" onClick={fit} disabled={fitting}>
+                  {fitting ? "Trying layouts…" : "Fit the layout to this piece"}
+                </button>
+                <span className="muted"> Replaces your rollers.</span>
+              </>
+            )}
+            {fitNote?.key === pieceKey && (
+              <p className={fitNote.good ? "il-ok" : "il-bad"}>
+                {fitNote.text}{" "}
+                {fitNote.undo && (
+                  <button
+                    onClick={() => {
+                      update(fitNote.undo!);
+                      setFitNote(null);
+                    }}
+                  >
+                    Undo
+                  </button>
+                )}
+              </p>
+            )}
+          </div>
         )}
         <IntakeCanvas
           config={config}
@@ -448,75 +483,72 @@ export function RollerLab() {
         <>
       <div className="two-col">
         <div className="card">
-          <div className="row-between">
-            <h2>Game piece</h2>
-            <div className="il-buttons">
-              <button onClick={addPiece}>+ Add piece</button>
-              <button className="danger" onClick={removePiece} disabled={state.pieces.length <= 1}>
-                Delete
-              </button>
-            </div>
-          </div>
-          <div className="field">
-            <label>Piece to test</label>
-            <select value={piece.id} onChange={(e) => update({ pieceId: e.target.value })}>
-              {state.pieces.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({p.diameterIn} in)
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field-row">
+          <h2>Game piece</h2>
+          <PieceSelect piece={piece} onChange={setPiece} />
+          {lies.length > 1 && (
             <div className="field">
-              <label>Name</label>
-              <input value={piece.name} onChange={(e) => updatePiece({ name: e.target.value })} />
-            </div>
-            <div className="field">
-              <label>Diameter (in)</label>
-              <Num value={piece.diameterIn} onChange={(v) => updatePiece({ diameterIn: Math.min(30, Math.max(0.5, v)) })} min={0.5} step={0.25} />
-            </div>
-            <div className="field">
-              <label>Weight (lb)</label>
-              <Num value={piece.weightLb} onChange={(v) => updatePiece({ weightLb: Math.max(0.05, v) })} min={0.05} step={0.1} />
-            </div>
-          </div>
-          <div className="field-row">
-            <div className="field">
-              <label>Shape (side view is a circle either way)</label>
-              <select value={piece.shape} onChange={(e) => updatePiece({ shape: e.target.value === "tube" ? "tube" : e.target.value === "ellipsoid" ? "ellipsoid" : "ball" })}>
-                <option value="tube">Tube / pipe (like coral)</option>
-                <option value="ball">Ball</option>
-                <option value="ellipsoid">Long ball (football shape)</option>
-              </select>
-            </div>
-            <div className="field">
-              <label>How hard is it?</label>
-              <select value={piece.stiffnessNPerM} onChange={(e) => updatePiece({ stiffnessNPerM: Number(e.target.value) })}>
-                {PIECE_HARDNESS.map((h) => (
-                  <option key={h.stiffnessNPerM} value={h.stiffnessNPerM}>
-                    {h.label}
+              <label htmlFor="il-lie">How it lies</label>
+              <select id="il-lie" value={state.lie} onChange={(e) => update({ lie: e.target.value })}>
+                {lies.map((q) => (
+                  <option key={q.id} value={q.id}>
+                    {q.label}
                   </option>
                 ))}
-                {!PIECE_HARDNESS.some((h) => h.stiffnessNPerM === piece.stiffnessNPerM) && (
-                  <option value={piece.stiffnessNPerM}>Custom ({piece.stiffnessNPerM} N/m)</option>
-                )}
               </select>
             </div>
-            {piece.shape !== "ball" && (
-              <div className="field">
-                <label>Length (in), for pointing / standing</label>
-                <Num value={piece.lengthIn ?? piece.diameterIn} onChange={(v) => updatePiece({ lengthIn: Math.min(48, Math.max(0.5, v)) })} min={0.5} step={0.25} />
-              </div>
-            )}
-            <div className="field">
-              <label>Carpet friction μ</label>
-              <Num value={piece.carpetMu} onChange={(v) => updatePiece({ carpetMu: Math.max(0, v) })} min={0} step={0.05} />
-            </div>
+          )}
+          <PieceFields piece={piece} onChange={setPiece} feel={false} />
+          <div className="field-row">
+            <label className="field">
+              <span>Floor friction (estimate)</span>
+              <Num value={piece.carpetMu} onChange={(v) => setPiece(editPiece(piece, { carpetMu: Math.min(3, Math.max(0, v)) }))} min={0} step={0.05} />
+            </label>
+            <label className="field">
+              <span>Stiffness, lb per in (estimate)</span>
+              <Num value={Math.round(piece.stiffnessNPerM * NPM_TO_LB_PER_IN)} onChange={(v) => setPiece(editPiece(piece, { stiffnessNPerM: Math.min(400000, Math.max(500, v / NPM_TO_LB_PER_IN)) }))} min={3} step={5} />
+            </label>
           </div>
           <p className="muted">
-            Coral (2025): 4.5 in across, 11-7/8 in long, 1.1–1.8 lb. Cargo (2022): a 9.5 in ball. Add your own for any game.
+            Grip comes from the roller surface table below. This tab is a flat side view: rollers touch the outline and cannot hook into a hole
+            {piece.bends ? ", and a soft ring is treated as stiff here (the Roller path tab bends it)" : ""}
+            {piece.kind === "cone" ? ", and a cone's weight sits at the middle of its shape" : ""}.
           </p>
+          {piece.id === "own" && (
+            <div className="field">
+              <label>Name</label>
+              <input value={piece.name} maxLength={80} onChange={(e) => setPiece({ ...piece, name: e.target.value })} />
+            </div>
+          )}
+          <div className="il-buttons">
+            {piece.id === "own" && savedIndex < 0 && (
+              <button onClick={() => update({ myPieces: [...state.myPieces.filter((p) => p.name !== piece.name), piece] })}>Save this piece</button>
+            )}
+            {savedIndex >= 0 && (
+              <button className="danger" onClick={() => update({ myPieces: state.myPieces.filter((_, i) => i !== savedIndex) })}>
+                Delete from my pieces
+              </button>
+            )}
+          </div>
+          {state.myPieces.length > 0 && (
+            <div className="field">
+              <label htmlFor="il-saved">My saved pieces</label>
+              <select
+                id="il-saved"
+                value={savedIndex}
+                onChange={(e) => {
+                  const next = state.myPieces[Number(e.target.value)];
+                  if (next) setPiece(next);
+                }}
+              >
+                <option value={-1}>Pick one…</option>
+                {state.myPieces.map((p, i) => (
+                  <option key={i} value={i}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
         <div className="card">
@@ -616,7 +648,7 @@ export function RollerLab() {
       )}
 
       <p className="source-note">
-        How the simulator works: the piece is a circle with mass, spin and gravity. Where it overlaps the carpet, the bumper or a bar, a stiff spring pushes
+        How the simulator works: the piece is its side-view outline, with mass, spin and gravity. Where it overlaps the carpet, the bumper or a bar, a stiff spring pushes
         it back out (the squish), and friction up to μ × that push drags its surface toward the other surface's speed. The roller motor slows down along its
         torque-speed line as the load goes up. It's a teaching model: real pieces are 3D, wheels deflect unevenly, and grip changes with wear and dust.
         Use it to understand <i>why</i> a layout works, then prove it with a wood prototype. Contact radius per bar = the bigger of tube and wheels (

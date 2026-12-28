@@ -23,6 +23,8 @@ export * from "./sketch";
 export * from "./sketch-export";
 export * from "./ellipse";
 export * from "./ball";
+export * from "./outline";
+export * from "./game-pieces";
 export * from "./slapdown-intake";
 export * from "./straightener";
 export * from "./preview-defaults";

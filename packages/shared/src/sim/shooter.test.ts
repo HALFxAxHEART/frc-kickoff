@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { PIECE_PRESETS, fitSlipFactor, requiredSpeedMPerSec, shooterResult, shotWindows, surfaceSpeedMPerSec, wilsonLower, type ShooterInput, type ShotLog } from "./shooter";
+import { GAME_PIECES, pieceLies } from "./game-pieces";
+import { PIECE_PRESETS, pieceGrip, squeezeWindow, stiffnessClass, fitSlipFactor, requiredSpeedMPerSec, shooterResult, shotWindows, surfaceSpeedMPerSec, wilsonLower, type ShooterInput, type ShotLog } from "./shooter";
 import { simulateFlywheel } from "./flywheel";
 import { flyPiece } from "./trajectory";
 import { INCH_TO_M, LB_TO_KG } from "./units";
@@ -97,5 +98,51 @@ describe("flywheel simulator", () => {
     const r = simulateFlywheel({ motorId: "kraken-x60", numMotors: 2, gearRatio: 1, flywheelMassKg: 0.2, flywheelRadiusM: 0.05, targetRPM: 3000, speedDropRPM: 0, voltage: 12, efficiency: 1 });
     expect(r.spinUpTimeSeconds).toBeLessThan(0.05);
     expect(r.reachesTarget).toBe(true);
+  });
+});
+
+describe("any game piece on the wheels", () => {
+  const input = (over: Partial<ShooterInput>): ShooterInput => ({
+    style: "hood", pieceSizeIn: 5.91, pieceMassLb: 0.47, gapIn: 5.05, wheelDiameterIn: 4, wheelRpm: 3500, secondWheelFraction: 1, slipFactor: 0.4,
+    motorId: "kraken-x60", numMotors: 2, ratio: 1, currentLimitA: 40, efficiency: 0.9, wheelsWeightLb: 1.5, extraFlywheelLb: 1.5, extraFlywheelDiameterIn: 4, ...over,
+  });
+
+  test("a round piece gives the same numbers as before", () => {
+    const g = GAME_PIECES.find((p) => p.id === "fuel-2026")!;
+    const grip = pieceGrip(g, "ball", "tb");
+    expect(shooterResult(input({ rollDiaIn: grip.rollDiaIn, inertiaFactor: grip.inertiaFactor }))).toEqual(shooterResult(input({})));
+  });
+
+  test("what gets squeezed depends on the lie", () => {
+    const size = (id: string, lie: string, grip: "tb" | "lr") => pieceGrip(GAME_PIECES.find((p) => p.id === id)!, lie, grip).sizeIn;
+    expect(size("note-2024", "flat", "tb")).toBeCloseTo(2, 3);
+    expect(size("note-2024", "flat", "lr")).toBeCloseTo(14, 3);
+    expect(size("coral-2025", "across", "tb")).toBeCloseTo(4.5, 3);
+    expect(size("cube-2018", "flat", "tb")).toBeCloseTo(11, 3);
+    expect(size("cube-2018", "flat", "lr")).toBeCloseTo(13, 3);
+    expect(size("cone-2023", "standing", "tb")).toBeCloseTo(12.81, 2);
+  });
+
+  test("sourced windows for the four past pieces, class guidance otherwise", () => {
+    for (const p of PIECE_PRESETS) {
+      const g = GAME_PIECES.find((x) => x.id === p.id)!;
+      const lie = pieceLies(g)[0]!.id;
+      const w = squeezeWindow(g.id, pieceGrip(g, lie, "tb").sizeIn, stiffnessClass(g));
+      expect([w.sourced, w.minPct, w.maxPct]).toEqual([true, p.minPct, p.maxPct]);
+    }
+    const hatch = GAME_PIECES.find((x) => x.id === "hatch-2019")!;
+    expect(squeezeWindow(hatch.id, 0.1875, stiffnessClass(hatch)).sourced).toBe(false);
+    expect(squeezeWindow("note-2024", 14, "foam").source).toContain("No team data");
+  });
+
+  test("every piece, lie and grip gives finite numbers; a flat side does not spin", () => {
+    for (const g of GAME_PIECES)
+      for (const lie of pieceLies(g))
+        for (const grip of ["tb", "lr"] as const) {
+          const p = pieceGrip(g, lie.id, grip);
+          const r = shooterResult(input({ pieceSizeIn: p.sizeIn, pieceMassLb: g.weightLb, gapIn: p.sizeIn * 0.85, rollDiaIn: p.rollDiaIn, inertiaFactor: p.inertiaFactor }));
+          expect([r.spinRpm, r.ballEnergyJ, r.squishPct, r.rpmAfterShot, r.exitSpeedFtPerSec].every(Number.isFinite)).toBe(true);
+          if (p.rollDiaIn === null) expect(r.spinRpm).toBe(0);
+        }
   });
 });

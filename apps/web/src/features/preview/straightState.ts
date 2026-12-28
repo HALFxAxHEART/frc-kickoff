@@ -1,13 +1,13 @@
 import { z } from "zod";
-import { defaultStraightener, type StraightenerConfig, type WheelPair } from "@frckickoff/shared";
-import { ballSchema, FOOTBALL_SIZE, labBall } from "./labBall";
-import { NO_TUNE, surfaceSchema, tunedBall, tuneSchema } from "./slapState";
+import { DEFAULT_PIECE, defaultStraightener, gamePieceSchema, type StraightenerConfig, type WheelPair } from "@frckickoff/shared";
+import { withOldPieces } from "./labPiece";
+import { surfaceSchema } from "./slapState";
 
 const num = (min: number, max: number) => z.number().min(min).max(max);
-const spot = z.object({ x: num(-12, 25), y: num(-14, 14) });
+const spot = z.object({ x: num(-12, 40), y: num(-24, 24) });
 const dir = z.enum(["in", "out"]);
 
-export const straightSchema = z.object({
+const straightShapeSchema = z.object({
   pairs: z.array(z.object({ left: spot, right: spot })).min(1).max(5),
   wheelDiaIn: num(1, 8),
   surface: surfaceSchema,
@@ -15,22 +15,25 @@ export const straightSchema = z.object({
   rightSpeedFtPerSec: num(0, 60),
   leftDir: dir,
   rightDir: dir,
-  laneWidthIn: num(8, 26),
+  laneWidthIn: num(8, 45),
   funnelDeg: num(0, 60),
   feedFtPerSec: num(0, 20),
   feedReachIn: num(-6, 20),
   feedMu: num(0, 2),
-  goal: z.enum(["nose", "side"]),
+  goal: z.enum(["nose", "side", "tail"]),
   mirrored: z.boolean(),
-  entryAngleDeg: num(0, 180),
+  entryAngleDeg: num(0, 360),
   entryOffsetIn: num(-6, 6),
-  tune: tuneSchema,
-  ball: ballSchema.default(FOOTBALL_SIZE),
+  piece: gamePieceSchema,
+  /** straightLies(piece)[].id */
+  lie: z.string().max(20),
 });
-export type StraightState = z.infer<typeof straightSchema>;
+export type StraightState = z.infer<typeof straightShapeSchema>;
+/** Also reads setups from before the game piece list. */
+export const straightSchema = withOldPieces<StraightState>(straightShapeSchema, () => "nose");
 
 export function defaultStraightState(): StraightState {
-  const d = defaultStraightener(labBall(FOOTBALL_SIZE));
+  const d = defaultStraightener(DEFAULT_PIECE);
   return {
     pairs: d.pairs,
     wheelDiaIn: d.wheelDiaIn,
@@ -48,19 +51,19 @@ export function defaultStraightState(): StraightState {
     mirrored: true,
     entryAngleDeg: 30,
     entryOffsetIn: 1,
-    tune: NO_TUNE,
-    ball: FOOTBALL_SIZE,
+    piece: DEFAULT_PIECE,
+    lie: d.lie,
   };
 }
 
 export function straightConfig(state: StraightState): StraightenerConfig {
-  const { mirrored: _mirrored, entryAngleDeg: _angle, entryOffsetIn: _offset, tune, ball, ...rest } = state;
-  return { ...rest, ball: tunedBall(labBall(ball), tune) };
+  const { mirrored: _mirrored, entryAngleDeg: _angle, entryOffsetIn: _offset, ...rest } = state;
+  return rest;
 }
 
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
-/** Squeeze on the ball, side to side, at the tightest wheel pair (inches; negative = a clear gap). */
+/** Squeeze on the piece, side to side, at the tightest wheel pair (inches; negative = a clear gap). */
 export function compressionIn(pairs: WheelPair[], wheelDia: number, halfWidth: number): number {
   return round2(Math.max(...pairs.map((p) => 2 * halfWidth - (p.right.y - p.left.y - wheelDia))));
 }

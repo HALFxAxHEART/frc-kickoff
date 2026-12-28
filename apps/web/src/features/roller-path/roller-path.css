@@ -38,3 +38,7 @@
 .rp-problems li.error { border-left-color: var(--status-critical); }
 .rp-problems li.warn { border-left-color: var(--status-warning); }
 .rp-selected { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 6px; }
+.rp-piece circle { fill: none; stroke: #8f846d; stroke-width: 0.12; pointer-events: none; }
+.rp-piece line.rp-bore { stroke: #8f846d; stroke-width: 0.08; stroke-dasharray: 0.3 0.25; }
+.rp-piece-settings { margin-bottom: 8px; }
+.rp-piece-settings summary { cursor: pointer; }

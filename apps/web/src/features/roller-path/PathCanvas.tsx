@@ -1,5 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import {
+  pathGame,
+  type PiecePose,
   pathPolyline,
   plateLines,
   poseAt,
@@ -56,6 +58,27 @@ function SpinArrow({ cx, cy, r, spin }: { cx: number; cy: number; r: number; spi
       <polyline points={linePoints(pts)} />
       <polygon points={linePoints(head)} />
     </g>
+  );
+}
+
+/** A ring or pipe's hole: a circle when you look through it, else the two walls of the bore. */
+function PieceHole({ design, pose }: { design: PathDesign; pose: PiecePose }) {
+  const { game, lie } = pathGame(design.piece);
+  const r = game.holeIn / 2;
+  if (r <= 0 || (game.kind !== "tube" && game.kind !== "disc") || design.piece.shape === "flex") return null;
+  const { centre: c, dir: u } = pose;
+  if (design.piece.shape === "round") return <circle cx={c.x} cy={-c.y} r={r} />;
+  // standing pipe: the bore runs up and down, across the path
+  const across = lie === "standing" || (game.kind === "disc" && lie === "flat");
+  const half = (across ? design.piece.thickIn : design.piece.lengthIn) / 2;
+  const along = across ? { x: -u.y, y: u.x } : u;
+  const off = across ? u : { x: -u.y, y: u.x };
+  return (
+    <>
+      {[-r, r].map((o) => (
+        <line key={o} className="rp-bore" x1={c.x + off.x * o - along.x * half} y1={-(c.y + off.y * o - along.y * half)} x2={c.x + off.x * o + along.x * half} y2={-(c.y + off.y * o + along.y * half)} />
+      ))}
+    </>
   );
 }
 
@@ -144,7 +167,8 @@ export function PathCanvas({ design, analysis, selection, tool, spins, angles, p
         <rect key={b.name} x={b.x0} y={-b.y1} width={b.x1 - b.x0} height={b.y1 - b.y0} className={b.name.includes("bumper") ? "il-bumper" : "rp-rail"} />
       ))}
       <path d={`M ${-half} ${-design.robot.railBottomIn} V ${-design.robot.frameHeightIn} H ${half} V ${-design.robot.railBottomIn}`} className="il-perimeter" fill="none" />
-      <text x={-half + 0.4} y={-design.robot.frameHeightIn - 0.4} className="rp-note">frame height {design.robot.frameHeightIn} in</text>
+      {/* under the line when the height limit label is in the way */}
+      <text x={-half + 0.4} y={-design.robot.frameHeightIn + (design.robot.maxHeightIn - design.robot.frameHeightIn < 2 ? 1.2 : -0.4)} className="rp-note">frame height {design.robot.frameHeightIn} in</text>
       <line x1={x0} x2={x1} y1={-design.robot.maxHeightIn} y2={-design.robot.maxHeightIn} className="il-limit" />
       <text x={x0 + 0.5} y={-design.robot.maxHeightIn - 0.5} className="rp-note">height limit {design.robot.maxHeightIn} in</text>
       <text x={x1 - 0.5} y={2} textAnchor="end" className="rp-note">front →</text>
@@ -190,6 +214,7 @@ export function PathCanvas({ design, analysis, selection, tool, spins, angles, p
       {pose && (
         <g className="rp-piece">
           <polygon points={linePoints(pose.outline)} />
+          <PieceHole design={design} pose={pose} />
           {piece && (
             <line
               x1={pose.centre.x}

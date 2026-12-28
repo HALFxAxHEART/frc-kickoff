@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { FLIGHT_COEFS, FLIGHT_GOALS, FLIGHT_PIECES, flyShot, type FlightCoefKey, type FlightGoal, type SpreadRun } from "@frckickoff/shared";
+import { FLIGHT_COEFS, FLIGHT_GOALS, boundingRadiusIn, fitGoalToPiece, flyShot, goalPasses, isFlat, isTumbling, lieOf, type FlightCoefKey, type FlightGoal, type GamePiece, type SpreadRun } from "@frckickoff/shared";
+import { LieSelect, PieceFields, PieceSelect } from "../pieces/PiecePicker";
 import { Num } from "../intake-lab/Num";
 import { PlayBar, Tile } from "../preview/PlayBar";
 import { usePlayback } from "../preview/labHooks";
@@ -60,26 +61,39 @@ export function FlightLab() {
   const spread = spreadRun?.key === spreadKey ? spreadRun.run : null;
 
   const piece = state.piece;
-  const flat = piece.shape === "disc" || piece.shape === "ring";
-  const spiral = piece.shape === "football" && state.footballThrow === "spiral";
+  const shape = input.piece.shape;
+  const flat = isFlat(shape);
+  const tumbling = isTumbling(shape);
+  const spiral = shape === "football" && state.footballThrow === "spiral";
   const goal = state.goal;
 
-  const setPiece = (patch: Partial<FlightState["piece"]>) => change({ piece: { ...piece, ...patch }, pieceId: "own" });
   const setWheels = (patch: Partial<FlightState["wheels"]>) => change({ wheels: { ...state.wheels, ...patch } });
   const setGoal = (patch: Partial<FlightGoal>) => change({ goal: { ...goal, ...patch }, goalId: "own" });
 
-  const choosePiece = (id: string) => {
-    const p = FLIGHT_PIECES.find((x) => x.id === id);
-    if (!p) return change({ pieceId: "own" });
-    const flatNow = p.shape === "disc" || p.shape === "ring";
-    change({
-      pieceId: id,
-      piece: { shape: p.shape, diaIn: p.diaIn, lengthIn: p.lengthIn, thickIn: p.thickIn, holeIn: p.holeIn, massLb: p.massLb },
-      ...(flatNow ? { axisRpm: 1500, wheels: { ...state.wheels, mode: "side" as const, motorRpm2: Math.round(state.wheels.motorRpm * 0.6) } } : {}),
-      ...(p.shape === "football" ? { axisRpm: 600, footballThrow: "spiral" as const, wheels: { ...state.wheels, mode: "tilted" as const, motorRpm2: state.wheels.motorRpm } } : {}),
-      ...(p.shape === "ball" ? { wheels: { ...state.wheels, mode: "hood" as const, motorRpm2: state.wheels.motorRpm } } : {}),
-    });
+  /** A new piece also gets the wheels and spin that suit its shape. Editing numbers of the same shape keeps yours. */
+  const choosePiece = (p: GamePiece) => {
+    const next: Partial<FlightState> = { piece: p, pieceId: p.id, lie: lieOf(p, p.kind === piece.kind ? state.lie : "").id };
+    if (p.kind !== piece.kind) {
+      if (p.kind === "disc") Object.assign(next, { axisRpm: 1500, wheels: { ...state.wheels, mode: "side", motorRpm2: Math.round(state.wheels.motorRpm * 0.6) } });
+      else if (p.kind === "football") Object.assign(next, { axisRpm: 600, footballThrow: "spiral", wheels: { ...state.wheels, mode: "tilted", motorRpm2: state.wheels.motorRpm } });
+      else Object.assign(next, { wheels: { ...state.wheels, mode: "hood", motorRpm2: state.wheels.motorRpm } });
+    }
+    change(next);
   };
+
+  // only worth a column when the kept shots used another piece
+  const mixed = state.compare.some((c) => c.piece.name !== piece.name);
+  const fits = goalPasses(input.piece, goal);
+  const half = boundingRadiusIn(input.piece);
+  const lowRelease = state.releaseIn < half;
+  const fitProblems = [
+    fits.outer === "no" && `${piece.name} does not fit through this goal, however it is held.`,
+    fits.outer === "lined-up" && `${piece.name} would only fit this goal held just right. It is flown tumbling, so it cannot count here.`,
+    fits.outer === "yes" && fits.inner === "no" && `${piece.name} is too big for the ${goal.inner?.diaIn} in inner goal. Only the outer opening works.`,
+    fits.outer === "yes" && fits.inner === "lined-up" && `${piece.name} would only fit the inner goal held just right. It is flown tumbling, so only the outer opening counts.`,
+    lowRelease && `The release is lower than half the piece: it would start in the floor.`,
+  ].filter((m): m is string => Boolean(m));
+  const fitLayout = () => change({ goal: fitGoalToPiece(input.piece, goal), goalId: "own", releaseIn: Math.min(120, Math.max(state.releaseIn, Math.ceil(half) + 2)) });
   const chooseGoal = (id: string) => {
     const g = FLIGHT_GOALS.find((x) => x.id === id);
     if (!g) return change({ goalId: "own" });
@@ -97,30 +111,27 @@ export function FlightLab() {
     }
   };
 
-  const spinLabel = flat ? "Disc spin (RPM)" : spiral ? "Spiral spin (RPM)" : "Backspin (RPM, minus = topspin)";
+  const spinLabel = flat ? "Disc spin (RPM)" : spiral ? "Spiral spin (RPM)" : tumbling ? "Tumble (RPM, picture only)" : "Backspin (RPM, minus = topspin)";
   const spinValue = flat || spiral ? state.axisRpm : state.backRpm;
   const setSpin = (v: number) => change(flat || spiral ? { axisRpm: v } : { backRpm: v });
 
   return (
     <div>
       <h1>Shooting lab</h1>
-      <p className="lede">Test spin, angle and power for balls, footballs and discs. It is a model: the real shooter will differ, so use it to compare ideas and then test them.</p>
+      <p className="lede">Test spin, angle and power with any game piece. It is a model: the real shooter will differ, so use it to compare ideas and then test them.</p>
       <div className="fl-grid">
         <div className="fl-side">
           <div className="card">
             <div className="fl-fields">
-              <label className="wide">
-                Game piece
-                <select value={state.pieceId} onChange={(e) => choosePiece(e.target.value)}>
-                  {FLIGHT_PIECES.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}
-                    </option>
-                  ))}
-                  <option value="own">My own (set it under Advanced)</option>
-                </select>
-              </label>
-              {piece.shape === "football" && (
+              <div className="wide">
+                <PieceSelect piece={piece} onChange={choosePiece} />
+              </div>
+              {shape !== "football" && (
+                <div className="wide">
+                  <LieSelect piece={piece} lie={state.lie} onChange={(lie) => change({ lie })} label={tumbling ? "How it starts" : "How it leaves"} />
+                </div>
+              )}
+              {shape === "football" && (
                 <label className="wide">
                   Throw
                   <select value={state.footballThrow} onChange={(e) => change({ footballThrow: e.target.value === "endover" ? "endover" : e.target.value === "sideways" ? "sideways" : "spiral" })}>
@@ -152,7 +163,7 @@ export function FlightLab() {
                     >
                       <option value="hood">One wheel + hood (or rail)</option>
                       <option value="two">Two wheels, below and above</option>
-                      <option value="side">Two side wheels (for a disc)</option>
+                      <option value="side">Two side wheels (flat pieces)</option>
                       <option value="tilted">Two tilted side wheels (for a spiral)</option>
                     </select>
                   </label>
@@ -198,6 +209,22 @@ export function FlightLab() {
                 {w}
               </p>
             ))}
+            {fitProblems.length > 0 && (
+              <div role="status">
+                {fitProblems.map((m) => (
+                  <p key={m} className="il-bad">
+                    {m}
+                  </p>
+                ))}
+                <button onClick={fitLayout}>Fit the layout to this piece</button>
+              </div>
+            )}
+            {tumbling && (
+              <p className="fl-notes">
+                Flown tumbling: drag from its average face (estimate), no lift, and it must fit the goal at its longest size ({(2 * half).toFixed(1)} in).
+              </p>
+            )}
+            {flat && piece.id !== "disc-2013" && <p className="fl-notes">Lift and drag are scaled from flying disc numbers. A rough estimate for this piece.</p>}
             {FLIGHT_GOALS.find((g) => g.id === state.goalId) && <p className="fl-notes">{FLIGHT_GOALS.find((g) => g.id === state.goalId)!.note}</p>}
           </div>
 
@@ -214,30 +241,14 @@ export function FlightLab() {
             </div>
             <h4>Spin and attitude</h4>
             <div className="fl-fields">
-              {piece.shape === "ball" && state.power === "speed" && <Field label="Sidespin (RPM, plus curves left)" value={state.sideRpm} min={-20000} max={20000} step={50} wide onChange={(v) => change({ sideRpm: v })} />}
-              {(flat || piece.shape === "football") && <Field label={flat ? "Front edge raised (°)" : "Nose raised (°)"} value={state.noseDeg} min={-45} max={45} onChange={(v) => change({ noseDeg: v })} />}
+              {shape === "ball" && state.power === "speed" && <Field label="Sidespin (RPM, plus curves left)" value={state.sideRpm} min={-20000} max={20000} step={50} wide onChange={(v) => change({ sideRpm: v })} />}
+              {(flat || shape === "football") && <Field label={flat ? "Front edge raised (°)" : "Nose raised (°)"} value={state.noseDeg} min={-45} max={45} onChange={(v) => change({ noseDeg: v })} />}
               {flat && <Field label="Left edge raised (°)" value={state.rollDeg} min={-60} max={60} onChange={(v) => change({ rollDeg: v })} />}
               {state.power === "wheels" && <Field label="Exit speed share (0 = default)" value={state.wheels.slip} min={0} max={1.2} step={0.01} onChange={(v) => setWheels({ slip: v })} />}
-              {piece.shape === "ball" && state.power === "wheels" && <p className="fl-notes">Ball spin comes from the wheels.</p>}
+              {shape === "ball" && state.power === "wheels" && <p className="fl-notes">Ball spin comes from the wheels.</p>}
             </div>
             <h4>Game piece</h4>
-            <div className="fl-fields">
-              <label>
-                Shape
-                <select value={piece.shape} onChange={(e) => setPiece({ shape: e.target.value === "football" ? "football" : e.target.value === "disc" ? "disc" : e.target.value === "ring" ? "ring" : "ball" })}>
-                  <option value="ball">Ball</option>
-                  <option value="football">Football</option>
-                  <option value="disc">Disc</option>
-                  <option value="ring">Ring</option>
-                </select>
-              </label>
-              <Field label="Weight (lb)" value={piece.massLb} min={0.02} max={20} step={0.01} onChange={(v) => setPiece({ massLb: v })} />
-              <Field label={piece.shape === "football" ? "Width (in)" : "Diameter (in)"} value={piece.diaIn} min={1} max={40} step={0.05} onChange={(v) => setPiece({ diaIn: v })} />
-              {piece.shape === "football" && <Field label="Length (in)" value={piece.lengthIn} min={1} max={60} step={0.05} onChange={(v) => setPiece({ lengthIn: v })} />}
-              {flat && <Field label="Thickness (in)" value={piece.thickIn} min={0.1} max={12} step={0.05} onChange={(v) => setPiece({ thickIn: v })} />}
-              {piece.shape === "ring" && <Field label="Hole (in)" value={piece.holeIn} min={0} max={38} step={0.25} onChange={(v) => setPiece({ holeIn: v })} />}
-            </div>
-            <p className="fl-notes">{FLIGHT_PIECES.find((p) => p.id === state.pieceId)?.note ?? "Your own piece."}</p>
+            <PieceFields piece={piece} onChange={choosePiece} feel={false} />
             <h4>Goal</h4>
             <div className="fl-fields">
               <label>
@@ -340,6 +351,7 @@ export function FlightLab() {
                   <thead>
                     <tr>
                       <th>Shot</th>
+                      {mixed && <th>Piece</th>}
                       <th>ft/s</th>
                       <th>Angle</th>
                       <th>Spin</th>
@@ -353,6 +365,7 @@ export function FlightLab() {
                     {[shot, ...compare].map((c, i) => (
                       <tr key={i} className={i === 0 ? "selected" : undefined}>
                         <td>{i === 0 ? "Now" : `Kept ${i}`}</td>
+                        {mixed && <td>{(i === 0 ? piece : state.compare[i - 1]!.piece).name}</td>}
                         <td className="il-num">{c.input.launch.speedFps.toFixed(1)}</td>
                         <td className="il-num">{c.input.launch.angleDeg.toFixed(1)}°</td>
                         <td className="il-num">{Math.abs(c.input.launch.axisRpm || c.input.launch.backRpm || c.input.launch.sideRpm).toFixed(0)}</td>

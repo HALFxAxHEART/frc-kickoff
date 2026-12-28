@@ -1,7 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import {
   FLIGHT_GOALS,
-  FLIGHT_PIECES,
+  GAME_PIECES,
+  boundingRadiusIn,
+  findPiece,
+  fitGoalToPiece,
+  flightPiece,
+  goalPasses,
+  pieceLies,
+  squeezedIn,
+  surfaceAreaIn2,
+  upgradeFlightPiece,
   ballLiftCoef,
   fitOpening,
   findShot,
@@ -13,11 +22,25 @@ import {
   type FlightInput,
   type FlightLaunch,
   type FlightPiece,
-} from "./flight3d-tools";
+  type OldFlightPiece,
+} from "./index";
 
 const IN = 0.0254;
 const FT = 0.3048;
-const cell = FLIGHT_PIECES.find((p) => p.id === "powercell")!;
+const old = (shape: OldFlightPiece["shape"], diaIn: number, massLb: number, extra: Partial<OldFlightPiece> = {}): OldFlightPiece => ({ shape, diaIn, massLb, lengthIn: diaIn, thickIn: 1, holeIn: 0, ...extra });
+/** The pieces the flight tab stored before the shared list, exactly as they were. */
+const OLD: Record<string, OldFlightPiece> = {
+  powercell: old("ball", 7, 0.31),
+  cargo: old("ball", 9.5, 0.59),
+  fuel: old("ball", 5.91, 0.47),
+  basket: old("ball", 9.4, 1.37),
+  football: old("football", 7.52, 1, { lengthIn: 11.42 }),
+  amfootball: old("football", 6.64, 0.9, { lengthIn: 11 }),
+  disc: old("disc", 11, 0.4, { thickIn: 1.25 }),
+  ring: old("ring", 14, 0.52, { thickIn: 2, holeIn: 10 }),
+};
+const oldPiece = (id: string): FlightPiece => flightPiece(upgradeFlightPiece(id, OLD[id]!));
+const cell = oldPiece("powercell");
 const goal2020 = FLIGHT_GOALS[0]!.goal;
 const launch: FlightLaunch = {
   speedFps: 40,
@@ -72,7 +95,7 @@ describe("flight", () => {
 
   test("halving the time step moves the hit under 0.1 in", () => {
     for (const id of ["powercell", "football", "disc", "ring"]) {
-      const input = base({ piece: FLIGHT_PIECES.find((p) => p.id === id)!, launch: { ...launch, axisRpm: 900, sideRpm: 500 } });
+      const input = base({ piece: oldPiece(id), launch: { ...launch, axisRpm: 900, sideRpm: 500 } });
       const a = flyShot(input);
       const b = flyShot(input, { dt: 1 / 960 });
       expect(Math.abs(a.hit!.up - b.hit!.up)).toBeLessThan(0.1);
@@ -112,7 +135,7 @@ describe("flight", () => {
   });
 
   test("a long ball needs more room side on than nose first", () => {
-    const football = FLIGHT_PIECES.find((p) => p.id === "football")!;
+    const football = oldPiece("football");
     const v: [number, number, number] = [10, 0, 0];
     // 10 in above centre of a flat that is 15 in up: 3.76 in half width fits, 5.71 in half length does not
     const rel: [number, number, number] = [0, 0, 10 * IN];
@@ -130,14 +153,14 @@ describe("flight", () => {
   });
 
   test("spiral needs spin; disc tumbles without it", () => {
-    const football = FLIGHT_PIECES.find((p) => p.id === "football")!;
+    const football = oldPiece("football");
     // thin shell: I_axial = 2/3 m b^2 = 0.002758, I_across = m (a^2 + b^2) / 3 = 0.004558
     // at 10 m/s the moment slope is 60 Pa * 0.028655 m^2 * 0.29007 m * 0.33 = 0.16456, so Sg = 1 at 19.86 rad/s
     expect(spiralStability(football, 10 / FT, (19.86 * 60) / (2 * Math.PI), flightCoefs())).toBeCloseTo(1, 2);
     const spin = (axisRpm: number) => flyShot(base({ piece: football, launch: { ...launch, speedFps: 35, axisRpm } }));
     expect(spin(600).attitude).toBe("steady");
     expect(spin(50).attitude).toBe("tumbles");
-    const disc = FLIGHT_PIECES.find((p) => p.id === "disc")!;
+    const disc = oldPiece("disc");
     expect(flyShot(base({ piece: disc, launch: { ...launch, axisRpm: 50 } })).attitude).toBe("tumbles");
     expect(flyShot(base({ piece: disc, launch: { ...launch, axisRpm: 1500 } })).attitude).toBe("steady");
   });
@@ -151,5 +174,120 @@ describe("flight", () => {
     const t = wheelLaunch({ ...w, mode: "tilted" }, "football", 7.52, "spiral");
     // 21.28 sin15 * 0.85 / (3.76 in) = 49.02 rad/s = 468 RPM
     expect(t.axisRpm).toBeCloseTo(468, -1);
+  });
+});
+
+describe("old settings", () => {
+  // numbers taken from the engine before the shared piece list: height and side offset at the goal (in), time (s), find-the-shot speed (ft/s)
+  const before: [string, "spiral" | "endover" | "sideways", number, number, number, number][] = [
+    ["powercell", "spiral", 31.193, 5.745, 0.5648, 32.881],
+    ["cargo", "spiral", 30.796, 5.561, 0.5606, 32.863],
+    ["fuel", "spiral", 24.147, 2.722, 0.5027, 32.872],
+    ["basket", "spiral", 23.266, 2.365, 0.4963, 32.913],
+    ["football", "spiral", 16.405, 0, 0.4671, 33.846],
+    ["football", "endover", 18.676, 0, 0.4857, 33.733],
+    ["football", "sideways", 20.889, 0, 0.5062, 33.656],
+    ["amfootball", "spiral", 16.527, 0, 0.4658, 33.791],
+    ["disc", "spiral", 34.337, 0, 0.524, 30.566],
+  ];
+  test("balls, footballs and the disc fly exactly as before", () => {
+    for (const [id, thr, up, left, time, speed] of before) {
+      const input = base({ piece: oldPiece(id), launch: { ...launch, sideRpm: 500, axisRpm: 900, footballThrow: thr } });
+      const r = flyShot(input);
+      expect(r.hit!.up).toBeCloseTo(up, 3);
+      expect(r.hit!.left).toBeCloseTo(left, 3);
+      expect(r.timeS).toBeCloseTo(time, 4);
+      expect(findShot(input, "speed", false).shots[0]!.speedFps).toBeCloseTo(speed, 3);
+    }
+  });
+
+  test("the 14 in ring is no longer counted through the 13 in inner goal", () => {
+    const input = base({ piece: oldPiece("ring"), launch: { ...launch, axisRpm: 900 } });
+    expect(flyShot(input).hit!.up).toBeCloseTo(25.591, 3);
+    const found = findShot(input, "speed", false);
+    expect(found.outerOnly).toBe(true);
+    expect(found.shots[0]!.result).toBe("outer");
+  });
+
+  test("own old piece keeps its numbers", () => {
+    const p = upgradeFlightPiece("own", old("football", 8, 1.2, { lengthIn: 55, holeIn: 4 }));
+    expect([p.id, p.kind, p.widthIn, p.lengthIn, p.holeIn, p.weightLb]).toEqual(["own", "football", 8, 40, 0, 1.2]);
+  });
+});
+
+describe("every game piece", () => {
+  const spin = { ...launch, speedFps: 34, axisRpm: 1500 };
+  const lies = GAME_PIECES.flatMap((g) => pieceLies(g).map((l) => ({ g, lie: l.id })));
+
+  test("every piece and lie flies: finite numbers", () => {
+    for (const { g, lie } of lies) {
+      for (const footballThrow of g.kind === "football" ? (["spiral", "endover", "sideways"] as const) : (["spiral"] as const)) {
+        const r = flyShot(base({ piece: flightPiece(g), launch: { ...spin, lie, footballThrow } }));
+        const nums = [r.apexIn, r.timeS, r.arrivalDeg, r.arrivalFps, ...r.frames.flatMap((f) => [...f.p, ...f.axis, ...(f.body?.flat() ?? [])])];
+        expect(nums.every(Number.isFinite)).toBe(true);
+        expect(squeezedIn(g, lie, "tb")).toBeGreaterThan(0);
+        expect(squeezedIn(g, lie, "lr")).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  test("find the shot into the 2020 goal from 15 ft: a shot, or the right reason", () => {
+    const report: string[] = [];
+    for (const g of GAME_PIECES) {
+      const pc = flightPiece(g);
+      const passes = goalPasses(pc, goal2020);
+      const found = findShot(base({ piece: pc, launch: { ...spin, footballThrow: "spiral" } }), "speed", false);
+      report.push(`${g.id}: outer ${passes.outer}, inner ${passes.inner}, ${found.shots[0] ? `${found.shots[0].result} at ${found.shots[0].speedFps.toFixed(1)} ft/s` : found.why}`);
+      if (passes.outer !== "yes") expect(found.why).toContain(passes.outer === "no" ? "too big" : "held just right");
+      else if (found.shots[0]) expect(found.shots[0].result).toBe(passes.inner === "yes" ? "inner" : "outer");
+      else {
+        // only the very light inflated cube: drag stops it before 15 ft at any speed. Closer in it must work
+        expect(g.id).toBe("cube-2023");
+        expect(found.why).toContain("Cannot reach");
+        const near = findShot(base({ piece: pc, launch: { ...spin, angleDeg: 45 }, place: { distanceIn: 84, offsetIn: 0 } }), "speed", false);
+        expect(near.shots[0]?.result).toBe("outer");
+        report.push(`${g.id} from 7 ft: ${near.shots[0]?.speedFps.toFixed(1)} ft/s`);
+      }
+    }
+    console.log(report.join("\n"));
+  });
+
+  test("a goal fitted to the piece takes it, and a goal that already fits is left alone", () => {
+    for (const g of GAME_PIECES) {
+      const pc = flightPiece(g);
+      for (const preset of FLIGHT_GOALS) {
+        const fitted = fitGoalToPiece(pc, preset.goal);
+        const after = goalPasses(pc, fitted);
+        expect(after.outer).toBe("yes");
+        expect(after.inner ?? "yes").toBe("yes");
+        const before = goalPasses(pc, preset.goal);
+        if (before.outer === "yes" && (before.inner ?? "yes") === "yes") expect(fitted).toBe(preset.goal);
+      }
+    }
+  });
+
+  test("goal warnings: hatch cannot enter the inner goal, a cone only base first", () => {
+    const at = (id: string) => goalPasses(flightPiece(findPiece(id)!), goal2020);
+    expect(at("hatch-2019")).toEqual({ outer: "yes", inner: "no" });
+    expect(at("cone-2023")).toEqual({ outer: "yes", inner: "lined-up" });
+    expect(at("coral-2025")).toEqual({ outer: "yes", inner: "yes" });
+    expect(at("ball-2014")).toEqual({ outer: "yes", inner: "no" });
+    expect(goalPasses(flightPiece(findPiece("ball-2014")!), { ...goal2020, widthIn: 20, inner: null }).outer).toBe("no");
+  });
+
+  test("tumbling shapes: size, surface, and drag on the mean area", () => {
+    const coral = flightPiece(findPiece("coral-2025")!);
+    expect(boundingRadiusIn(coral)).toBeCloseTo(Math.hypot(11.875 / 2, 2.25), 6);
+    expect(surfaceAreaIn2(coral)).toBeCloseTo(2 * Math.PI * 2.25 ** 2 + Math.PI * 4.5 * 11.875, 6);
+    // dropped from high up: terminal speed is sqrt(2 m g / (rho cd S/4))
+    const r = flyShot(base({ piece: coral, launch: { ...launch, speedFps: 0, releaseIn: 8000, backRpm: 0 } }));
+    const area = (surfaceAreaIn2(coral) / 4) * IN * IN;
+    expect(r.arrivalFps * FT).toBeCloseTo(Math.sqrt((2 * 1.45 * 0.453592 * 9.81) / (1.2 * area)), 0);
+  });
+
+  test("a very light, very big piece thrown fast stays stable", () => {
+    const own = { ...findPiece("cube-2023")!, lengthIn: 40, widthIn: 40, heightIn: 40, weightLb: 0.02 };
+    const r = flyShot(base({ piece: flightPiece(own), launch: { ...launch, speedFps: 150 } }), { dt: 1 / 200 });
+    expect(Number.isFinite(r.apexIn) && r.arrivalFps < 150 && r.apexIn < 600).toBe(true);
   });
 });

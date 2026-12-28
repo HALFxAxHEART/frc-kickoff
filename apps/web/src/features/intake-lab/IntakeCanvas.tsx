@@ -1,5 +1,6 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { barContact, type ArmAnalysis, type ArmPose, type IntakeAnalysis, type IntakeFrame, type IntakeLabConfig, type IntakeLinkage, type PieceShape } from "@frckickoff/shared";
+import { barContact, outlineRadius, rollerLie, type ArmAnalysis, type ArmPose, type IntakeAnalysis, type IntakeFrame, type IntakeLabConfig, type IntakeLinkage, type LabPiece } from "@frckickoff/shared";
+import { outlinePath } from "../pieces/PiecePicker";
 
 type JointKey = "a" | "b" | "c" | "d";
 type DragTarget = { kind: "bar"; id: string } | { kind: "piece" } | { kind: "joint"; key: JointKey };
@@ -51,7 +52,9 @@ const round1 = (v: number) => Math.round(v * 10) / 10;
 export function IntakeCanvas({ config, analysis, frames, frameIndex, focusBarId, onMoveBar, onMovePieceStart, onDragStateChange, mode, arm, frameHeightIn }: IntakeCanvasProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<DragTarget | null>(null);
-  const rp = config.piece.diameterIn / 2;
+  const piece = analysis.piece;
+  const hw = piece.halfWidthIn;
+  const hole = pieceHole(config);
   const frame = frames[Math.min(frameIndex, frames.length - 1)];
   const pieceX = frame?.xIn ?? config.pieceStartXIn;
   const pieceY = frame?.yIn ?? analysis.pieceHeightIn / 2;
@@ -67,14 +70,14 @@ export function IntakeCanvas({ config, analysis, frames, frameIndex, focusBarId,
     : [];
 
   // Keep the view steady while the animation plays: fit everything the piece ever visits (a tumbling tube can point any way).
-  const pieceReach = analysis.shape.kind === "circle" ? analysis.shape.r : Math.hypot(analysis.shape.hx, analysis.shape.hy);
+  const pieceReach = outlineRadius(piece.outline);
   const barExtents = config.bars.map((b) => ({ b, r: barContact(b, config.surfaces).radiusIn }));
   const xs = [
     -6,
-    config.pieceStartXIn + (analysis.shape.kind === "circle" ? rp : analysis.shape.hx) + 2,
+    config.pieceStartXIn + hw + 2,
     20,
     ...barExtents.flatMap(({ b, r }) => [b.xIn - r - 1, b.xIn + r + 1]),
-    ...(isArm ? armPts.flatMap((p) => [p.x - 2, p.x + 2]) : frames.map((f) => f.xIn - rp - 1)),
+    ...(isArm ? armPts.flatMap((p) => [p.x - 2, p.x + 2]) : frames.map((f) => Math.max(f.xIn - hw - 1, -14))),
   ];
   const ys = [config.bumper.topIn + 3, analysis.pieceHeightIn + 3, ...barExtents.map(({ b, r }) => b.yIn + r + 2), ...(isArm ? armPts.map((p) => Math.min(p.y + 3, 50)) : frames.map((f) => Math.min(f.yIn + pieceReach + 1, 45)))];
   const minX = Math.min(...xs);
@@ -115,7 +118,7 @@ export function IntakeCanvas({ config, analysis, frames, frameIndex, focusBarId,
     p.y = Math.min(p.y, fv.maxY - 0.5);
     if (drag.kind === "bar") onMoveBar(drag.id, round1(p.x), round1(Math.max(0.2, p.y)));
     else if (drag.kind === "joint") arm.onMoveJoint(drag.key, round1(p.x), round1(Math.max(0.2, p.y)));
-    else onMovePieceStart(round1(Math.max(config.bumper.depthIn + (analysis.shape.kind === "circle" ? rp : analysis.shape.hx) + 0.5, p.x)));
+    else onMovePieceStart(round1(Math.max(config.bumper.depthIn + hw + 0.5, p.x)));
   }
 
   function endDrag(e: ReactPointerEvent<SVGSVGElement>) {
@@ -129,52 +132,20 @@ export function IntakeCanvas({ config, analysis, frames, frameIndex, focusBarId,
   const focus = focusBarId ? config.bars.find((b) => b.id === focusBarId) : undefined;
   const focusAnalysis = focus ? analysis.bars.find((a) => a.id === focus.id) : undefined;
   let construction: ReactNode = null;
-  if (focus && focusAnalysis && focusAnalysis.firstTouchAngleDeg !== null) {
+  if (focus && focusAnalysis && focusAnalysis.firstTouchAngleDeg !== null && focusAnalysis.touch) {
     const R = focusAnalysis.contactDiameterIn / 2;
     const th = (focusAnalysis.firstTouchAngleDeg * Math.PI) / 180;
     const grabs = focusAnalysis.firstTouchAngleDeg >= focusAnalysis.minGrabAngleDeg;
     const arcR = Math.min(Math.max(R * 0.9, 1), 2.2);
-    let ghost: ReactNode = null;
-    let touchX = 0;
-    let touchY = 0;
-    // θ is measured at this point, from level, up to the line toward the bar's center
-    let arcCx = 0;
-    let arcCy = 0;
-    if (analysis.shape.kind === "circle") {
-      // where the piece is, rolling on the carpet, at the moment it first touches this bar
-      const reach = rp + R;
-      const cx = focus.xIn + reach * Math.cos(th);
-      touchX = cx - rp * Math.cos(th);
-      touchY = rp + rp * Math.sin(th);
-      arcCx = cx;
-      arcCy = rp;
-      ghost = (
-        <>
-          <circle cx={cx} cy={-rp} r={rp} className="il-ghost" />
-          <line x1={cx - rp - 1} y1={-rp} x2={cx + rp + 0.5} y2={-rp} className="il-dash" />
-          <line x1={cx} y1={-rp} x2={focus.xIn} y2={-focus.yIn} className="il-dash" />
-        </>
-      );
-    } else if (analysis.shape.kind === "box") {
-      // a box: the bar meets its top front corner (or its flat end face when θ = 0)
-      const H = analysis.pieceHeightIn;
-      const W = analysis.shape.hx * 2;
-      touchX = focus.xIn + R * Math.cos(th);
-      touchY = focus.yIn - R * Math.sin(th);
-      arcCx = touchX;
-      arcCy = touchY;
-      ghost = (
-        <>
-          <rect x={touchX} y={-H} width={W} height={H} className="il-ghost" />
-          <line x1={touchX - 2} y1={-touchY} x2={touchX + 1} y2={-touchY} className="il-dash" />
-          <line x1={touchX} y1={-touchY} x2={focus.xIn} y2={-focus.yIn} className="il-dash" />
-        </>
-      );
-    }
-    // no construction drawing for a long ball: its first-touch angle is found numerically
-    construction = analysis.shape.kind === "ellipse" ? null : (
+    const { cxIn: cx, pxIn: touchX, pyIn: touchY } = focusAnalysis.touch;
+    // θ is measured from level, up to the line toward the bar's center: at the centre of a round piece, else at the touch point
+    const arcCx = piece.round ? cx : touchX;
+    const arcCy = piece.round ? piece.halfHeightIn : touchY;
+    construction = (
       <g className="il-construction">
-        {ghost}
+        <path d={outlinePath(piece.outline, 1, true)} transform={`translate(${cx} ${-piece.halfHeightIn})`} className="il-ghost" />
+        <line x1={arcCx - arcR - 1} y1={-arcCy} x2={arcCx + 0.5} y2={-arcCy} className="il-dash" />
+        <line x1={arcCx} y1={-arcCy} x2={focus.xIn} y2={-focus.yIn} className="il-dash" />
         {th > 0.01 && (
           <path
             d={`M ${arcCx - arcR} ${-arcCy} A ${arcR} ${arcR} 0 0 1 ${arcCx - arcR * Math.cos(th)} ${-(arcCy + arcR * Math.sin(th))}`}
@@ -303,8 +274,8 @@ export function IntakeCanvas({ config, analysis, frames, frameIndex, focusBarId,
       {/* the game piece (start position ghost + current frame) */}
       {!isArm && (
       <>
-      <PieceGlyph shape={analysis.shape} x={config.pieceStartXIn} y={analysis.pieceHeightIn / 2} angle={0} start onPointerDown={startDrag({ kind: "piece" })} />
-      <PieceGlyph shape={analysis.shape} x={pieceX} y={pieceY} angle={frame?.angleRad ?? 0} />
+      <PieceGlyph piece={piece} hole={hole} x={config.pieceStartXIn} y={analysis.pieceHeightIn / 2} angle={0} start onPointerDown={startDrag({ kind: "piece" })} />
+      <PieceGlyph piece={piece} hole={hole} x={pieceX} y={pieceY} angle={frame?.angleRad ?? 0} />
       </>
       )}
 
@@ -416,49 +387,35 @@ function starPoints(cx: number, cy: number, outer: number, inner: number, points
   return pts.join(" ");
 }
 
-/** The game piece seen from the side: a circle (lying sideways / a ball) or a tube pointing at the robot / standing up. */
-function PieceGlyph({ shape, x, y, angle, start = false, onPointerDown }: { shape: PieceShape; x: number; y: number; angle: number; start?: boolean; onPointerDown?: (e: ReactPointerEvent<SVGElement>) => void }) {
-  const rot = `rotate(${(angle * -180) / Math.PI} ${x} ${-y})`;
-  if (shape.kind === "circle") {
-    if (start) return <circle cx={x} cy={-y} r={shape.r} className="il-start" onPointerDown={onPointerDown} />;
-    return (
-      <g transform={rot}>
-        <circle cx={x} cy={-y} r={shape.r} className="il-piece" />
-        <circle cx={x} cy={-y} r={shape.r * 0.78} className="il-piece-inner" />
-        <line x1={x} y1={-y} x2={x + shape.r * 0.78} y2={-y} className="il-piece-mark" />
-      </g>
-    );
-  }
-  const { hx, hy } = shape;
-  if (shape.kind === "ellipse") {
-    if (start) return <ellipse cx={x} cy={-y} rx={hx} ry={hy} className="il-start" onPointerDown={onPointerDown} />;
-    const alongLong = hx >= hy;
-    return (
-      <g transform={rot}>
-        <ellipse cx={x} cy={-y} rx={hx} ry={hy} className="il-piece" />
-        <ellipse cx={x} cy={-y} rx={hx * 0.8} ry={hy * 0.8} className="il-piece-inner" />
-        <line x1={x} y1={-y} x2={alongLong ? x + hx * 0.8 : x} y2={alongLong ? -y : -y - hy * 0.8} className="il-piece-mark" />
-      </g>
-    );
-  }
-  if (start) return <rect x={x - hx} y={-y - hy} width={hx * 2} height={hy * 2} rx={0.15} className="il-start" onPointerDown={onPointerDown} />;
-  // the tube's wall lines run along its long side
-  const alongX = hx >= hy;
-  const wall = (alongX ? hy : hx) * 0.78;
+/** How the hole of a ring or pipe shows from the side: a circle (looking through it) or two dashed wall lines. */
+type Hole = { kind: "circle"; r: number } | { kind: "lines"; at: number; along: "x" | "y" } | null;
+
+function pieceHole(config: IntakeLabConfig): Hole {
+  const p = config.piece;
+  if (!("kind" in p) || p.holeIn <= 0 || (p.kind !== "tube" && p.kind !== "disc")) return null;
+  const lie = rollerLie(p, config.lie).id;
+  const r = p.holeIn / 2;
+  if (p.kind === "tube") return lie === "across" ? { kind: "circle", r } : { kind: "lines", at: r, along: lie === "standing" ? "y" : "x" };
+  return lie === "rolling" ? { kind: "circle", r } : { kind: "lines", at: r, along: "y" };
+}
+
+/** The game piece seen from the side, its real outline. */
+function PieceGlyph({ piece, hole, x, y, angle, start = false, onPointerDown }: { piece: LabPiece; hole: Hole; x: number; y: number; angle: number; start?: boolean; onPointerDown?: (e: ReactPointerEvent<SVGElement>) => void }) {
+  const at = `translate(${x} ${-y}) rotate(${(angle * -180) / Math.PI})`;
+  const d = outlinePath(piece.outline, 1, true);
+  if (start) return <path d={d} transform={at} className="il-start" onPointerDown={onPointerDown} />;
+  const hx = piece.halfWidthIn;
+  const hy = piece.halfHeightIn;
   return (
-    <g transform={rot}>
-      <rect x={x - hx} y={-y - hy} width={hx * 2} height={hy * 2} rx={0.15} className="il-piece" />
-      {alongX ? (
-        <>
-          <line x1={x - hx} y1={-y - wall} x2={x + hx} y2={-y - wall} className="il-piece-inner" />
-          <line x1={x - hx} y1={-y + wall} x2={x + hx} y2={-y + wall} className="il-piece-inner" />
-        </>
-      ) : (
-        <>
-          <line x1={x - wall} y1={-y - hy} x2={x - wall} y2={-y + hy} className="il-piece-inner" />
-          <line x1={x + wall} y1={-y - hy} x2={x + wall} y2={-y + hy} className="il-piece-inner" />
-        </>
-      )}
+    <g transform={at}>
+      <path d={d} className="il-piece" />
+      {hole?.kind === "circle" && <circle r={hole.r} className="il-piece-inner" />}
+      {hole?.kind === "lines" &&
+        [-hole.at, hole.at].map((o) =>
+          hole.along === "x" ? <line key={o} x1={-hx} y1={o} x2={hx} y2={o} className="il-piece-inner" /> : <line key={o} x1={o} y1={-hy} x2={o} y2={hy} className="il-piece-inner" />,
+        )}
+      {/* shows the piece turning */}
+      {hx >= hy ? <line x1={0} y1={0} x2={hx * 0.8} y2={0} className="il-piece-mark" /> : <line x1={0} y1={0} x2={0} y2={-hy * 0.8} className="il-piece-mark" />}
     </g>
   );
 }

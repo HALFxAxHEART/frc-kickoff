@@ -6,7 +6,12 @@
  *
  * What is left out: spin slowing down in the air, the slow sideways drift of a spinning disc or spiral,
  * wind, bouncing, and the inside walls of a goal.
+ *
+ * Pipes, boxes and cones are treated as tumbling: drag from the mean area over all directions (surface area / 4,
+ * Cauchy's formula, exact for convex shapes), no lift, and they must fit a goal at their longest size (bounding sphere).
  */
+import { OWN_PIECE_ID, findPiece, lieOf, pieceLies, type GamePiece } from "./game-pieces";
+import { outlineExtent } from "./outline";
 
 const IN = 0.0254;
 const LB = 0.453592;
@@ -71,6 +76,7 @@ export const FLIGHT_COEFS = {
   discTumble: coef(0.1, "Disc: tumbles below this spin ratio", "estimate", "Our guess"),
   ringLift: coef(0.8, "Ring: lift, share of the disc's", "estimate", "Our guess. The ring has a hole and is soft; no wind tunnel data used. Area is the foam only, not the hole"),
   ringCd0: coef(0.12, "Ring: lowest drag", "estimate", "Our guess: thicker than a disc"),
+  tumbleCd: coef(1, "Pipe, box, cone: drag while tumbling", "estimate", "Our guess, on the mean area over all directions (surface area ÷ 4). Not measured"),
 } satisfies Record<string, FlightCoef>;
 
 export type FlightCoefKey = keyof typeof FLIGHT_COEFS;
@@ -84,50 +90,122 @@ export function flightCoefs(changes: Partial<Record<string, number>> = {}): Flig
 
 // ---------------------------------------------------------------- pieces
 
-export type FlightShape = "ball" | "football" | "disc" | "ring";
+export type FlightShape = "ball" | "football" | "disc" | "ring" | "pipe" | "box" | "cone";
 
+/** What the air and the goal see of a game piece. Build one with `flightPiece`. */
 export interface FlightPiece {
   shape: FlightShape;
-  /** Across: ball diameter, football width, disc or ring outer diameter. */
+  /** Across: ball diameter, football width, disc or ring outer diameter, pipe diameter, box width, cone base width. */
   diaIn: number;
-  /** Football only: tip to tip. */
+  /** Football, pipe, box: length. Cone: height. */
   lengthIn: number;
-  /** Disc and ring only: thickness. */
+  /** Disc and ring: thickness. Box: height. Cone: tip width. */
   thickIn: number;
-  /** Ring only: hole diameter. */
+  /** Ring and pipe: hole diameter. */
+  holeIn: number;
+  massLb: number;
+  /** Box only: how round its edges are (radius). */
+  cornerIn?: number;
+}
+
+export const isTumbling = (shape: FlightShape): boolean => shape === "pipe" || shape === "box" || shape === "cone";
+export const isFlat = (shape: FlightShape): boolean => shape === "disc" || shape === "ring";
+
+/** The flight view of a piece from the shared list. */
+export function flightPiece(g: GamePiece): FlightPiece {
+  const base = { massLb: g.weightLb, holeIn: 0, lengthIn: g.lengthIn, thickIn: g.heightIn, diaIn: g.widthIn };
+  switch (g.kind) {
+    case "ball":
+      return { ...base, shape: "ball", diaIn: g.lengthIn };
+    case "football":
+      return { ...base, shape: "football" };
+    case "disc":
+      return { ...base, shape: g.holeIn > 0 ? "ring" : "disc", lengthIn: g.widthIn, holeIn: g.holeIn };
+    case "tube":
+      return { ...base, shape: "pipe", holeIn: g.holeIn };
+    case "box": {
+      const side = pieceLies(g)[0]!.side;
+      return { ...base, shape: "box", cornerIn: side.kind === "poly" ? side.corner : 0 };
+    }
+    case "cone":
+      return { ...base, shape: "cone" };
+  }
+}
+
+/** Furthest point from the middle of a tumbling piece, inches. */
+export function boundingRadiusIn(pc: FlightPiece): number {
+  if (pc.shape === "box") {
+    const half = [pc.lengthIn / 2, pc.diaIn / 2, pc.thickIn / 2];
+    const r = Math.min(pc.cornerIn ?? 0, ...half);
+    return Math.hypot(...half.map((h) => h - r)) + r;
+  }
+  // a cone has a square base plate, so its corners stick out furthest
+  if (pc.shape === "cone") return Math.hypot(pc.lengthIn / 2, (pc.diaIn / 2) * Math.SQRT2);
+  if (pc.shape === "pipe") return Math.hypot(pc.lengthIn / 2, pc.diaIn / 2);
+  if (pc.shape === "football") return Math.max(pc.lengthIn, pc.diaIn) / 2;
+  return pc.diaIn / 2;
+}
+
+/** Surface of the closed shape around a pipe, box or cone, square inches. The mean area a tumbling one shows is a quarter of it. */
+export function surfaceAreaIn2(pc: FlightPiece): number {
+  const R = pc.diaIn / 2;
+  if (pc.shape === "box") {
+    const r = Math.min(pc.cornerIn ?? 0, pc.lengthIn / 2, R, pc.thickIn / 2);
+    const [a, b, c] = [pc.lengthIn - 2 * r, pc.diaIn - 2 * r, pc.thickIn - 2 * r];
+    return 2 * (a * b + b * c + c * a) + 2 * Math.PI * r * (a + b + c) + 4 * Math.PI * r * r;
+  }
+  if (pc.shape === "cone") {
+    const rt = Math.min(pc.thickIn, pc.diaIn) / 2;
+    return Math.PI * (R * R + rt * rt + (R + rt) * Math.hypot(R - rt, pc.lengthIn));
+  }
+  return 2 * Math.PI * R * R + 2 * Math.PI * R * pc.lengthIn;
+}
+
+/**
+ * The size a pair of rollers squeezes, inches, read off the drawn outline. "tb" = a wheel under it and something above,
+ * "lr" = a wheel on each side.
+ */
+export function squeezedIn(g: GamePiece, lie: string, grip: "tb" | "lr"): number {
+  const pose = lieOf(g, lie);
+  const e = outlineExtent(grip === "tb" ? pose.side : pose.top, 0);
+  return Math.round((e.up + e.down) * 1e4) / 1e4;
+}
+
+// ---------------------------------------------------------------- settings saved before the shared piece list
+
+/** What the flight tab used to store as its piece. */
+export interface OldFlightPiece {
+  shape: "ball" | "football" | "disc" | "ring";
+  diaIn: number;
+  lengthIn: number;
+  thickIn: number;
   holeIn: number;
   massLb: number;
 }
 
-export interface FlightPiecePreset extends FlightPiece {
-  id: string;
-  label: string;
-  note: string;
+const OLD_IDS: Record<string, string> = { powercell: "powercell-2020", cargo: "cargo-2022", fuel: "fuel-2026", basket: "basketball", football: "football", amfootball: "amfootball", disc: "disc-2013", ring: "note-2024" };
+const OLD_SHAPE_IDS: Record<OldFlightPiece["shape"], string> = { ball: "powercell-2020", football: "football", disc: "disc-2013", ring: "note-2024" };
+
+/** Turns an old stored piece into a shared one, keeping its old sizes and weight so the shot comes out the same. */
+export function upgradeFlightPiece(oldId: string, old: OldFlightPiece): GamePiece {
+  const known = findPiece(OLD_IDS[oldId] ?? "");
+  const base = known ?? findPiece(OLD_SHAPE_IDS[old.shape])!;
+  const size = (v: number) => Math.min(40, Math.max(0.1, v));
+  const dia = size(old.diaIn);
+  const flat = old.shape === "disc" || old.shape === "ring";
+  return {
+    ...base,
+    ...(known ? {} : { id: OWN_PIECE_ID, name: "My own piece", note: "Your own numbers.", weightKnown: true, bends: false }),
+    kind: flat ? "disc" : old.shape === "football" ? "football" : "ball",
+    lengthIn: old.shape === "football" ? size(old.lengthIn) : dia,
+    widthIn: dia,
+    heightIn: flat ? size(old.thickIn) : dia,
+    holeIn: old.shape === "ring" ? Math.min(old.holeIn, dia * 0.95) : 0,
+    weightLb: old.massLb,
+  };
 }
 
-const piece = (id: string, label: string, shape: FlightShape, diaIn: number, massLb: number, note: string, extra: Partial<FlightPiece> = {}): FlightPiecePreset => ({
-  id,
-  label,
-  shape,
-  diaIn,
-  massLb,
-  note,
-  lengthIn: diaIn,
-  thickIn: 1,
-  holeIn: 0,
-  ...extra,
-});
-
-export const FLIGHT_PIECES: FlightPiecePreset[] = [
-  piece("powercell", "2020 power cell (7 in ball)", "ball", 7, 0.31, "Size from the 2020 manual; weight about 5 oz (unverified)."),
-  piece("cargo", "2022 cargo (9.5 in ball)", "ball", 9.5, 0.59, "2022 manual: 9.5 in, 9.5 oz."),
-  piece("fuel", "2026 fuel (5.91 in ball)", "ball", 5.91, 0.47, "2026 manual 5.10.1."),
-  piece("basket", "Basketball size (9.4 in)", "ball", 9.4, 1.37, "A real size 7 basketball, from memory. Foam ones are much lighter."),
-  piece("football", "Football (practice ball)", "football", 7.52, 1, "11.42 x 7.52 in, 1 lb.", { lengthIn: 11.42 }),
-  piece("amfootball", "American football", "football", 6.64, 0.9, "280 mm long, 530 mm around, 410 g (Alam et al. 2011).", { lengthIn: 11 }),
-  piece("disc", "Flying disc (2013, 11 in)", "disc", 11, 0.4, "About 180 g (unverified).", { thickIn: 1.25 }),
-  piece("ring", "Foam ring (2024, 14 in)", "ring", 14, 0.52, "14 in outside, 10 in hole, 2 in thick. Weight about 8.3 oz (unverified).", { thickIn: 2, holeIn: 10 }),
-];
+export type Passes = "yes" | "lined-up" | "no";
 
 // ---------------------------------------------------------------- goals
 
@@ -198,6 +276,8 @@ export interface FlightLaunch {
   /** Spin about the piece's own axis: spiral football, disc, ring. */
   axisRpm: number;
   footballThrow: FootballThrow;
+  /** How it leaves the shooter: a lie id from the shared list. Disc: flat, rolling, edge. Pipe, box, cone: picture only. */
+  lie?: string;
   /** Football and disc: nose (or front edge) raised above the launch direction. */
   noseDeg: number;
   /** Disc and ring: left edge raised. */
@@ -232,6 +312,8 @@ export interface FlightFrame {
   p: Vec3;
   /** Football: long axis. Disc and ring: the axis it spins about. */
   axis: Vec3;
+  /** Pipe, box, cone: where its length, width and height point. */
+  body?: [Vec3, Vec3, Vec3];
 }
 
 export interface FlightHit {
@@ -281,13 +363,33 @@ function launchSetup(input: FlightInput) {
   const nose = launch.noseDeg * RAD;
   let axis: Vec3 = [0, 0, 1];
   if (pc.shape === "football") axis = launch.footballThrow === "sideways" ? left : unit(add(mul(dir, Math.cos(nose)), mul(up, Math.sin(nose))));
-  if (pc.shape === "disc" || pc.shape === "ring") {
-    const pitched = unit(sub(mul(up, Math.cos(nose)), mul(dir, Math.sin(nose))));
+  if (isFlat(pc.shape)) {
+    // "rolling": on edge like a wheel. "edge": on edge with the face forward. Anything else: flat.
+    const pitched =
+      launch.lie === "rolling" ? left : launch.lie === "edge" ? unit(add(mul(dir, Math.cos(nose)), mul(up, Math.sin(nose)))) : unit(sub(mul(up, Math.cos(nose)), mul(dir, Math.sin(nose))));
     axis = rotate(pitched, dir, -launch.rollDeg * RAD);
   }
+  const body = isTumbling(pc.shape) ? startBody(pc.shape, launch.lie ?? "", dir, left, up) : null;
+  if (body) axis = body[0];
   /** Ball spin vector, fixed in space. */
   const ballSpin: Vec3 = add(add(back, [0, 0, radS(launch.sideRpm)]), mul(dir, radS(launch.axisRpm)));
-  return { v0, p0, axis, dir, left, back, ballSpin, radS };
+  return { v0, p0, axis, dir, left, up, back, ballSpin, body, radS };
+}
+
+/** Length, width and height directions of a pipe, box or cone in the pose it leaves in. */
+function startBody(shape: FlightShape, lie: string, fwd: Vec3, left: Vec3, up: Vec3): [Vec3, Vec3, Vec3] {
+  const back = mul(fwd, -1);
+  if (shape === "box") {
+    if (lie === "cross") return [left, back, up];
+    if (lie === "end") return [up, left, back];
+    return [fwd, left, up];
+  }
+  // pipe and cone: the first direction is the axis (a cone's tip)
+  if (lie === "across") return [left, back, up];
+  if (lie === "end" || lie === "tip") return [fwd, left, up];
+  if (lie === "base") return [back, mul(left, -1), up];
+  if (lie === "standing" || shape === "cone") return [up, left, back];
+  return [left, back, up];
 }
 
 // ---------------------------------------------------------------- forces
@@ -355,7 +457,10 @@ function makeModel(input: FlightInput, drag: boolean) {
   const mass = Math.max(1e-4, pc.massLb * LB);
   const R = (pc.diaIn / 2) * IN;
   const hole = pc.shape === "ring" ? (pc.holeIn / 2) * IN : 0;
-  const area = Math.PI * Math.max(1e-6, R * R - hole * hole);
+  const tumbling = isTumbling(pc.shape);
+  const area = tumbling ? Math.max(1e-6, (surfaceAreaIn2(pc) / 4) * IN * IN) : Math.PI * Math.max(1e-6, R * R - hole * hole);
+  /** Drag per speed squared per kilogram, rounded up: sizes the time step for very light, very big pieces. */
+  const stiff = (0.5 * c.airDensity * area * 1.5) / mass;
   const speed0 = Math.max(0.1, len(setup.v0));
 
   let attitude: FlightAttitude = "none";
@@ -382,11 +487,14 @@ function makeModel(input: FlightInput, drag: boolean) {
       attitude = "turning";
       turn = () => setup.axis;
     }
-  } else if (pc.shape === "disc" || pc.shape === "ring") {
+  } else if (tumbling) {
+    attitude = "tumbles";
+  } else if (isFlat(pc.shape)) {
     const ratio = (R * setup.radS(Math.abs(launch.axisRpm))) / speed0;
     if (ratio < c.discTumble) {
       attitude = "tumbles";
-      turn = (t) => rotate(setup.axis, setup.left, -2 * Math.PI * c.footTumbleRps * t);
+      const about = Math.abs(dot(setup.axis, setup.left)) > 0.9 ? setup.up : setup.left;
+      turn = (t) => rotate(setup.axis, about, -2 * Math.PI * c.footTumbleRps * t);
     } else if (ratio < c.discWobble) {
       attitude = "wobbles";
       // a 15 degree cone, three times a second
@@ -394,6 +502,13 @@ function makeModel(input: FlightInput, drag: boolean) {
       turn = (t) => rotate(tipped, setup.axis, 2 * Math.PI * 3 * t);
     } else attitude = "steady";
   }
+
+  const spinW = len(setup.ballSpin);
+  const spinAxis = unit(setup.ballSpin);
+  /** The pose of a pipe, box or cone after turning for `t` seconds. It changes the picture only. */
+  const bodyAt = (t: number): [Vec3, Vec3, Vec3] | undefined =>
+    setup.body ? (setup.body.map((v) => (spinW > 0 ? rotate(v, spinAxis, spinW * t) : v)) as [Vec3, Vec3, Vec3]) : undefined;
+  if (tumbling) turn = (t) => bodyAt(t)![0];
 
   const axisAt = (t: number, a: Vec3): Vec3 => (turn ? turn(t) : a);
 
@@ -405,7 +520,9 @@ function makeModel(input: FlightInput, drag: boolean) {
       const vh = mul(s.v, 1 / speed);
       const q = 0.5 * c.airDensity * speed * speed;
       const axis = axisAt(t, s.a);
-      if (pc.shape === "ball") {
+      if (tumbling) {
+        force = add(force, mul(vh, -q * area * c.tumbleCd));
+      } else if (pc.shape === "ball") {
         force = add(force, mul(vh, -q * area * c.ballCd));
         force = add(force, magnus(setup.ballSpin, s.v, R, q * area, 1, c));
       } else if (pc.shape === "football") {
@@ -429,7 +546,7 @@ function makeModel(input: FlightInput, drag: boolean) {
         const n = unit(axis);
         const nv = dot(n, vh);
         const alpha = Math.asin(Math.max(-1, Math.min(1, -nv)));
-        const { cl, cd } = discCoefs(alpha, pc.shape, c);
+        const { cl, cd } = discCoefs(alpha, pc.shape === "ring" ? "ring" : "disc", c);
         force = add(force, mul(vh, -q * area * cd));
         force = add(force, mul(unit(sub(n, mul(vh, nv))), q * area * cl));
       }
@@ -438,6 +555,13 @@ function makeModel(input: FlightInput, drag: boolean) {
   };
 
   const step = (t: number, s: State, dt: number): State => {
+    const parts = Math.min(64, Math.max(1, Math.ceil((drag ? stiff * len(s.v) * dt : 0) / 0.25)));
+    let out = s;
+    for (let i = 0; i < parts; i += 1) out = rk4(t + (i * dt) / parts, out, dt / parts);
+    return out;
+  };
+
+  const rk4 = (t: number, s: State, dt: number): State => {
     const shift = (d: State, h: number): State => ({ p: add(s.p, mul(d.p, h)), v: add(s.v, mul(d.v, h)), a: add(s.a, mul(d.a, h)) });
     const k1 = deriv(t, s);
     const k2 = deriv(t + dt / 2, shift(k1, dt / 2));
@@ -448,7 +572,7 @@ function makeModel(input: FlightInput, drag: boolean) {
     return { p: mix(k1.p, k2.p, k3.p, k4.p, s.p), v: mix(k1.v, k2.v, k3.v, k4.v, s.v), a: follow ? unit(a) : a };
   };
 
-  return { setup, axisAt, step, attitude, stability };
+  return { setup, axisAt, bodyAt, step, attitude, stability };
 }
 
 // ---------------------------------------------------------------- fit through an opening
@@ -463,6 +587,7 @@ export function pieceReach(pc: FlightPiece, axis: Vec3, m: Vec3): number {
   const u = unit(axis);
   const along = dot(m, u);
   if (pc.shape === "ball") return R * Math.sqrt(mm);
+  if (isTumbling(pc.shape)) return boundingRadiusIn(pc) * IN * Math.sqrt(mm);
   if (pc.shape === "football") {
     const a = (pc.lengthIn / 2) * IN;
     return Math.sqrt(R * R * mm + (a * a - R * R) * along * along);
@@ -503,20 +628,27 @@ function wallEdges(goal: FlightGoal): Edge[] {
 
 export type FitKind = "inside" | "rim" | "clear";
 
-/** Does the piece, centred `rel` metres from the opening centre, fit through it? */
+const ROUND_STEPS = 36;
+
+/**
+ * Does the piece, centred `rel` metres from the opening centre, fit through it? It is inside the circle when in every
+ * direction its own reach plus the offset stays within the radius, and clear of it when some direction separates them.
+ */
 function fitRound(pc: FlightPiece, axis: Vec3, v: Vec3, k: 0 | 2, rel: Vec3, radiusM: number): FitKind {
   const dist = len(rel);
-  if (dist < 1e-6) {
-    let worst = 0;
-    for (let d = 0; d < 360; d += 15) {
-      const n: Vec3 = k === 0 ? [0, Math.cos(d * RAD), Math.sin(d * RAD)] : [Math.cos(d * RAD), Math.sin(d * RAD), 0];
-      worst = Math.max(worst, sweptReach(pc, axis, v, k, n));
-    }
-    return worst <= radiusM ? "inside" : "rim";
+  const dirs: Vec3[] = Array.from({ length: ROUND_STEPS }, (_, i) => {
+    const d = (i * 360 * RAD) / ROUND_STEPS;
+    return k === 0 ? [0, Math.cos(d), Math.sin(d)] : [Math.cos(d), Math.sin(d), 0];
+  });
+  if (dist > 1e-6) dirs.push(mul(rel, 1 / dist));
+  let inside = true;
+  for (const n of dirs) {
+    const reach = sweptReach(pc, axis, v, k, n);
+    const d = dot(rel, n);
+    if (d - reach >= radiusM) return "clear";
+    if (d + reach > radiusM + 1e-9) inside = false;
   }
-  const reach = sweptReach(pc, axis, v, k, mul(rel, 1 / dist));
-  if (dist + reach <= radiusM + 1e-9) return "inside";
-  return dist - reach >= radiusM ? "clear" : "rim";
+  return inside ? "inside" : "rim";
 }
 
 export function fitOpening(pc: FlightPiece, axis: Vec3, v: Vec3, goal: FlightGoal, rel: Vec3): FitKind {
@@ -530,6 +662,70 @@ export function fitOpening(pc: FlightPiece, axis: Vec3, v: Vec3, goal: FlightGoa
     if (d + reach > e.h + 1e-9) inside = false;
   }
   return inside ? "inside" : "rim";
+}
+
+/** Smallest round or rectangular holes (width, height) the piece can be slid through in its best pose, inches. */
+function crossSections(pc: FlightPiece): [number, number][] {
+  const { diaIn: W, lengthIn: L, thickIn: H } = pc;
+  if (pc.shape === "disc" || pc.shape === "ring") return [[W, H]];
+  if (pc.shape === "pipe") return [[W, W], [L, W]];
+  if (pc.shape === "box") return [[L, W], [L, H], [W, H]];
+  if (pc.shape === "cone") return [[W, W], [L, W]];
+  return [[W, W]];
+}
+
+/**
+ * Can this piece go through an opening at all? "yes": the flight model can put it through. "lined-up": the real piece
+ * would pass if held just right, but this model flies it tumbling. "no": it does not fit however it is held.
+ */
+export function passes(pc: FlightPiece, opening: FlightGoal): Passes {
+  // an exact fit is no fit: ask for a little room
+  const goal = { ...opening, widthIn: opening.widthIn - 0.05, heightIn: opening.heightIn - 0.05 };
+  const top = goal.shape === "top";
+  const v: Vec3 = top ? [0, 0, -1] : [1, 0, 0];
+  const axes: Vec3[] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  if (axes.some((a) => fitOpening(pc, a, v, goal, [0, 0, 0]) === "inside")) return "yes";
+  const eps = 1e-9;
+  const fits = ([a, b]: [number, number]): boolean => {
+    if (goal.shape === "rect") return (a <= goal.widthIn + eps && b <= goal.heightIn + eps) || (b <= goal.widthIn + eps && a <= goal.heightIn + eps);
+    // a ball and a football end on are round; everything else needs its diagonal across the hole
+    if (pc.shape === "ball" || pc.shape === "football" || (pc.shape === "pipe" && a === b)) return a <= goal.widthIn + eps;
+    if (isFlat(pc.shape)) return a <= goal.widthIn + eps;
+    return Math.hypot(a, b) <= goal.widthIn + eps;
+  };
+  return crossSections(pc).some(fits) ? "lined-up" : "no";
+}
+
+/** The inner goal as an opening of its own. */
+export const innerOpening = (inner: NonNullable<FlightGoal["inner"]>): FlightGoal => ({ shape: "circle", widthIn: inner.diaIn, heightIn: inner.diaIn, centreIn: inner.centreIn, inner: null });
+
+export function goalPasses(pc: FlightPiece, goal: FlightGoal): { outer: Passes; inner: Passes | null } {
+  return { outer: passes(pc, goal), inner: goal.inner && goal.shape !== "top" ? passes(pc, innerOpening(goal.inner)) : null };
+}
+
+/**
+ * The goal made big enough for this piece, with room to spare. Openings that are already fine are left alone, and so
+ * is everything when the piece already goes through all of them.
+ */
+export function fitGoalToPiece(pc: FlightPiece, goal: FlightGoal): FlightGoal {
+  const now = goalPasses(pc, goal);
+  const across = 2 * boundingRadiusIn(pc);
+  const up = (v: number) => Math.ceil(Math.min(200, v));
+  let out = goal;
+  if (now.outer !== "yes") {
+    const need = up(across * 1.5);
+    const widthIn = Math.max(goal.widthIn, need);
+    const heightIn = Math.max(goal.heightIn, need);
+    // keep a wall opening clear of the floor
+    out = { ...out, widthIn, heightIn, centreIn: goal.shape === "top" ? goal.centreIn : Math.max(goal.centreIn, up(Math.max(widthIn, heightIn) / 2 + 12)) };
+  }
+  if (now.inner !== null && now.inner !== "yes" && out.inner) {
+    const diaIn = up(across * 1.15);
+    const widthIn = Math.max(out.widthIn, up(diaIn * 1.6));
+    const centreIn = Math.max(out.centreIn, up(widthIn / 2 + 12));
+    out = { ...out, widthIn, heightIn: Math.max(out.heightIn, widthIn), centreIn, inner: { ...out.inner, diaIn: Math.min(100, diaIn), centreIn } };
+  } else if (out !== goal && out.inner) out = { ...out, inner: { ...out.inner, centreIn: out.centreIn } };
+  return out;
 }
 
 function missSide(goal: FlightGoal, rel: Vec3): "short" | "long" | "wide" {
@@ -571,7 +767,7 @@ export function flyShot(input: FlightInput, opts: FlightOptions = {}): FlightRes
   const frames: FlightFrame[] = [];
   let nextFrame = 0;
   const push = (at: number, p: Vec3, a: Vec3) => {
-    if (keep) frames.push({ t: at, p: mul(p, 1 / IN), axis: unit(model.axisAt(at, a)) });
+    if (keep) frames.push({ t: at, p: mul(p, 1 / IN), axis: unit(model.axisAt(at, a)), body: model.bodyAt(at) });
   };
   push(0, s.p, s.a);
   nextFrame = 1 / 120;

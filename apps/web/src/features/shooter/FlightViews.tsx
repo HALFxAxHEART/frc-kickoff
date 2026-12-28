@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { solidDrawing, type Pt } from "./pieceDraw";
+import { boundingRadiusIn } from "@frckickoff/shared";
 import type { FlightFrame, FlightGoal, FlightInput, FlightPiece, FlightResult, FlightResultKind, SpreadRun, Vec3 } from "@frckickoff/shared";
 
 export const RESULT_TEXT: Record<FlightResultKind, string> = {
@@ -25,12 +27,12 @@ export interface ShownShot {
 
 // ---------------------------------------------------------------- the piece as seen in one view
 
-/** The outline of the piece seen along the third axis, as an ellipse (exact for balls, footballs and thin discs). */
-function outline(piece: FlightPiece, axis: Vec3, e1: Vec3, e2: Vec3): { rx: number; ry: number; deg: number } {
+/** A ball or football seen along the third axis is exactly an ellipse. */
+function ellipse(piece: FlightPiece, axis: Vec3, e1: Vec3, e2: Vec3): { rx: number; ry: number; deg: number } {
   const u1 = e1[0] * axis[0] + e1[1] * axis[1] + e1[2] * axis[2];
   const u2 = e2[0] * axis[0] + e2[1] * axis[1] + e2[2] * axis[2];
   const R = piece.diaIn / 2;
-  const own = piece.shape === "football" ? piece.lengthIn / 2 : piece.shape === "ball" ? R : piece.thickIn / 2;
+  const own = piece.shape === "football" ? piece.lengthIn / 2 : R;
   const extra = own * own - R * R;
   const a = R * R + extra * u1 * u1;
   const b = extra * u1 * u2;
@@ -42,18 +44,32 @@ function outline(piece: FlightPiece, axis: Vec3, e1: Vec3, e2: Vec3): { rx: numb
   return { rx: Math.sqrt(mid + half), ry: Math.sqrt(Math.max(0.04, mid - half)), deg };
 }
 
+const points = (list: Pt[]) => list.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(" ");
+
 function PieceShape({ piece, frame, e1, e2, cx, cy, spin, color }: { piece: FlightPiece; frame: FlightFrame; e1: Vec3; e2: Vec3; cx: number; cy: number; spin: number; color: string }) {
-  const o = outline(piece, frame.axis, e1, e2);
-  const hole = piece.shape === "ring" ? piece.holeIn / piece.diaIn : 0;
+  if (piece.shape !== "ball" && piece.shape !== "football") {
+    const d = solidDrawing(piece, frame, e1, e2);
+    return (
+      <g transform={`translate(${cx} ${cy})`}>
+        <polygon points={points(d.outline)} fill={color} fillOpacity={0.3} stroke={color} strokeWidth={0.8} />
+        {d.lines.map((l, i) => (
+          <polyline key={i} points={points(l)} fill="none" stroke={color} strokeWidth={0.5} />
+        ))}
+      </g>
+    );
+  }
+  const o = ellipse(piece, frame.axis, e1, e2);
   return (
     <g transform={`translate(${cx} ${cy}) rotate(${o.deg})`}>
       <ellipse rx={o.rx} ry={o.ry} fill={color} fillOpacity={0.3} stroke={color} strokeWidth={0.8} />
-      {hole > 0 && <ellipse rx={o.rx * hole} ry={o.ry * hole} fill="none" stroke={color} strokeWidth={0.6} />}
       {/* a mark going round shows the spin */}
       <line x1={0} y1={0} x2={o.rx * Math.cos(spin)} y2={o.ry * Math.sin(spin)} stroke={color} strokeWidth={1} />
     </g>
   );
 }
+
+/** A tumbling piece turns too fast to follow, so its pose is shown 8 times slower than it flies. */
+const posed = (frames: FlightFrame[], i: number): FlightFrame => ({ ...frames[i]!, body: frames[Math.floor(i / 8)]!.body });
 
 function spinRate(input: FlightInput): number {
   const l = input.launch;
@@ -119,7 +135,7 @@ export function SideView({ shot, compare, index, robotHeightIn }: ViewProps) {
   const z1 = apex + 22;
   const x = (p: Vec3) => p[0];
   const y = (p: Vec3) => z1 - p[2];
-  const frame = result.frames[Math.min(index, result.frames.length - 1)];
+  const frame = posed(result.frames, Math.min(index, result.frames.length - 1));
   const wall = (px: number, gapLo: number, gapHi: number, key: string, color: string) => (
     <g key={key} stroke={color} strokeWidth={2.5}>
       <line x1={px} x2={px} y1={z1} y2={z1 - gapLo} />
@@ -172,7 +188,7 @@ export function TopView({ shot, compare, index }: ViewProps) {
   const x1 = D + Math.max(depth, goal.shape === "top" ? half : 0) + 24;
   const x = (p: Vec3) => p[0];
   const y = (p: Vec3) => hi - p[1];
-  const frame = result.frames[Math.min(index, result.frames.length - 1)];
+  const frame = posed(result.frames, Math.min(index, result.frames.length - 1));
   const inner = goal.shape !== "top" ? goal.inner : null;
   return (
     <Frame box={[x0, 0, x1 - x0, hi - lo]} title="From above (robot's left is up)" label="View from above">
@@ -204,7 +220,8 @@ export function GoalView({ shot, spread }: { shot: ShownShot; spread: SpreadRun 
   const halfW = goal.shape === "hexagon" ? goal.widthIn / Math.sqrt(3) : goal.widthIn / 2;
   const halfH = top ? goal.widthIn / 2 : (goal.shape === "rect" ? goal.heightIn : goal.widthIn) / 2;
   const w = Math.max(halfW, halfH * 1.2) * 1.9;
-  const h = halfH * 1.9;
+  // stretch the picture when a big or badly aimed piece would be cut off
+  const h = Math.max(halfH * 1.9, result.hit ? Math.abs(result.hit.up) + boundingRadiusIn(piece) * 1.1 : 0);
   const sx = (left: number) => -left;
   const sy = (up: number) => -up;
   const hex = [0, 60, 120, 180, 240, 300].map((d) => `${(halfW * Math.cos((d * Math.PI) / 180)).toFixed(2)},${(halfW * Math.sin((d * Math.PI) / 180)).toFixed(2)}`).join(" ");
@@ -246,7 +263,7 @@ export function GoalView({ shot, spread }: { shot: ShownShot; spread: SpreadRun 
             s.hit ? <circle key={i} cx={sx(s.hit.left)} cy={sy(s.hit.up)} r={w / 70} fill={resultColor(s.result)} fillOpacity={0.85} /> : null,
           )}
           {result.hit && hitFrame && (
-            <PieceShape piece={piece} frame={hitFrame} e1={[0, -1, 0]} e2={top ? [1, 0, 0] : [0, 0, 1]} cx={sx(result.hit.left)} cy={sy(result.hit.up)} spin={0} color={resultColor(result.result)} />
+            <PieceShape piece={piece} frame={posed(result.frames, result.frames.indexOf(hitFrame))} e1={[0, -1, 0]} e2={top ? [1, 0, 0] : [0, 0, 1]} cx={sx(result.hit.left)} cy={sy(result.hit.up)} spin={0} color={resultColor(result.result)} />
           )}
           {!result.hit && (
             <text y={h - font} textAnchor="middle" fill="var(--status-critical)">

@@ -1,6 +1,19 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { INTAKE_COMPRESSION, MOTOR_SPECS, armCalcResult, compressionResult, rollerResult, type ArmCalcInput, type PieceStiffness } from "@frckickoff/shared";
+import {
+  INTAKE_COMPRESSION,
+  MOTOR_SPECS,
+  armCalcResult,
+  compressionResult,
+  compressionStart,
+  findPiece,
+  lieOf,
+  rollerResult,
+  type ArmCalcInput,
+  type GamePiece,
+  type PieceStiffness,
+} from "@frckickoff/shared";
+import { LieSelect, PieceFields, PieceSelect } from "../features/pieces/PiecePicker";
 import { useSetupField } from "../features/sim/setup/SetupScope";
 import { Assumptions, Notice, NumField, Stat } from "../features/sim/calcs/parts";
 import { CalcShell, HowWorked, MOTOR_SOURCE, MotorFields, Warnings, knownMotor } from "../features/calc/CalcShell";
@@ -35,6 +48,20 @@ function Intake() {
   const [piece, setPiece] = useSetupField("pieceIn", 5.91);
   const [gap, setGap] = useSetupField("gapIn", 5.5);
   const [stiff, setStiff] = useSetupField<PieceStiffness>("stiffness", "foam");
+  // the chosen game piece only fills in the two numbers below; typing your own numbers is still fine
+  const [pieceId, setPieceId] = useSetupField("gamePieceId", "fuel-2026");
+  const [lie, setLie] = useSetupField("gamePieceLie", "ball");
+  const [own, setOwn] = useState<GamePiece | null>(null);
+  const game = findPiece(pieceId) ?? own ?? { ...findPiece("fuel-2026")!, id: "own", name: "My own piece" };
+  const choose = (next: GamePiece, way: string) => {
+    if (next.id === "own") setOwn(next);
+    setPieceId(next.id);
+    setLie(lieOf(next, way).id);
+    const start = compressionStart(next, way);
+    setPiece(start.sizeIn);
+    setStiff(start.stiffness);
+    setGap(Math.max(0, Math.round((start.sizeIn - (INTAKE_COMPRESSION[start.stiffness].minIn + INTAKE_COMPRESSION[start.stiffness].maxIn) / 2) * 100) / 100));
+  };
 
   const [kind, setKind] = useSetupField<DeployKind>("deployKind", "pivot");
   const [dMotor, setDMotor] = useSetupField("deployMotorId", "kraken-x44");
@@ -109,6 +136,9 @@ function Intake() {
       <h2>Compression (squeeze)</h2>
       <div className="two-col">
         <div className="card">
+          <PieceSelect piece={game} onChange={(next) => choose(next, lie)} />
+          <LieSelect piece={game} lie={lie} onChange={(way) => choose(game, way)} />
+          {pieceId === "own" && <PieceFields piece={game} onChange={(next) => choose(next, lie)} feel={false} />}
           <div className="field">
             <label>How hard is the game piece?</label>
             <select value={stiffness} onChange={(e) => setStiff(e.target.value === "rigid" ? "rigid" : e.target.value === "inflated" ? "inflated" : "foam")}>
@@ -120,7 +150,7 @@ function Intake() {
             </select>
           </div>
           <div className="field-row">
-            <NumField label="Game piece size (in)" value={piece} onChange={setPiece} step={0.1} min={0.5} hint="Measure the real piece." />
+            <NumField label="Game piece size (in)" value={piece} onChange={setPiece} step={0.1} min={0.5} hint="The thinnest way across it from the side. Measure the real piece." />
             <NumField label="Gap it goes through (in)" value={gap} onChange={setGap} step={0.05} min={0} hint="Roller surface to the other roller, bumper or plate." />
           </div>
         </div>

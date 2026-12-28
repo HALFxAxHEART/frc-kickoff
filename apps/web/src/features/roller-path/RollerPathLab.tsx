@@ -4,6 +4,7 @@ import {
   autoBuild,
   BRANCH_LABEL,
   DRIVE_KINDS,
+  fitPathLayout,
   groupMotors,
   MAX_ROLLERS,
   MOTOR_DEFAULTS,
@@ -12,13 +13,17 @@ import {
   nextRollerId,
   pathAt,
   PATH_EXAMPLES,
-  PATH_PIECES,
   pathDrawingSpec,
+  pathGame,
+  pathLibraryPiece,
+  pathPieceFrom,
+  pieceLies,
   rollerName,
   ROLLER_MODES,
   runFrames,
   type Analysis,
   type BranchId,
+  type GamePiece,
   type PathDesign,
   type PathPiece,
   type PathRoller,
@@ -26,6 +31,7 @@ import {
 } from "@frckickoff/shared";
 import { DrawingExport } from "../drawing/DrawingExport";
 import { Num } from "../intake-lab/Num";
+import { LieSelect, PieceFields, PieceSelect } from "../pieces/PiecePicker";
 import { useLabState, usePlayback } from "../preview/labHooks";
 import { PlayBar, Tile } from "../preview/PlayBar";
 import { SetupBar } from "../sim/setup/SetupBar";
@@ -126,7 +132,25 @@ function Lab() {
   const patch = (part: Partial<PathDesign>) => setDesign((d) => ({ ...d, ...part }));
   const patchRoller = (id: string, part: Partial<PathRoller>) => setDesign((d) => ({ ...d, rollers: d.rollers.map((r) => (r.id === id ? { ...r, ...part } : r)) }));
   const robot = (part: Partial<PathDesign["robot"]>) => setDesign((d) => ({ ...d, robot: { ...d.robot, ...part } }));
-  const setPiece = (part: Partial<PathPiece>) => setDesign((d) => ({ ...d, piece: { ...d.piece, ...part, id: "own", name: "Own size" } }));
+  const setPiece = (part: Partial<PathPiece>) => setDesign((d) => ({ ...d, piece: { ...d.piece, ...part } }));
+  const { game, lie } = pathGame(design.piece);
+  const [fitNote, setFitNote] = useState<{ key: string; good: boolean; text: string } | null>(null);
+  const [fitting, setFitting] = useState(false);
+  const pieceKey = JSON.stringify([game, lie]);
+  /** Swaps in another piece (or way of lying). Picking from the list takes its own numbers. */
+  const usePiece = (next: GamePiece, way: string) => change((d) => ({ ...d, piece: pathPieceFrom(next, pieceLies(next).some((q) => q.id === way) ? way : undefined) }));
+  const fit = () => {
+    setFitting(true);
+    window.setTimeout(() => {
+      const result = fitPathLayout(design);
+      setFitting(false);
+      if (!result.ok) return setFitNote({ key: pieceKey, good: false, text: result.reason });
+      change(() => result.design);
+      setSelection(null);
+      setView("shooter");
+      setFitNote({ key: pieceKey, good: true, text: `Fitted: ${result.notes.join(", ") || "new rollers on your path"}. Undo brings back your layout.` });
+    }, 30);
+  };
   const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
   const move = (target: NonNullable<Selection>, rawX: number, rawY: number) => {
@@ -228,24 +252,8 @@ function Lab() {
               ))}
             </select>
           </div>
-          <div className="field">
-            <label htmlFor="rp-piece">Game piece</label>
-            <select
-              id="rp-piece"
-              value={design.piece.id}
-              onChange={(e) => {
-                const next = PATH_PIECES.find((p) => p.id === e.target.value);
-                change((d) => ({ ...d, piece: next ?? { ...d.piece, id: "own", name: "Own size" } }));
-              }}
-            >
-              {PATH_PIECES.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-              <option value="own">Own size</option>
-            </select>
-          </div>
+          <PieceSelect piece={game} onChange={(next) => usePiece(next.id === game.id ? next : pathLibraryPiece(next), lie)} />
+          <LieSelect piece={game} lie={lie} onChange={(way) => usePiece(game, way)} />
           <div className="field">
             <label htmlFor="rp-mode">Lane walls</label>
             <select id="rp-mode" value={design.mode} onChange={(e) => change((d) => ({ ...d, mode: ROLLER_MODES.find((m) => m.id === e.target.value)?.id ?? d.mode }))}>
@@ -267,35 +275,32 @@ function Lab() {
             </select>
           </div>
         </div>
-        {design.piece.id === "own" && (
+        <details className="rp-piece-settings">
+          <summary>
+            Piece numbers: {design.piece.lengthIn.toFixed(1)} in along the path, {design.piece.thickIn.toFixed(1)} in thick
+          </summary>
+          <PieceFields piece={game} onChange={(next) => usePiece(next, lie)} feel={false} />
           <div className="rp-fields">
-            <Field label="Length along path (in)">
-              <Num value={design.piece.lengthIn} min={1} max={40} onChange={(v) => setPiece({ lengthIn: clamp(v, 1, 40) })} />
-            </Field>
-            <Field label="Thickness (in)">
-              <Num value={design.piece.thickIn} min={0.5} max={20} onChange={(v) => setPiece({ thickIn: clamp(v, 0.5, 20) })} />
-            </Field>
-            <Field label="Shape">
-              <select value={design.piece.shape} onChange={(e) => setPiece({ shape: e.target.value === "round" ? "round" : e.target.value === "flex" ? "flex" : e.target.value === "ellipse" ? "ellipse" : "box" })}>
-                <option value="box">Stiff, square ends</option>
-                <option value="ellipse">Stiff, rounded ends</option>
-                <option value="round">Ball</option>
-                <option value="flex">Bends</option>
-              </select>
+            <Field label="Roller squeeze (in)">
+              <Num value={design.piece.squeezeIn} step={0.05} min={0} max={4} onChange={(v) => usePiece({ ...game, squeezeIn: clamp(v, 0, 4) }, lie)} />
             </Field>
             {design.piece.shape === "flex" && (
               <Field label="Tightest bend radius (in)">
                 <Num value={design.piece.minRadiusIn} min={0} max={60} onChange={(v) => setPiece({ minRadiusIn: clamp(v, 0, 60) })} />
               </Field>
             )}
-            <Field label="Roller squeeze (in)">
-              <Num value={design.piece.squeezeIn} step={0.05} min={0} max={3} onChange={(v) => setPiece({ squeezeIn: clamp(v, 0, 3) })} />
-            </Field>
           </div>
-        )}
+          <p className="muted">
+            This is a flat side view: rollers touch the outline and cannot reach into a hole{game.kind === "cone" ? "; a cone keeps its taper" : ""}
+            {game.bends && design.piece.shape !== "flex" ? "; the ring only bends when it lies flat" : ""}. Weight, grip and stiffness are not used on this tab.
+          </p>
+        </details>
         <div className="rp-bar">
           <button className="primary" onClick={autoPlace} disabled={busy} title="Replaces the rollers and motors with new ones">
             {busy ? "Placing…" : "Place rollers for me"}
+          </button>
+          <button onClick={fit} disabled={fitting} title="Redraws the path if needed, then places rollers for this piece">
+            {fitting ? "Trying paths…" : "Fit the layout to this piece"}
           </button>
           <button onClick={() => change((d) => ({ ...d, ...groupMotors(d) }))}>Group onto motors for me</button>
           <button aria-pressed={tool === "roller"} className={tool === "roller" ? "primary" : ""} onClick={() => setTool(tool === "roller" ? "move" : "roller")}>
@@ -337,6 +342,13 @@ function Lab() {
             {errors ? `${errors} problem${errors > 1 ? "s" : ""} to fix` : "No blocking problems found"}
           </span>
         </div>
+
+        {fitNote?.key === pieceKey && (
+          <p className={fitNote.good ? "il-ok" : "il-bad"} role="status">
+            {fitNote.text}
+          </p>
+        )}
+        {errors > 0 && fitNote?.key !== pieceKey && <p className="hint">Problems with this piece? "Fit the layout to this piece" redraws the starting layout around it.</p>}
 
         <PathCanvas
           design={design}

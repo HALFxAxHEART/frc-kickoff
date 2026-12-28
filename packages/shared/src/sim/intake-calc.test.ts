@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { rollerResult, compressionResult, INTAKE_COMPRESSION } from "./intake-calc";
+import { rollerResult, compressionResult, compressionStart, INTAKE_COMPRESSION } from "./intake-calc";
+import { GAME_PIECES, findPiece, pieceLies } from "./game-pieces";
 import { INCH_TO_M, LB_TO_N } from "./units";
 
 describe("intake", () => {
@@ -21,5 +22,13 @@ describe("intake", () => {
     expect(compressionResult(5.91, 5.5, range).verdict).toBe("ok");
     expect(compressionResult(5.91, 4.9, range).verdict).toBe("high");
     expect(compressionResult(10, 9, range).percent).toBeCloseTo(10, 9);
+  });
+
+  test("every piece gives the calculator a size and a hardness", () => {
+    for (const p of GAME_PIECES) for (const lie of pieceLies(p)) expect(compressionStart(p, lie.id).sizeIn).toBeGreaterThan(0.1);
+    expect(compressionStart(findPiece("fuel-2026")!, "ball")).toEqual({ sizeIn: 5.91, stiffness: "foam" });
+    expect(compressionStart(findPiece("coral-2025")!, "end")).toEqual({ sizeIn: 4.5, stiffness: "rigid" });
+    expect(compressionStart(findPiece("cargo-2022")!, "ball")).toEqual({ sizeIn: 9.5, stiffness: "inflated" });
+    expect(compressionStart(findPiece("note-2024")!, "flat")).toEqual({ sizeIn: 2, stiffness: "foam" });
   });
 });

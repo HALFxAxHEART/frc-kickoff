@@ -1,20 +1,27 @@
 import { useDeferredValue, useMemo, useState } from "react";
 import {
   entryStart,
+  fitStraightener,
+  outlineExtent,
   ROLLER_SURFACES,
   simulateStraightener,
   STRAIGHTENER_PRESETS,
   straightenerPairs,
+  straightLies,
+  straightMisfit,
+  straightShape,
   sweepGrid,
+  type GamePiece,
+  type StraightGoal,
   type StraightResult,
+  type StraightShape,
 } from "@frckickoff/shared";
 import { Num } from "../intake-lab/Num";
 import { N_TO_LBF } from "../intake-lab/labState";
 import { PlayBar, Tile } from "./PlayBar";
 import { useLabState, usePlayback } from "./labHooks";
 import { StraightCanvas, type StraightTarget } from "./StraightCanvas";
-import { BallFields } from "./BallFields";
-import { isRound } from "./labBall";
+import { PieceFields, PieceSelect } from "../pieces/PiecePicker";
 import { DrawingExport } from "../drawing/DrawingExport";
 import { straightDrawing } from "../drawing/specs";
 import { surfaceSchema } from "./slapState";
@@ -42,12 +49,31 @@ export function StraightLab() {
   );
 }
 
-const goalName = (goal: "nose" | "side") => (goal === "nose" ? "nose-first" : "sideways");
+/** The goals that make sense for this shape, first one the usual. */
+function goalsFor(piece: GamePiece, period: StraightShape["period"]): { id: StraightGoal; name: string }[] {
+  if (period === 0) return [];
+  if (period === 90) return [{ id: "nose", name: "square" }];
+  if (period === 360)
+    return [
+      { id: "nose", name: "tip first" },
+      { id: "tail", name: "base first" },
+      { id: "side", name: "sideways" },
+    ];
+  return [
+    { id: "nose", name: piece.kind === "football" ? "nose-first" : "long way first" },
+    { id: "side", name: "sideways" },
+  ];
+}
 
-function resultText(r: StraightResult, goal: "nose" | "side"): string {
+const goalName = (piece: GamePiece, period: StraightShape["period"], goal: StraightGoal) => {
+  const all = goalsFor(piece, period);
+  return (all.find((g) => g.id === goal) ?? all[0])?.name ?? "";
+};
+
+function resultText(r: StraightResult, goal: string): string {
   if (r.outcome === "jammed") return "Jammed";
   if (r.outcome === "rejected") return "Pushed back out";
-  return `Out ${r.errorDeg.toFixed(0)}° from ${goalName(goal)}`;
+  return goal ? `Out ${r.errorDeg.toFixed(0)}° from ${goal}` : "Got through";
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -70,17 +96,36 @@ function Lab() {
   const frame = sim.frames[play.index];
   const start = entryStart(config, state.entryAngleDeg, state.entryOffsetIn);
   const shown = dragging || !frame ? { xIn: start.xIn, yIn: start.yIn, angleRad: (start.angleDeg * Math.PI) / 180 } : frame;
-  // a round ball has no long way round, so its angle means nothing
-  const round = isRound(state.ball);
+  const shape = straightShape(state.piece, state.lie);
+  const lies = straightLies(state.piece);
+  // round from above: no long way round, so its angle means nothing
+  const round = shape.period === 0;
+  const goals = goalsFor(state.piece, shape.period);
+  const maxAngle = shape.period === 90 ? 90 : shape.period === 360 ? 360 : 180;
+  const goalNow = goalName(state.piece, shape.period, state.goal);
+  const slowGoal = goalName(slow.piece, straightShape(slow.piece, slow.lie).period, slow.goal);
+  const misfit = straightMisfit(config);
+
+  /** A new piece or way of lying: keep the layout, drop settings that mean nothing for it. */
+  const setPiece = (piece: GamePiece, lie: string = state.lie) => {
+    const next = straightShape(piece, lie);
+    setState((s) => ({
+      ...s,
+      piece,
+      lie: next.id,
+      goal: goalsFor(piece, next.period).some((g) => g.id === s.goal) ? s.goal : "nose",
+      entryAngleDeg: Math.min(s.entryAngleDeg, next.period || 180),
+    }));
+  };
   const good = sim.outcome === "through" && (round || sim.errorDeg <= 5);
 
   function drag(target: StraightTarget, x: number, y: number) {
-    if (target.kind === "ball") {
+    if (target.kind === "piece") {
       set({ entryOffsetIn: clamp(y, -6, 6) });
       return;
     }
     setState((s) => {
-      const spot = { x: clamp(x, -12, 25), y: clamp(y, -14, 14) };
+      const spot = { x: clamp(x, -12, 40), y: clamp(y, -24, 24) };
       const other = target.side === "left" ? "right" : "left";
       return {
         ...s,
@@ -97,19 +142,45 @@ function Lab() {
   const through = sweep.cells.filter((c) => c !== undefined);
   const share = (test: (c: { outcome: string; value: number | null }) => boolean) => (through.length ? Math.round((100 * through.filter(test).length) / through.length) : 0);
   const job = sweep.job?.kind === "straight" ? sweep.job : null;
-  const goalLabel = goalName(job?.cfg.goal ?? state.goal);
+  const jobRound = job ? straightShape(job.cfg.piece, job.cfg.lie).period === 0 : false;
+  const goalLabel = job ? goalName(job.cfg.piece, straightShape(job.cfg.piece, job.cfg.lie).period, job.cfg.goal) : goalNow;
   const spacing = pairSpacingIn(state.pairs);
+  // half the width the wheels see when the piece goes in long way first
+  const halfAcross = outlineExtent(shape.outline, 0).up;
 
   return (
     <div className="preview-page">
       <p className="lede">
-        A ball seen from above, arriving at any angle. Side wheels and walls try to turn it. This is a 2D estimate, not a prototype result: it ignores the
-        ball rolling about its long axis, wheel height and motors slowing down.
+        A game piece seen from above, arriving at any angle. Side wheels and walls try to turn it. This is a flat 2D estimate, not a prototype result: the
+        piece never tips, rolls over or bends, and holes, thickness, wheel height and motors slowing down are ignored.
       </p>
-      {round && <p className="il-callout">This ball is round, so it has no direction to straighten. Only "got through or not" and where it ends up mean anything.</p>}
+      {round && <p className="il-callout">This piece is round from above, so it has no direction to straighten. Only "got through or not" and where it ends up mean anything.</p>}
       <SetupBar tool="straightlab" />
 
       <div className="card il-stage">
+        <div className="pv-controls">
+          <PieceSelect piece={state.piece} onChange={(piece) => setPiece(piece, piece.kind === state.piece.kind ? state.lie : "")} />
+          {lies.length > 1 && (
+            <div className="field">
+              <label htmlFor="pv-lie">How it lies</label>
+              <select id="pv-lie" value={shape.id} onChange={(e) => setPiece(state.piece, e.target.value)}>
+                {lies.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+        {misfit && (
+          <div className="il-callout" role="status">
+            <p>{misfit}</p>
+            <button className="primary" onClick={() => set({ ...fitStraightener(config), mirrored: true })}>
+              Fit the layout to this piece
+            </button>
+          </div>
+        )}
         <div className="row-between il-toolbar">
           <div className="il-modes">
             <select
@@ -127,14 +198,19 @@ function Lab() {
                 </option>
               ))}
             </select>
-            <select aria-label="Goal" value={state.goal} onChange={(e) => set({ goal: e.target.value === "side" ? "side" : "nose" })}>
-              <option value="nose">Goal: nose-first out</option>
-              <option value="side">Goal: sideways out</option>
-            </select>
+            {goals.length > 1 && (
+              <select aria-label="Goal" value={state.goal} onChange={(e) => set({ goal: goals.find((g) => g.id === e.target.value)?.id ?? "nose" })}>
+                {goals.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    Goal: {g.name} out
+                  </option>
+                ))}
+              </select>
+            )}
             <button onClick={() => replace({})}>Reset to the starting layout</button>
           </div>
           <span className={"badge " + (good ? "good" : "bad")} role="status">
-            {round && sim.outcome === "through" ? "Got through" : resultText(sim, slow.goal)}
+            {resultText(sim, slowGoal)}
           </span>
         </div>
         <StraightCanvas
@@ -149,23 +225,28 @@ function Lab() {
         />
         <PlayBar play={play} count={sim.frames.length} time={frame?.t ?? 0} />
         <div className="pv-controls">
-          <div className="field">
-            <label htmlFor="pv-angle">Entry angle: {state.entryAngleDeg}°</label>
-            <input id="pv-angle" type="range" min={0} max={180} step={5} value={state.entryAngleDeg} onChange={(e) => set({ entryAngleDeg: Number(e.target.value) })} />
-          </div>
+          {!round && (
+            <div className="field">
+              <label htmlFor="pv-angle">Entry angle: {state.entryAngleDeg}°</label>
+              <input id="pv-angle" type="range" min={0} max={maxAngle} step={5} value={state.entryAngleDeg} onChange={(e) => set({ entryAngleDeg: Number(e.target.value) })} />
+            </div>
+          )}
           <div className="field">
             <label htmlFor="pv-offset">Offset: {state.entryOffsetIn} in</label>
             <input id="pv-offset" type="range" min={-6} max={6} step={0.5} value={state.entryOffsetIn} onChange={(e) => set({ entryOffsetIn: Number(e.target.value) })} />
           </div>
         </div>
         <div className="il-tiles">
-          <Tile k="Result" v={sim.outcome === "through" ? "Got through" : resultText(sim, slow.goal)} tone={sim.outcome === "through" ? "good" : "bad"} />
-          {!round && <Tile k={`Angle from ${goalName(slow.goal)}`} v={`${sim.errorDeg.toFixed(0)}°`} tone={good ? "good" : "bad"} />}
+          <Tile k="Result" v={sim.outcome === "through" ? "Got through" : resultText(sim, slowGoal)} tone={sim.outcome === "through" ? "good" : "bad"} />
+          {slowGoal && <Tile k={`Angle from ${slowGoal}`} v={`${sim.errorDeg.toFixed(0)}°`} tone={good ? "good" : "bad"} />}
           <Tile k="Off centre at the end" v={`${sim.offsetIn.toFixed(1)} in`} />
           <Tile k="Time" v={`${sim.timeS.toFixed(2)} s`} />
           <Tile k="Hardest wheel push" v={`${(sim.peakWheelForceN * N_TO_LBF).toFixed(0)} lbf`} />
         </div>
-        <p className="hint">Entry angle 0° is nose-first, 90° is sideways. Drag a wheel, or drag the dashed ball sideways. The blue area is where the feed still pushes the ball.</p>
+        <p className="hint">
+          {!round && `Entry angle 0° is ${goals[0]?.name}${shape.period === 180 ? ", 90° is sideways" : shape.period === 360 ? ", 180° is base first" : ", 45° is corner first"}. `}
+          Drag a wheel, or drag the dashed piece sideways. The blue area is where the feed still pushes it.
+        </p>
         <DrawingExport spec={() => straightDrawing(config)} />
       </div>
 
@@ -179,7 +260,7 @@ function Lab() {
         <p className="muted">Entry angle down the side, sideways offset (in) across. Tap a square to watch it above.</p>
         {job && (
           <>
-            {!sweep.running && through.length > 0 && !round && (
+            {!sweep.running && through.length > 0 && !jobRound && (
               <p role="status">
                 <b>
                   Straight within 5 degrees from {share((c) => c.value !== null && c.value <= 5)}% of entries ({goalLabel}).
@@ -218,7 +299,7 @@ function Lab() {
                 </tbody>
               </table>
             </div>
-            <p className="muted">Numbers are degrees from the goal where the ball is measured. ✗ means jammed or pushed back out.</p>
+            <p className="muted">Numbers are degrees from the goal where the piece is measured. ✗ means jammed or pushed back out.</p>
           </>
         )}
         {sweep.stale && !sweep.running && <p className="muted">Settings changed since this run. Run it again.</p>}
@@ -239,9 +320,9 @@ function Lab() {
           <div className="field">
             <label>Squeeze, both sides together (in)</label>
             <Num
-              value={compressionIn(state.pairs, state.wheelDiaIn, config.ball.halfWidthIn)}
+              value={compressionIn(state.pairs, state.wheelDiaIn, halfAcross)}
               step={0.1}
-              onChange={(v) => setState((s) => ({ ...s, pairs: withCompression(s.pairs, s.wheelDiaIn, config.ball.halfWidthIn, clamp(v, -2, 2.5)) }))}
+              onChange={(v) => setState((s) => ({ ...s, pairs: withCompression(s.pairs, s.wheelDiaIn, halfAcross, clamp(v, -2, 2.5)) }))}
             />
           </div>
           <div className="field">
@@ -283,7 +364,7 @@ function Lab() {
         <div className="pv-controls">
           <div className="field">
             <label>Lane width (in)</label>
-            <Num value={state.laneWidthIn} min={8} step={0.25} onChange={(v) => set({ laneWidthIn: clamp(v, 8, 26) })} />
+            <Num value={state.laneWidthIn} min={8} step={0.25} onChange={(v) => set({ laneWidthIn: clamp(v, 8, 45) })} />
           </div>
           <div className="field">
             <label>Funnel wall angle (°)</label>
@@ -302,8 +383,8 @@ function Lab() {
             <Num value={state.feedMu} min={0} step={0.05} onChange={(v) => set({ feedMu: clamp(v, 0, 2) })} />
           </div>
         </div>
-        <h3>Ball</h3>
-        <BallFields size={state.ball} tune={state.tune} onChange={(ball, tune) => set({ ball, tune })} />
+        <h3>Game piece: {state.piece.name}</h3>
+        <PieceFields piece={state.piece} onChange={(piece) => setPiece(piece)} />
       </div>
     </div>
   );
