@@ -5,6 +5,11 @@
  * material model (verify/spec.ts checkDescents), but queries use a footprint one cell WIDER than the
  * checker's, so anything the CAM calls air is air for the checker too.
  *
+ * Stamps use the move AS IT IS WRITTEN in the program (4 decimals, arcs cut into the same chords as the
+ * checker), not the planner's full-precision numbers. A cell on the rim of the footprint flips in or out
+ * on a difference of 0.00005 in; stamping the unrounded move could mark a cell as cut that the program
+ * never cuts, and the planner would then drop steeply through it as if it were air.
+ *
  * Heights are Z relative to the top of the stock (0 = untouched). Cells are allocated in 64 x 64 chunks
  * the first time they are touched, so a 46 x 48 in sheet costs nothing until the bit goes there.
  */
@@ -14,6 +19,11 @@ export const HM_CELL = 0.01;
 const CHUNK = 64;
 /** a stamp or a query is sampled along a move at this spacing, inches */
 const SAMPLE = 0.005;
+/** longest arc chord, the checker's step, radians */
+const ARC_STEP = (2 * Math.PI) / 180;
+
+/** A coordinate as the post writes it. */
+const q4 = (v: number): number => Number(v.toFixed(4));
 
 interface Off {
   i: number;
@@ -110,6 +120,10 @@ export class HeightMap {
 
   /** The bit moves in a straight line (feed move) from a to b, Z linear. */
   stampLine(ax: number, ay: number, az: number, bx: number, by: number, bz: number): void {
+    this.stampSegment(q4(ax), q4(ay), q4(az), q4(bx), q4(by), q4(bz));
+  }
+
+  private stampSegment(ax: number, ay: number, az: number, bx: number, by: number, bz: number): void {
     if (az >= 0 && bz >= 0) return;
     const n = Math.max(1, Math.ceil(Math.max(Math.hypot(bx - ax, by - ay), Math.abs(bz - az)) / SAMPLE));
     for (let q = 0; q <= n; q++) {
@@ -121,16 +135,35 @@ export class HeightMap {
   /** The bit moves along an arc (centre cx, cy) from a to b, Z linear in the angle (a helix when z changes). */
   stampArc(ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, ccw: boolean): void {
     if (az >= 0 && bz >= 0) return;
-    const r = Math.hypot(ax - cx, ay - cy);
-    const a0 = Math.atan2(ay - cy, ax - cx);
-    const a1 = Math.atan2(by - cy, bx - cx);
+    const x0 = q4(ax);
+    const y0 = q4(ay);
+    const z0 = q4(az);
+    const x1 = q4(bx);
+    const y1 = q4(by);
+    const z1 = q4(bz);
+    // the program holds the centre as I J from the arc start
+    const ox = x0 + q4(cx - ax);
+    const oy = y0 + q4(cy - ay);
+    const r0 = Math.hypot(x0 - ox, y0 - oy);
+    const r1 = Math.hypot(x1 - ox, y1 - oy);
+    const a0 = Math.atan2(y0 - oy, x0 - ox);
+    const a1 = Math.atan2(y1 - oy, x1 - ox);
     let sw = ccw ? a1 - a0 : a0 - a1;
     while (sw < 1e-9) sw += 2 * Math.PI;
-    const n = Math.max(2, Math.ceil(Math.max(r * sw, Math.abs(bz - az)) / SAMPLE));
-    for (let q = 0; q <= n; q++) {
-      const t = q / n;
-      const a = a0 + (ccw ? 1 : -1) * sw * t;
-      this.stampAt(cx + r * Math.cos(a), cy + r * Math.sin(a), az + (bz - az) * t);
+    const steps = Math.max(2, Math.ceil(sw / ARC_STEP));
+    let px = x0;
+    let py = y0;
+    let pz = z0;
+    for (let k = 1; k <= steps; k++) {
+      const a = a0 + ((ccw ? 1 : -1) * sw * k) / steps;
+      const r = r0 + ((r1 - r0) * k) / steps;
+      const x = ox + r * Math.cos(a);
+      const y = oy + r * Math.sin(a);
+      const z = z0 + ((z1 - z0) * k) / steps;
+      this.stampSegment(px, py, pz, x, y, z);
+      px = x;
+      py = y;
+      pz = z;
     }
   }
 }
