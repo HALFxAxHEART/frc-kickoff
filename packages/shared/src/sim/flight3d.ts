@@ -212,49 +212,284 @@ export type Passes = "yes" | "lined-up" | "no";
 export type FlightGoalShape = "hexagon" | "rect" | "circle" | "top";
 
 export interface FlightGoal {
-  /** hexagon (flat top and bottom), rect, circle: an opening in a wall. top: a round opening facing up. */
+  /** hexagon (flat top and bottom), rect, circle: an opening in a wall. top: an opening facing up (round unless `outline` says). */
   shape: FlightGoalShape;
-  /** Hexagon: height across the flats. Rect and circle: width. Top: diameter. */
+  /** Hexagon: across the flats. Rect and circle: width. Round top: diameter. Rectangle top: side to side. */
   widthIn: number;
-  /** Rect only. */
+  /** Rect: height (measured along the opening if it leans). Rectangle top: front to back. */
   heightIn: number;
   /** Centre height above carpet (top: height of the rim). */
   centreIn: number;
   inner: { diaIn: number; depthIn: number; centreIn: number } | null;
+  /** Wall openings: how far the opening leans back from upright. 0 = in a wall; 90 = flat, entered from below. */
+  tiltDeg?: number;
+  /** "rect" shape: arch = round top. "top" shape: hexagon (a flat side faces the shooter) or rect. */
+  outline?: "arch" | "hexagon" | "rect";
+}
+
+/** Directions of an opening: `normal` points into the goal, `across` to the left, `up` up the opening (top: away from the shooter). */
+export function openingFrame(goal: FlightGoal): { normal: Vec3; across: Vec3; up: Vec3 } {
+  if (goal.shape === "top") return { normal: [0, 0, -1], across: [0, 1, 0], up: [1, 0, 0] };
+  const tilt = (goal.tiltDeg ?? 0) * RAD;
+  return { normal: [Math.cos(tilt), 0, Math.sin(tilt)], across: [0, 1, 0], up: [-Math.sin(tilt), 0, Math.cos(tilt)] };
+}
+
+const isHex = (goal: FlightGoal): boolean => goal.shape === "hexagon" || (goal.shape === "top" && goal.outline === "hexagon");
+const isBox = (goal: FlightGoal): boolean => goal.shape === "rect" || (goal.shape === "top" && goal.outline === "rect");
+
+/** Half the size of the opening, inches: side to side, and up (top openings: front to back). */
+export function openingHalf(goal: FlightGoal): { across: number; up: number } {
+  if (isHex(goal)) return { across: goal.widthIn / Math.sqrt(3), up: goal.widthIn / 2 };
+  if (isBox(goal)) return { across: goal.widthIn / 2, up: goal.heightIn / 2 };
+  return { across: goal.widthIn / 2, up: goal.widthIn / 2 };
+}
+
+export interface FlightStart {
+  pieceId: string;
+  distanceFt: number;
+  releaseIn: number;
+  angleDeg: number;
+  speedFps: number;
+  /** Backspin, or spin about its own axis for a disc, ring or spiral. */
+  spinRpm: number;
 }
 
 export interface FlightGoalPreset {
   id: string;
+  /** The year, or "window" for practice. */
+  game: string;
   label: string;
   goal: FlightGoal;
   innerPoints: number;
   outerPoints: number;
+  /** A shot with its own game piece that scores. */
+  start: FlightStart;
   note: string;
 }
 
+/** Game buttons, newest first. A button picks the first goal of that year in the list below. */
+export const FLIGHT_GAMES = ["2026", "2025", "2024", "2022", "2020", "2019", "2017", "2016", "2014", "2013", "window"] as const;
+
+/** Sizes and teleop points from each season's game manual. The page is in the note. */
 export const FLIGHT_GOALS: FlightGoalPreset[] = [
   {
     id: "2020",
-    label: "2020 style: outer goal with an inner goal",
+    game: "2020",
+    label: "2020 Power port: outer and inner",
     goal: { shape: "hexagon", widthIn: 30, heightIn: 30, centreIn: 98.25, inner: { diaIn: 13, depthIn: 29.25, centreIn: 98.25 } },
     innerPoints: 3,
     outerPoints: 2,
-    note: "Checked against the 2020 manual (section 3 sizes, section 4 teleop points).",
+    start: { pieceId: "powercell-2020", distanceFt: 15, releaseIn: 30, angleDeg: 29.5, speedFps: 36, spinRpm: 2000 },
+    note: "2020 manual p. 21 (sizes) and p. 37 (teleop points).",
+  },
+  {
+    id: "2026",
+    game: "2026",
+    label: "2026 Hub (top opening)",
+    goal: { shape: "top", widthIn: 41.7, heightIn: 41.7, centreIn: 72, inner: null, outline: "hexagon" },
+    innerPoints: 0,
+    outerPoints: 1,
+    start: { pieceId: "fuel-2026", distanceFt: 10, releaseIn: 24, angleDeg: 62, speedFps: 23.3, spinRpm: 2000 },
+    note: "2026 manual p. 23: hexagon 41.7 in across, front edge 72 in up. p. 47: 1 point. Distance is to the middle of the opening. The funnel under it is only a drawing.",
+  },
+  {
+    id: "2025-net",
+    game: "2025",
+    label: "2025 Net (Algae)",
+    goal: { shape: "top", widthIn: 144, heightIn: 48, centreIn: 101, inner: null, outline: "rect" },
+    innerPoints: 0,
+    outerPoints: 4,
+    start: { pieceId: "algae-2025", distanceFt: 7, releaseIn: 60, angleDeg: 60, speedFps: 20.5, spinRpm: 200 },
+    note: "2025 manual p. 27: net 4 ft by 12 ft. p. 50: 4 points. Rim height is an estimate: the 8 ft 5 in top of the barge (p. 25). Distance is to the middle of the net.",
+  },
+  {
+    id: "2024-speaker",
+    game: "2024",
+    label: "2024 Speaker",
+    goal: { shape: "rect", widthIn: 41.375, heightIn: 18.65, centreIn: 80.45, inner: null, tiltDeg: 76 },
+    innerPoints: 0,
+    outerPoints: 2,
+    start: { pieceId: "note-2024", distanceFt: 8, releaseIn: 20, angleDeg: 40, speedFps: 31.3, spinRpm: 1500 },
+    note: "2024 manual p. 31: 41 3/8 in wide, lower edge 78 in, upper edge 82 7/8 in, reaching 18 in out, leaning 14° from flat. p. 49: 2 points. Distance is to the middle of the opening, 9 in out from the wall.",
+  },
+  {
+    id: "2024-amp",
+    game: "2024",
+    label: "2024 Amp",
+    goal: { shape: "rect", widthIn: 24, heightIn: 18, centreIn: 35, inner: null },
+    innerPoints: 0,
+    outerPoints: 1,
+    start: { pieceId: "note-2024", distanceFt: 1.5, releaseIn: 22, angleDeg: 45, speedFps: 14, spinRpm: 1000 },
+    note: "2024 manual p. 25 and 26: pocket 24 in wide, 18 in tall, bottom 26 in up. p. 49: 1 point.",
   },
   {
     id: "2022",
-    label: "2022 style: round opening on top",
+    game: "2022",
+    label: "2022 Upper hub",
     goal: { shape: "top", widthIn: 48, heightIn: 48, centreIn: 104, inner: null },
     innerPoints: 0,
     outerPoints: 2,
-    note: "48 in across at 104 in, from the 2022 manual. Points from memory. Distance is to the middle of the opening.",
+    start: { pieceId: "cargo-2022", distanceFt: 10, releaseIn: 30, angleDeg: 62, speedFps: 26.6, spinRpm: 1500 },
+    note: "2022 manual p. 26: 4 ft across, 104 in up. p. 44: 2 points. Distance is to the middle of the opening.",
+  },
+  {
+    id: "2022-lower",
+    game: "2022",
+    label: "2022 Lower hub",
+    goal: { shape: "top", widthIn: 60.125, heightIn: 60.125, centreIn: 41, inner: null },
+    innerPoints: 0,
+    outerPoints: 1,
+    start: { pieceId: "cargo-2022", distanceFt: 6, releaseIn: 30, angleDeg: 55, speedFps: 15.7, spinRpm: 800 },
+    note: "2022 manual p. 26: 5 ft 1/8 in across, 41 in up. p. 44: 1 point. Distance is to the middle of the opening.",
+  },
+  {
+    id: "2020-low",
+    game: "2020",
+    label: "2020 Bottom port",
+    goal: { shape: "rect", widthIn: 34, heightIn: 10, centreIn: 23, inner: null },
+    innerPoints: 0,
+    outerPoints: 1,
+    start: { pieceId: "powercell-2020", distanceFt: 3, releaseIn: 24, angleDeg: 10, speedFps: 15.4, spinRpm: 500 },
+    note: "2020 manual p. 21: 34 in wide, 10 in tall, bottom edge 18 in up. p. 37: 1 point.",
+  },
+  {
+    id: "2019-ship",
+    game: "2019",
+    label: "2019 Cargo ship hatch",
+    goal: { shape: "circle", widthIn: 16.5, heightIn: 16.5, centreIn: 19, inner: null },
+    innerPoints: 0,
+    outerPoints: 3,
+    start: { pieceId: "cargo-2019", distanceFt: 2, releaseIn: 20, angleDeg: 10, speedFps: 13.2, spinRpm: 0 },
+    note: "2019 manual PDF p. 25: 16 1/2 in round part, centre 19 in up (the slots above and below are left out). PDF p. 42: 3 points.",
+  },
+  {
+    id: "2019-low",
+    game: "2019",
+    label: "2019 Rocket port, low",
+    goal: { shape: "circle", widthIn: 16, heightIn: 16, centreIn: 27.5, inner: null },
+    innerPoints: 0,
+    outerPoints: 3,
+    start: { pieceId: "cargo-2019", distanceFt: 2, releaseIn: 30, angleDeg: 10, speedFps: 11.3, spinRpm: 0 },
+    note: "2019 manual PDF p. 21: 16 in hole, centre 27 1/2 in up. PDF p. 42: 3 points.",
+  },
+  {
+    id: "2019-mid",
+    game: "2019",
+    label: "2019 Rocket port, middle",
+    goal: { shape: "circle", widthIn: 16, heightIn: 16, centreIn: 55.5, inner: null },
+    innerPoints: 0,
+    outerPoints: 3,
+    start: { pieceId: "cargo-2019", distanceFt: 3, releaseIn: 40, angleDeg: 35, speedFps: 16.7, spinRpm: 0 },
+    note: "2019 manual PDF p. 21: 16 in hole, centre 55 1/2 in up. PDF p. 42: 3 points.",
+  },
+  {
+    id: "2019-high",
+    game: "2019",
+    label: "2019 Rocket port, high",
+    goal: { shape: "circle", widthIn: 16, heightIn: 16, centreIn: 83.5, inner: null },
+    innerPoints: 0,
+    outerPoints: 3,
+    start: { pieceId: "cargo-2019", distanceFt: 5, releaseIn: 48, angleDeg: 40, speedFps: 24.2, spinRpm: 0 },
+    note: "2019 manual PDF p. 21: 16 in hole, centre 83 1/2 in up. PDF p. 42: 3 points.",
+  },
+  {
+    id: "2017-high",
+    game: "2017",
+    label: "2017 High boiler",
+    goal: { shape: "top", widthIn: 21.5, heightIn: 21.5, centreIn: 97, inner: null },
+    innerPoints: 0,
+    outerPoints: 0.333,
+    start: { pieceId: "fuel-2017", distanceFt: 6, releaseIn: 24, angleDeg: 68, speedFps: 23.5, spinRpm: 2000 },
+    note: "2017 manual p. 35: 21 1/2 in across, 97 in up. p. 14: 3 Fuel make 1 point. Distance is to the middle of the opening.",
+  },
+  {
+    id: "2017-low",
+    game: "2017",
+    label: "2017 Low boiler",
+    goal: { shape: "rect", widthIn: 25, heightIn: 8.75, centreIn: 22.375, inner: null },
+    innerPoints: 0,
+    outerPoints: 0.111,
+    start: { pieceId: "fuel-2017", distanceFt: 3, releaseIn: 24, angleDeg: 10, speedFps: 15, spinRpm: 500 },
+    note: "2017 manual p. 35: 25 in wide, 8 3/4 in tall, bottom edge 18 in up. p. 14: 9 Fuel make 1 point.",
+  },
+  {
+    id: "2016-high",
+    game: "2016",
+    label: "2016 High tower goal",
+    goal: { shape: "rect", widthIn: 16, heightIn: 24, centreIn: 97, inner: null, outline: "arch" },
+    innerPoints: 0,
+    outerPoints: 5,
+    start: { pieceId: "boulder-2016", distanceFt: 10, releaseIn: 15, angleDeg: 47, speedFps: 28.9, spinRpm: 1500 },
+    note: "2016 manual PDF p. 22 and 23: 16 in wide, 24 in tall, bottom edge 85 in up, round top (shape read from the figure). PDF p. 4: 5 points.",
+  },
+  {
+    id: "2016-low",
+    game: "2016",
+    label: "2016 Low tower goal",
+    goal: { shape: "rect", widthIn: 16, heightIn: 24, centreIn: 18, inner: null, outline: "arch" },
+    innerPoints: 0,
+    outerPoints: 2,
+    start: { pieceId: "boulder-2016", distanceFt: 3, releaseIn: 18, angleDeg: 10, speedFps: 18, spinRpm: 0 },
+    note: "2016 manual PDF p. 22 and 23: 16 in wide, 24 in tall, bottom edge 6 in up, round top (shape read from the figure). PDF p. 4: 2 points.",
+  },
+  {
+    id: "2014-high",
+    game: "2014",
+    label: "2014 High goal",
+    goal: { shape: "rect", widthIn: 138, heightIn: 37, centreIn: 101.25, inner: null },
+    innerPoints: 0,
+    outerPoints: 10,
+    start: { pieceId: "ball-2014", distanceFt: 10, releaseIn: 40, angleDeg: 50, speedFps: 25.4, spinRpm: 500 },
+    note: "2014 manual PDF p. 9: 138 in wide, 37 in tall, bottom edge 82 3/4 in up (the rounded outer end is left square). PDF p. 24: 10 points.",
+  },
+  {
+    id: "2014-low",
+    game: "2014",
+    label: "2014 Low goal",
+    goal: { shape: "rect", widthIn: 29, heightIn: 28, centreIn: 21, inner: null },
+    innerPoints: 0,
+    outerPoints: 1,
+    start: { pieceId: "ball-2014", distanceFt: 2, releaseIn: 24, angleDeg: 0, speedFps: 19, spinRpm: 0 },
+    note: "2014 manual PDF p. 11: side opening 29 in wide, 28 in tall, bottom edge 7 in up. PDF p. 24: 1 point.",
+  },
+  {
+    id: "2013-high",
+    game: "2013",
+    label: "2013 High goal",
+    goal: { shape: "rect", widthIn: 54, heightIn: 12, centreIn: 110.125, inner: null },
+    innerPoints: 0,
+    outerPoints: 3,
+    start: { pieceId: "disc-2013", distanceFt: 20, releaseIn: 30, angleDeg: 20, speedFps: 60, spinRpm: 3000 },
+    note: "2013 manual PDF p. 17: 54 in wide, 12 in tall, bottom edge 104 1/8 in up. PDF p. 27: 3 points.",
+  },
+  {
+    id: "2013-mid",
+    game: "2013",
+    label: "2013 Middle goal",
+    goal: { shape: "rect", widthIn: 54, heightIn: 21, centreIn: 99.125, inner: null },
+    innerPoints: 0,
+    outerPoints: 2,
+    start: { pieceId: "disc-2013", distanceFt: 20, releaseIn: 30, angleDeg: 18, speedFps: 60, spinRpm: 3000 },
+    note: "2013 manual PDF p. 17: 54 in wide, 21 in tall, bottom edge 88 5/8 in up. PDF p. 27: 2 points.",
+  },
+  {
+    id: "2013-low",
+    game: "2013",
+    label: "2013 Low goal",
+    goal: { shape: "rect", widthIn: 29, heightIn: 24, centreIn: 31, inner: null },
+    innerPoints: 0,
+    outerPoints: 1,
+    start: { pieceId: "disc-2013", distanceFt: 8, releaseIn: 30, angleDeg: 3, speedFps: 45, spinRpm: 2000 },
+    note: "2013 manual PDF p. 17: 29 in wide, 24 in tall, bottom edge 19 in up. PDF p. 27: 1 point.",
   },
   {
     id: "window",
-    label: "Rectangle window",
+    game: "window",
+    label: "Practice window",
     goal: { shape: "rect", widthIn: 36, heightIn: 20, centreIn: 80, inner: null },
     innerPoints: 0,
     outerPoints: 2,
+    start: { pieceId: "football", distanceFt: 12, releaseIn: 30, angleDeg: 35, speedFps: 29, spinRpm: 600 },
     note: "Made-up practice window. Type your own numbers.",
   },
 ];
@@ -300,6 +535,8 @@ export interface FlightInput {
   goal: FlightGoal;
   place: FlightPlace;
   coefs: FlightCoefValues;
+  /** Leave out drag and lift: the plain parabola. */
+  noAir?: boolean;
 }
 
 export type FlightResultKind = "inner" | "outer" | "rim" | "short" | "long" | "wide";
@@ -451,8 +688,9 @@ export function spiralStability(pc: FlightPiece, speedFps: number, axisRpm: numb
 // ---------------------------------------------------------------- flight
 
 /** The piece moving through the air, before any goal. */
-function makeModel(input: FlightInput, drag: boolean) {
+function makeModel(input: FlightInput, air: boolean) {
   const { piece: pc, launch, coefs: c } = input;
+  const drag = air && !input.noAir;
   const setup = launchSetup(input);
   const mass = Math.max(1e-4, pc.massLb * LB);
   const R = (pc.diaIn / 2) * IN;
@@ -596,34 +834,12 @@ export function pieceReach(pc: FlightPiece, axis: Vec3, m: Vec3): number {
 }
 
 /**
- * The reach seen on a plane (normal = axis `k`: 0 for a wall, 2 for a top opening) as the piece moves along `v`
- * while passing through it. `n` is a unit direction in that plane.
+ * The reach seen on the opening (its normal is `normal`) as the piece moves along `v` while passing through it. `n` is a
+ * unit direction in the opening.
  */
-function sweptReach(pc: FlightPiece, axis: Vec3, v: Vec3, k: 0 | 2, n: Vec3): number {
-  const vk = v[k];
-  const m: Vec3 = [n[0], n[1], n[2]];
-  if (Math.abs(vk) > 1e-6) m[k] -= dot(n, v) / vk;
-  return pieceReach(pc, axis, m);
-}
-
-interface Edge {
-  n: Vec3;
-  h: number;
-}
-
-function wallEdges(goal: FlightGoal): Edge[] {
-  if (goal.shape === "rect") {
-    const w = (goal.widthIn / 2) * IN;
-    const h = (goal.heightIn / 2) * IN;
-    return [
-      { n: [0, 1, 0], h: w },
-      { n: [0, -1, 0], h: w },
-      { n: [0, 0, 1], h },
-      { n: [0, 0, -1], h },
-    ];
-  }
-  const apothem = (goal.widthIn / 2) * IN;
-  return [30, 90, 150, 210, 270, 330].map((d) => ({ n: [0, Math.cos(d * RAD), Math.sin(d * RAD)] as Vec3, h: apothem }));
+function sweptReach(pc: FlightPiece, axis: Vec3, v: Vec3, normal: Vec3, n: Vec3): number {
+  const vk = dot(v, normal);
+  return pieceReach(pc, axis, Math.abs(vk) > 1e-6 ? sub(n, mul(normal, dot(n, v) / vk)) : n);
 }
 
 export type FitKind = "inside" | "rim" | "clear";
@@ -631,37 +847,75 @@ export type FitKind = "inside" | "rim" | "clear";
 const ROUND_STEPS = 36;
 
 /**
- * Does the piece, centred `rel` metres from the opening centre, fit through it? It is inside the circle when in every
- * direction its own reach plus the offset stays within the radius, and clear of it when some direction separates them.
+ * Does the piece, centred `rel` metres from the opening centre, fit through it? `edge` says how far the opening reaches
+ * from its centre in a direction (side to side, up). The piece is inside when in every direction its own reach plus the
+ * offset stays within that, and clear when some direction separates them.
  */
-function fitRound(pc: FlightPiece, axis: Vec3, v: Vec3, k: 0 | 2, rel: Vec3, radiusM: number): FitKind {
-  const dist = len(rel);
-  const dirs: Vec3[] = Array.from({ length: ROUND_STEPS }, (_, i) => {
-    const d = (i * 360 * RAD) / ROUND_STEPS;
-    return k === 0 ? [0, Math.cos(d), Math.sin(d)] : [Math.cos(d), Math.sin(d), 0];
-  });
-  if (dist > 1e-6) dirs.push(mul(rel, 1 / dist));
+function fitAround(pc: FlightPiece, axis: Vec3, v: Vec3, goal: FlightGoal, rel: Vec3, dirs: [number, number][], edge: (across: number, up: number) => number): FitKind {
+  const f = openingFrame(goal);
   let inside = true;
-  for (const n of dirs) {
-    const reach = sweptReach(pc, axis, v, k, n);
+  for (const [a, b] of dirs) {
+    const n = add(mul(f.across, a), mul(f.up, b));
+    const reach = sweptReach(pc, axis, v, f.normal, n);
     const d = dot(rel, n);
-    if (d - reach >= radiusM) return "clear";
-    if (d + reach > radiusM + 1e-9) inside = false;
+    const h = edge(a, b);
+    if (d - reach >= h) return "clear";
+    if (d + reach > h + 1e-9) inside = false;
   }
   return inside ? "inside" : "rim";
 }
 
-export function fitOpening(pc: FlightPiece, axis: Vec3, v: Vec3, goal: FlightGoal, rel: Vec3): FitKind {
-  if (goal.shape === "circle") return fitRound(pc, axis, v, 0, rel, (goal.widthIn / 2) * IN);
-  if (goal.shape === "top") return fitRound(pc, axis, v, 2, rel, (goal.widthIn / 2) * IN);
-  let inside = true;
-  for (const e of wallEdges(goal)) {
-    const reach = sweptReach(pc, axis, v, 0, e.n);
-    const d = dot(e.n, rel);
-    if (d - reach >= e.h) return "clear";
-    if (d + reach > e.h + 1e-9) inside = false;
+const around = (): [number, number][] =>
+  Array.from({ length: ROUND_STEPS }, (_, i) => {
+    const d = (i * 360 * RAD) / ROUND_STEPS;
+    return [Math.cos(d), Math.sin(d)];
+  });
+
+/** Directions to test a round shape in: all round, plus straight toward the piece. */
+function roundDirs(goal: FlightGoal, rel: Vec3): [number, number][] {
+  const f = openingFrame(goal);
+  const dirs = around();
+  const a = dot(rel, f.across);
+  const b = dot(rel, f.up);
+  const dist = Math.hypot(a, b);
+  if (dist > 1e-6) dirs.push([a / dist, b / dist]);
+  return dirs;
+}
+
+/** Edge directions of a hexagon or rectangle, with the distance to each edge in metres. */
+function polygonEdges(goal: FlightGoal): { dir: [number, number]; h: number }[] {
+  if (isBox(goal)) {
+    const w = (goal.widthIn / 2) * IN;
+    const h = (goal.heightIn / 2) * IN;
+    return [
+      { dir: [1, 0], h: w },
+      { dir: [-1, 0], h: w },
+      { dir: [0, 1], h },
+      { dir: [0, -1], h },
+    ];
   }
-  return inside ? "inside" : "rim";
+  const apothem = (goal.widthIn / 2) * IN;
+  // wall hexagon: flats top and bottom. Top hexagon: flats toward and away from the shooter. Both are "flats at up and down"
+  const first = goal.shape === "top" ? 90 : 30;
+  return [0, 60, 120, 180, 240, 300].map((d) => ({ dir: [Math.cos((first + d) * RAD), Math.sin((first + d) * RAD)], h: apothem }));
+}
+
+export function fitOpening(pc: FlightPiece, axis: Vec3, v: Vec3, goal: FlightGoal, rel: Vec3): FitKind {
+  const radius = (goal.widthIn / 2) * IN;
+  if (goal.shape === "rect" && goal.outline === "arch") {
+    // a rectangle with a half circle for its top
+    const half = (goal.heightIn / 2) * IN;
+    const r = Math.min(radius, 2 * half);
+    const spring = half - r;
+    const edge = (a: number, b: number) => Math.max(Math.abs(a) * radius - b * half, b >= 0 ? b * spring + r * Math.hypot(a, b) : Math.abs(a) * r + b * spring);
+    return fitAround(pc, axis, v, goal, rel, [...roundDirs(goal, rel), [1, 0], [-1, 0], [0, -1]], edge);
+  }
+  if (isHex(goal) || isBox(goal)) {
+    const edges = polygonEdges(goal);
+    let i = 0;
+    return fitAround(pc, axis, v, goal, rel, edges.map((e) => e.dir), () => edges[i++]!.h);
+  }
+  return fitAround(pc, axis, v, goal, rel, roundDirs(goal, rel), () => radius);
 }
 
 /** Smallest round or rectangular holes (width, height) the piece can be slid through in its best pose, inches. */
@@ -681,13 +935,13 @@ function crossSections(pc: FlightPiece): [number, number][] {
 export function passes(pc: FlightPiece, opening: FlightGoal): Passes {
   // an exact fit is no fit: ask for a little room
   const goal = { ...opening, widthIn: opening.widthIn - 0.05, heightIn: opening.heightIn - 0.05 };
-  const top = goal.shape === "top";
-  const v: Vec3 = top ? [0, 0, -1] : [1, 0, 0];
-  const axes: Vec3[] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const f = openingFrame(goal);
+  const v = f.normal;
+  const axes: Vec3[] = [f.normal, f.across, f.up];
   if (axes.some((a) => fitOpening(pc, a, v, goal, [0, 0, 0]) === "inside")) return "yes";
   const eps = 1e-9;
   const fits = ([a, b]: [number, number]): boolean => {
-    if (goal.shape === "rect") return (a <= goal.widthIn + eps && b <= goal.heightIn + eps) || (b <= goal.widthIn + eps && a <= goal.heightIn + eps);
+    if (isBox(goal)) return (a <= goal.widthIn + eps && b <= goal.heightIn + eps) || (b <= goal.widthIn + eps && a <= goal.heightIn + eps);
     // a ball and a football end on are round; everything else needs its diagonal across the hole
     if (pc.shape === "ball" || pc.shape === "football" || (pc.shape === "pipe" && a === b)) return a <= goal.widthIn + eps;
     if (isFlat(pc.shape)) return a <= goal.widthIn + eps;
@@ -729,14 +983,14 @@ export function fitGoalToPiece(pc: FlightPiece, goal: FlightGoal): FlightGoal {
 }
 
 function missSide(goal: FlightGoal, rel: Vec3): "short" | "long" | "wide" {
-  if (goal.shape === "top") {
-    if (Math.abs(rel[0]) >= Math.abs(rel[1])) return rel[0] < 0 ? "short" : "long";
-    return "wide";
-  }
-  const halfH = ((goal.shape === "rect" ? goal.heightIn : goal.widthIn) / 2) * IN;
-  const halfW = (goal.shape === "hexagon" ? goal.widthIn / Math.sqrt(3) : goal.widthIn / 2) * IN;
-  if (Math.abs(rel[1]) - halfW > Math.abs(rel[2]) - halfH) return "wide";
-  return rel[2] < 0 ? "short" : "long";
+  const f = openingFrame(goal);
+  const half = openingHalf(goal);
+  const u = dot(rel, f.across);
+  const w = dot(rel, f.up);
+  const overAcross = Math.abs(u) - half.across * IN;
+  const overUp = Math.abs(w) - half.up * IN;
+  if (goal.shape === "top" ? overUp < overAcross : overAcross > overUp) return "wide";
+  return w < 0 ? "short" : "long";
 }
 
 // ---------------------------------------------------------------- fly
@@ -761,6 +1015,12 @@ export function flyShot(input: FlightInput, opts: FlightOptions = {}): FlightRes
   const top = goal.shape === "top";
   const innerX = goal.inner && !top ? D + goal.inner.depthIn * IN : null;
 
+  const frame = openingFrame(goal);
+  const middle: Vec3 = [D, yg, centre];
+  /** How far past the plane of a wall opening, metres. */
+  const past = (p: Vec3) => dot(sub(p, middle), frame.normal);
+  const hitAt = (rel: Vec3): FlightHit => ({ left: dot(rel, frame.across) / IN, up: dot(rel, frame.up) / IN });
+
   let s: State = { p: model.setup.p0, v: model.setup.v0, a: model.setup.axis };
   let t = 0;
   let apex = s.p[2];
@@ -777,7 +1037,8 @@ export function flyShot(input: FlightInput, opts: FlightOptions = {}): FlightRes
   let hit: FlightHit | null = null;
   let innerHit: FlightHit | null = null;
   let innerDone = false;
-  const endX = (innerX ?? D) + 0.3;
+  // a leaning opening reaches back past its middle
+  const endX = (innerX ?? D) + Math.abs(frame.up[0]) * openingHalf(goal).up * IN + 0.3;
 
   while (t < 8) {
     const n = model.step(t, s, dt);
@@ -785,10 +1046,10 @@ export function flyShot(input: FlightInput, opts: FlightOptions = {}): FlightRes
     const cross_ = (f: number): Crossing => ({ t: t + f * dt, p: lerp(s.p, n.p, f), v: lerp(s.v, n.v, f), a: lerp(s.a, n.a, f) });
 
     if (result === null) {
-      if (!top && s.p[0] < D && n.p[0] >= D) {
-        at = cross_((D - s.p[0]) / (n.p[0] - s.p[0]));
-        const rel: Vec3 = [0, at.p[1] - yg, at.p[2] - centre];
-        hit = { left: rel[1] / IN, up: rel[2] / IN };
+      if (!top && past(s.p) < 0 && past(n.p) >= 0) {
+        at = cross_(-past(s.p) / (past(n.p) - past(s.p)));
+        const rel = sub(at.p, middle);
+        hit = hitAt(rel);
         const fit = fitOpening(pc, model.axisAt(at.t, at.a), at.v, goal, rel);
         result = fit === "inside" ? "outer" : fit === "rim" ? "rim" : missSide(goal, rel);
       } else if (top && (s.p[2] - centre) * (n.p[2] - centre) <= 0 && s.p[2] !== n.p[2]) {
@@ -797,12 +1058,12 @@ export function flyShot(input: FlightInput, opts: FlightOptions = {}): FlightRes
         const fit = fitOpening(pc, model.axisAt(c.t, c.a), c.v, goal, rel);
         if (n.p[2] < s.p[2]) {
           at = c;
-          hit = { left: rel[1] / IN, up: rel[0] / IN };
+          hit = hitAt(rel);
           result = fit === "inside" ? "outer" : fit === "rim" ? "rim" : missSide(goal, rel);
         } else if (fit !== "clear") {
           // coming up through the opening from below means it hit the goal itself
           at = c;
-          hit = { left: rel[1] / IN, up: rel[0] / IN };
+          hit = hitAt(rel);
           result = "rim";
         }
       }
@@ -813,7 +1074,7 @@ export function flyShot(input: FlightInput, opts: FlightOptions = {}): FlightRes
       const rel: Vec3 = [0, c.p[1] - yg, c.p[2] - goal.inner.centreIn * IN];
       if (result === "outer") {
         innerHit = { left: rel[1] / IN, up: rel[2] / IN };
-        if (fitRound(pc, model.axisAt(c.t, c.a), c.v, 0, rel, (goal.inner.diaIn / 2) * IN) === "inside") {
+        if (fitOpening(pc, model.axisAt(c.t, c.a), c.v, innerOpening(goal.inner), rel) === "inside") {
           result = "inner";
           at = c;
         }
@@ -855,21 +1116,30 @@ export function flyShot(input: FlightInput, opts: FlightOptions = {}): FlightRes
   };
 }
 
+export type TargetPlane = { xIn: number } | { zDownIn: number } | { leaning: { xIn: number; zIn: number; tiltDeg: number } };
+
 /**
  * Where the centre of the piece crosses a target plane, for aiming. Wall goals: the plane `xIn` from the release.
- * Top goals: the rim height on the way down. Null if it never gets there.
+ * Top goals: the rim height on the way down. Leaning openings: their own plane. Null if it never gets there.
  */
-export function crossTarget(input: FlightInput, plane: { xIn: number } | { zDownIn: number }, dt = 1 / 240): { x: number; y: number; z: number } | null {
+export function crossTarget(input: FlightInput, plane: TargetPlane, dt = 1 / 240): { x: number; y: number; z: number } | null {
   const model = makeModel(input, true);
   let s: State = { p: model.setup.p0, v: model.setup.v0, a: model.setup.axis };
   let t = 0;
-  const k: 0 | 2 = "xIn" in plane ? 0 : 2;
-  const target = ("xIn" in plane ? plane.xIn : plane.zDownIn) * IN;
+  /** Negative before the plane, zero or more after it. */
+  let past: (p: Vec3) => number;
+  if ("xIn" in plane) past = (p) => p[0] - plane.xIn * IN;
+  else if ("zDownIn" in plane) past = (p) => plane.zDownIn * IN - p[2];
+  else {
+    const { xIn, zIn, tiltDeg } = plane.leaning;
+    past = (p) => (p[0] - xIn * IN) * Math.cos(tiltDeg * RAD) + (p[2] - zIn * IN) * Math.sin(tiltDeg * RAD);
+  }
   while (t < 8) {
     const n = model.step(t, s, dt);
-    const crossed = k === 0 ? s.p[0] < target && n.p[0] >= target : s.p[2] > target && n.p[2] <= target;
-    if (crossed) {
-      const p = mul(lerp(s.p, n.p, (target - s.p[k]) / (n.p[k] - s.p[k])), 1 / IN);
+    const a = past(s.p);
+    const b = past(n.p);
+    if (a < 0 && b >= 0) {
+      const p = mul(lerp(s.p, n.p, -a / (b - a)), 1 / IN);
       return { x: p[0], y: p[1], z: p[2] };
     }
     t += dt;

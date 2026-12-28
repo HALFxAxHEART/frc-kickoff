@@ -1,5 +1,5 @@
 /** Things built on the 3D flight: wheels to launch speed, find the shot, forgiveness map, repeated shots. */
-import { crossTarget, flyShot, goalPasses, isFlat, isTumbling, type FlightInput, type FlightLaunch, type FlightResult, type FlightResultKind, type FlightShape, type FootballThrow } from "./flight3d";
+import { crossTarget, flyShot, goalPasses, openingFrame, isFlat, isTumbling, type FlightInput, type FlightLaunch, type FlightResult, type FlightResultKind, type FlightShape, type FootballThrow } from "./flight3d";
 import { DEFAULT_SLIP, surfaceSpeedMPerSec } from "./shooter";
 
 export * from "./flight3d";
@@ -114,11 +114,13 @@ export function findShot(input: FlightInput, solve: "angle" | "speed", spinFollo
           ? "This piece is too big for the goal. It does not fit however it is held."
           : "It would only fit held just right. It is flown tumbling here, so there is no sure shot through this goal.",
     };
-  const inner = top || outerOnly ? null : goal.inner;
+  const tilt = top ? 0 : (goal.tiltDeg ?? 0);
+  const inner = top || outerOnly || tilt ? null : goal.inner;
   const tx = place.distanceIn + (inner?.depthIn ?? 0);
   const ty = -place.offsetIn;
   const tz = inner?.centreIn ?? goal.centreIn;
-  const plane = top ? { zDownIn: goal.centreIn } : { xIn: tx };
+  const plane = top ? { zDownIn: goal.centreIn } : tilt ? { leaning: { xIn: tx, zIn: tz, tiltDeg: tilt } } : { xIn: tx };
+  const up = openingFrame(goal).up;
 
   const launchFor = (v: number, aim: number): FlightLaunch =>
     solve === "angle" ? { ...input.launch, angleDeg: v, aimDeg: aim } : { ...withSpeed(input.launch, v, spinFollows), aimDeg: aim };
@@ -126,7 +128,8 @@ export function findShot(input: FlightInput, solve: "angle" | "speed", spinFollo
   const error = (v: number, aim: number): number => {
     const c = crossTarget({ ...input, launch: launchFor(v, aim) }, plane);
     if (!c) return -1e6;
-    return top ? c.x - tx : c.z - tz;
+    if (top) return c.x - tx;
+    return tilt ? (c.x - tx) * up[0] + (c.z - tz) * up[2] : c.z - tz;
   };
 
   const lo = solve === "angle" ? 2 : 6;
@@ -248,4 +251,74 @@ export function repeatShots(input: FlightInput, spread: ShotSpread, seed: number
   }
   run.averagePoints = count > 0 ? (run.inner * points.inner + run.outer * points.outer) / count : 0;
   return run;
+}
+
+// ---------------------------------------------------------------- a bit off
+
+export interface ErrorShot {
+  /** Short label for the drawing: "+1°", "−0.5 ft/s". */
+  label: string;
+  kind: "angle" | "speed";
+  /** "Too fast by 0.5 ft/s". */
+  cause: string;
+  result: FlightResult;
+}
+
+/** The same shot thrown a bit steeper, flatter, faster and slower. Zero errors are left out. */
+export function errorShots(input: FlightInput, angleDeg: number, speedFps: number, spinFollows: boolean): ErrorShot[] {
+  const { launch } = input;
+  const fly = (changed: FlightLaunch) => flyShot({ ...input, launch: changed });
+  const out: ErrorShot[] = [];
+  if (angleDeg > 0)
+    for (const sign of [1, -1])
+      out.push({ kind: "angle", label: `${sign > 0 ? "+" : "−"}${angleDeg}°`, cause: `${sign > 0 ? "Too steep" : "Too flat"} by ${angleDeg}°`, result: fly({ ...launch, angleDeg: launch.angleDeg + sign * angleDeg }) });
+  if (speedFps > 0)
+    for (const sign of [1, -1])
+      out.push({
+        kind: "speed",
+        label: `${sign > 0 ? "+" : "−"}${speedFps} ft/s`,
+        cause: `${sign > 0 ? "Too fast" : "Too slow"} by ${speedFps} ft/s`,
+        result: fly(withSpeed(launch, Math.max(0, launch.speedFps + sign * speedFps), spinFollows)),
+      });
+  return out;
+}
+
+// ---------------------------------------------------------------- range at this angle
+
+export const RANGE_MIN_IN = 12;
+export const RANGE_MAX_IN = 900;
+
+/** Every stretch of distances (inches, from the release to the goal) from which this shot scores, nearest first. */
+export function scoringRanges(input: FlightInput, stepIn = 3): [number, number][] {
+  const scores = (distanceIn: number): boolean => {
+    const r = flyShot({ ...input, place: { ...input.place, distanceIn } }, { frames: false, dt: 1 / 200 }).result;
+    return r === "inner" || r === "outer";
+  };
+  /** The last distance that scores, between one that does and one that does not. */
+  const edge = (yes: number, no: number): number => {
+    for (let i = 0; i < 6; i += 1) {
+      const m = (yes + no) / 2;
+      if (scores(m)) yes = m;
+      else no = m;
+    }
+    return yes;
+  };
+  // the distance being shot is tried too, so a very narrow window around it is not stepped over
+  const at = [input.place.distanceIn];
+  for (let d = RANGE_MIN_IN; d <= RANGE_MAX_IN; d += stepIn) at.push(d);
+  at.sort((a, b) => a - b);
+  const ranges: [number, number][] = [];
+  let start: number | null = null;
+  let before = RANGE_MIN_IN;
+  for (const d of at) {
+    const yes = scores(d);
+    if (yes && start === null) start = d === before ? d : edge(d, before);
+    if (!yes && start !== null) {
+      ranges.push([start, edge(before, d)]);
+      start = null;
+    }
+    before = d;
+  }
+  if (start !== null) ranges.push([start, before]);
+  return ranges;
 }

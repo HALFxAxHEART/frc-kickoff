@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
+  FLIGHT_GAMES,
   FLIGHT_GOALS,
+  errorShots,
+  isFlat,
+  openingFrame,
+  scoringRanges,
   GAME_PIECES,
   boundingRadiusIn,
   findPiece,
@@ -289,5 +294,112 @@ describe("every game piece", () => {
     const own = { ...findPiece("cube-2023")!, lengthIn: 40, widthIn: 40, heightIn: 40, weightLb: 0.02 };
     const r = flyShot(base({ piece: flightPiece(own), launch: { ...launch, speedFps: 150 } }), { dt: 1 / 200 });
     expect(Number.isFinite(r.apexIn) && r.arrivalFps < 150 && r.apexIn < 600).toBe(true);
+  });
+});
+
+/** The starting shot of a goal preset, as the page sets it up. */
+function startInput(id: string): FlightInput {
+  const preset = FLIGHT_GOALS.find((g) => g.id === id)!;
+  const { start } = preset;
+  const g = findPiece(start.pieceId)!;
+  const piece = flightPiece(g);
+  return base({
+    piece,
+    goal: preset.goal,
+    place: { distanceIn: start.distanceFt * 12, offsetIn: 0 },
+    launch: {
+      ...launch,
+      speedFps: start.speedFps,
+      angleDeg: start.angleDeg,
+      releaseIn: start.releaseIn,
+      backRpm: isFlat(piece.shape) ? 0 : start.spinRpm,
+      axisRpm: isFlat(piece.shape) ? start.spinRpm : 0,
+      lie: pieceLies(g)[0]!.id,
+    },
+  });
+}
+const scores = (r: string) => r === "inner" || r === "outer";
+
+describe("games", () => {
+  test("every game button has a goal, and every starting shot scores", () => {
+    for (const game of FLIGHT_GAMES) expect(FLIGHT_GOALS.some((g) => g.game === game)).toBe(true);
+    for (const g of FLIGHT_GOALS) {
+      const r = flyShot(startInput(g.id), { frames: false });
+      expect([g.id, scores(r.result)]).toEqual([g.id, true]);
+      expect(goalPasses(startInput(g.id).piece, g.goal).outer).toBe("yes");
+    }
+  });
+
+  test("find the shot works on a leaning opening and on every other kind", () => {
+    for (const id of ["2024-speaker", "2026", "2025-net", "2016-high", "2017-low"]) {
+      const input = startInput(id);
+      const found = findShot(input, "speed", false);
+      expect([id, found.why]).toEqual([id, null]);
+      const best = found.shots[0]!;
+      expect(scores(flyShot({ ...input, launch: { ...input.launch, speedFps: best.speedFps, aimDeg: best.aimDeg } }).result)).toBe(true);
+    }
+  });
+
+  test("no air is the plain parabola, y = y0 + v sin(a) t - g t² / 2", () => {
+    // the Desmos 2026 graph uses 16 ft/s² for g / 2; here g = 9.81 m/s², which is 16.09
+    const half = 9.81 / FT / 2;
+    expect(half).toBeCloseTo(16.09, 2);
+    const input = { ...startInput("2026"), noAir: true };
+    const a = (input.launch.angleDeg * Math.PI) / 180;
+    const v = input.launch.speedFps;
+    const r = flyShot(input);
+    for (const f of r.frames) {
+      expect(f.p[0] / 12).toBeCloseTo(v * Math.cos(a) * f.t, 6);
+      expect(f.p[2] / 12).toBeCloseTo(input.launch.releaseIn / 12 + v * Math.sin(a) * f.t - half * f.t ** 2, 6);
+    }
+    expect(flyShot({ ...input, noAir: false }).apexIn).toBeLessThan(r.apexIn);
+  });
+
+  test("the hub opening is a hexagon facing up, flat side toward the shooter", () => {
+    const hub = FLIGHT_GOALS.find((g) => g.id === "2026")!.goal;
+    const fuel = flightPiece(findPiece("fuel-2026")!);
+    const down: [number, number, number] = [0, 0, -5];
+    const fit = (x: number, y: number) => fitOpening(fuel, [0, 0, 1], down, hub, [x * IN, y * IN, 0]);
+    // flats 20.85 in from the middle front and back, corners 24.08 in to the sides; ball radius 2.955
+    expect(fit(17.8, 0)).toBe("inside");
+    expect(fit(18, 0)).toBe("rim");
+    expect(fit(0, 20)).toBe("inside");
+    expect(fit(0, 24)).toBe("rim");
+    expect(fit(0, 28)).toBe("clear");
+  });
+
+  test("a round-topped window cuts the upper corners only", () => {
+    const tower = FLIGHT_GOALS.find((g) => g.id === "2016-high")!.goal;
+    const small = flightPiece(findPiece("fuel-2017")!);
+    const fit = (left: number, up: number) => fitOpening(small, [1, 0, 0], [10, 0, 0], tower, [0, left * IN, up * IN]);
+    expect(fit(5.4, -9.4)).toBe("inside");
+    expect(fit(5.4, 9.4)).toBe("rim");
+    expect(fit(0, 9.4)).toBe("inside");
+  });
+
+  test("the speaker leans 14 degrees from flat, facing down toward the field", () => {
+    const n = openingFrame(FLIGHT_GOALS.find((g) => g.id === "2024-speaker")!.goal).normal;
+    expect(n[2]).toBeCloseTo(Math.cos((14 * Math.PI) / 180), 6);
+    expect(n[0]).toBeGreaterThan(0);
+  });
+
+  test("error shots: four of them, none when the errors are zero, a big one names the miss", () => {
+    const input = startInput("2026");
+    expect(errorShots(input, 0, 0, false)).toHaveLength(0);
+    const e = errorShots(input, 1, 5, false);
+    expect(e.map((x) => x.label)).toEqual(["+1°", "−1°", "+5 ft/s", "−5 ft/s"]);
+    const slow = e[3]!;
+    expect([slow.cause, scores(slow.result.result)]).toEqual(["Too slow by 5 ft/s", false]);
+  });
+
+  test("range at this angle: both ends score, just outside does not", () => {
+    for (const id of ["2026", "2024-speaker", "2020"]) {
+      const input = startInput(id);
+      const ranges = scoringRanges(input);
+      const at = (distanceIn: number) => scores(flyShot({ ...input, place: { distanceIn, offsetIn: 0 } }, { frames: false, dt: 1 / 200 }).result);
+      const [lo, hi] = ranges.find(([a, b]) => a <= input.place.distanceIn && b >= input.place.distanceIn)!;
+      expect([at(lo), at(hi), at(lo - 1), at(hi + 1)]).toEqual([true, true, false, false]);
+    }
+    expect(scoringRanges({ ...startInput("2026"), launch: { ...startInput("2026").launch, speedFps: 3 } })).toEqual([]);
   });
 });

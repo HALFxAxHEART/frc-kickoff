@@ -6,6 +6,7 @@ import {
   findPiece,
   flightPiece,
   gamePieceSchema,
+  pieceLies,
   isFlat,
   isTumbling,
   squeezedIn,
@@ -13,6 +14,7 @@ import {
   encodeSetupParams,
   flightCoefs,
   wheelLaunch,
+  type FlightGoalPreset,
   type FlightInput,
   type SetupParams,
   type WheelLaunch,
@@ -50,6 +52,8 @@ const shotShape = {
   goalId: z.string().max(40),
   goal: z.object({
     shape: z.enum(["hexagon", "rect", "circle", "top"]),
+    tiltDeg: num(0, 90).optional(),
+    outline: z.enum(["arch", "hexagon", "rect"]).optional(),
     widthIn: num(4, 200),
     heightIn: num(4, 200),
     centreIn: num(5, 300),
@@ -60,6 +64,8 @@ const shotShape = {
   innerPoints: num(0, 100),
   outerPoints: num(0, 100),
   coefs: z.record(z.string(), num(-90, 1000)),
+  /** Air drag and spin lift. */
+  air: z.boolean().default(true),
 };
 
 const oldPieceSchema = z.object({
@@ -87,6 +93,9 @@ const stateShape = z.object({
   ...shotShape,
   spread: z.object({ speedPct: num(0, 30), angleDeg: num(0, 20), aimDeg: num(0, 20), spinPct: num(0, 60) }),
   seed: num(0, 1_000_000),
+  /** How far off the error shots are. */
+  errAngleDeg: num(0, 10).default(1),
+  errSpeedFps: num(0, 5).default(0.5),
   compare: z.array(shotSchema).max(3),
 });
 export const flightSchema = z.preprocess(upgrade, stateShape);
@@ -121,6 +130,9 @@ export function defaultFlightState(): FlightState {
     innerPoints: g.innerPoints,
     outerPoints: g.outerPoints,
     coefs: {},
+    air: true,
+    errAngleDeg: 1,
+    errSpeedFps: 0.5,
     spread: { speedPct: 2, angleDeg: 1, aimDeg: 1.5, spinPct: 5 },
     seed: 1,
     compare: [],
@@ -145,6 +157,7 @@ export function toShot(s: ShotSettings): { input: FlightInput; wheel: WheelLaunc
       goal: s.goal,
       place: { distanceIn: s.distanceIn, offsetIn: s.offsetIn },
       coefs: flightCoefs(s.coefs),
+      noAir: !s.air,
       launch: {
         speedFps: spins.speedFps,
         angleDeg: s.angleDeg,
@@ -161,6 +174,41 @@ export function toShot(s: ShotSettings): { input: FlightInput; wheel: WheelLaunc
         robotLeftFps: s.robotLeftFps,
       },
     },
+  };
+}
+
+/** Pick a goal. With its own game piece in hand, its starting shot comes too; any other piece keeps your shot. */
+export function goalPatch(preset: FlightGoalPreset, pieceId: string): Partial<FlightState> {
+  const patch: Partial<FlightState> = { goalId: preset.id, goal: preset.goal, innerPoints: preset.innerPoints, outerPoints: preset.outerPoints };
+  return pieceId === preset.start.pieceId ? { ...patch, ...startPatch(preset) } : patch;
+}
+
+/** A game button: its piece, its goal and a shot that scores, straight on and standing still. */
+export function gamePatch(preset: FlightGoalPreset): Partial<FlightState> {
+  const piece = findPiece(preset.start.pieceId)!;
+  return { ...goalPatch(preset, piece.id), piece, pieceId: piece.id };
+}
+
+function startPatch(preset: FlightGoalPreset): Partial<FlightState> {
+  const { start } = preset;
+  const piece = findPiece(start.pieceId)!;
+  const spinsOnAxis = piece.kind === "disc" || piece.kind === "football";
+  return {
+    lie: pieceLies(piece)[0]!.id,
+    power: "speed",
+    distanceIn: start.distanceFt * 12,
+    releaseIn: start.releaseIn,
+    angleDeg: start.angleDeg,
+    speedFps: start.speedFps,
+    ...(spinsOnAxis ? { axisRpm: start.spinRpm } : { backRpm: start.spinRpm }),
+    footballThrow: "spiral",
+    sideRpm: 0,
+    aimDeg: 0,
+    offsetIn: 0,
+    noseDeg: 0,
+    rollDeg: 0,
+    robotFwdFps: 0,
+    robotLeftFps: 0,
   };
 }
 

@@ -1,17 +1,26 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { FLIGHT_COEFS, FLIGHT_GOALS, boundingRadiusIn, fitGoalToPiece, flyShot, goalPasses, isFlat, isTumbling, lieOf, type FlightCoefKey, type FlightGoal, type GamePiece, type SpreadRun } from "@frckickoff/shared";
+import { FLIGHT_COEFS, FLIGHT_GAMES, FLIGHT_GOALS, boundingRadiusIn, errorShots, fitGoalToPiece, flyShot, goalPasses, isFlat, isTumbling, lieOf, type FlightCoefKey, type FlightGoal, type GamePiece, type SpreadRun } from "@frckickoff/shared";
 import { LieSelect, PieceFields, PieceSelect } from "../pieces/PiecePicker";
 import { Num } from "../intake-lab/Num";
 import { PlayBar, Tile } from "../preview/PlayBar";
 import { usePlayback } from "../preview/labHooks";
-import { defaultFlightState, flightLink, loadFlightState, saveFlightState, toShot, type FlightState, type ShotSettings } from "./flightState";
+import { defaultFlightState, flightLink, gamePatch, goalPatch, loadFlightState, saveFlightState, toShot, type FlightState, type ShotSettings } from "./flightState";
 import { FindTool, MapTool, SpreadTool } from "./FlightTools";
-import { GoalView, SideView, TopView, resultColor, resultText, type ShownShot } from "./FlightViews";
+import { GoalView, SideView, TopView, errorColor, resultColor, resultText, type ShownShot } from "./FlightViews";
+import { RangeLine } from "./RangeLine";
+import { Slider } from "./FlightSliders";
 import "../preview/preview.css";
 import "./flight.css";
 
 type Change = (patch: Partial<FlightState>) => void;
+
+const MISS: Record<string, string> = { rim: "hits the rim", short: "falls short", long: "goes long", wide: "goes wide" };
+const scored = (r: string) => r === "inner" || r === "outer";
+
+const gameLabel = (game: string) => (game === "window" ? "Practice window" : game);
+/** The goal list, newest game first. */
+const GOAL_GROUPS = FLIGHT_GAMES.map((game) => ({ game, goals: FLIGHT_GOALS.filter((g) => g.game === game) }));
 
 /** A labelled number box that keeps the value inside its limits. */
 function Field({ label, value, onChange, min, max, step = 1, wide }: { label: string; value: number; onChange: (v: number) => void; min: number; max: number; step?: number; wide?: boolean }) {
@@ -57,6 +66,9 @@ export function FlightLab() {
   const { wheel } = toShot(state);
   const { result, input } = shot;
   const play = usePlayback(shot, result.frames.length, false);
+  const spinFollows = state.power === "wheels";
+  const errors = useMemo(() => errorShots(input, state.errAngleDeg, state.errSpeedFps, spinFollows), [input, state.errAngleDeg, state.errSpeedFps, spinFollows]);
+  const missed = errors.filter((e) => !scored(e.result.result));
   const spreadKey = key + JSON.stringify(state.spread) + state.seed;
   const spread = spreadRun?.key === spreadKey ? spreadRun.run : null;
 
@@ -69,6 +81,7 @@ export function FlightLab() {
 
   const setWheels = (patch: Partial<FlightState["wheels"]>) => change({ wheels: { ...state.wheels, ...patch } });
   const setGoal = (patch: Partial<FlightGoal>) => change({ goal: { ...goal, ...patch }, goalId: "own" });
+  const preset = FLIGHT_GOALS.find((g) => g.id === state.goalId);
 
   /** A new piece also gets the wheels and spin that suit its shape. Editing numbers of the same shape keeps yours. */
   const choosePiece = (p: GamePiece) => {
@@ -96,8 +109,7 @@ export function FlightLab() {
   const fitLayout = () => change({ goal: fitGoalToPiece(input.piece, goal), goalId: "own", releaseIn: Math.min(120, Math.max(state.releaseIn, Math.ceil(half) + 2)) });
   const chooseGoal = (id: string) => {
     const g = FLIGHT_GOALS.find((x) => x.id === id);
-    if (!g) return change({ goalId: "own" });
-    change({ goalId: id, goal: g.goal, innerPoints: g.innerPoints, outerPoints: g.outerPoints });
+    change(g ? goalPatch(g, state.pieceId) : { goalId: "own" });
   };
 
   const copyLink = async () => {
@@ -111,6 +123,18 @@ export function FlightLab() {
     }
   };
 
+  const opening = goal.shape === "top" ? (goal.outline === "hexagon" ? "tophex" : goal.outline === "rect" ? "toprect" : "top") : goal.shape === "rect" && goal.outline === "arch" ? "arch" : goal.shape;
+  const openings: Record<string, Partial<FlightGoal>> = {
+    hexagon: { shape: "hexagon" },
+    rect: { shape: "rect" },
+    arch: { shape: "rect", outline: "arch" },
+    circle: { shape: "circle" },
+    top: { shape: "top" },
+    tophex: { shape: "top", outline: "hexagon" },
+    toprect: { shape: "top", outline: "rect" },
+  };
+  const boxed = goal.shape === "rect" || opening === "toprect";
+
   const spinLabel = flat ? "Disc spin (RPM)" : spiral ? "Spiral spin (RPM)" : tumbling ? "Tumble (RPM, picture only)" : "Backspin (RPM, minus = topspin)";
   const spinValue = flat || spiral ? state.axisRpm : state.backRpm;
   const setSpin = (v: number) => change(flat || spiral ? { axisRpm: v } : { backRpm: v });
@@ -119,6 +143,13 @@ export function FlightLab() {
     <div>
       <h1>Shooting lab</h1>
       <p className="lede">Test spin, angle and power with any game piece. It is a model: the real shooter will differ, so use it to compare ideas and then test them.</p>
+      <div className="fl-games" role="group" aria-label="Game">
+        {GOAL_GROUPS.map(({ game, goals }) => (
+          <button key={game} aria-pressed={preset?.game === game} onClick={() => change(gamePatch(goals[0]!))}>
+            {gameLabel(game)}
+          </button>
+        ))}
+      </div>
       <div className="fl-grid">
         <div className="fl-side">
           <div className="card">
@@ -148,12 +179,7 @@ export function FlightLab() {
                   <option value="wheels">Work it out from wheels</option>
                 </select>
               </label>
-              {state.power === "speed" ? (
-                <>
-                  <Field label="Exit speed (ft/s)" value={state.speedFps} min={0} max={150} step={0.5} onChange={(v) => change({ speedFps: v })} />
-                  <Field label={spinLabel} value={spinValue} min={-20000} max={20000} step={50} onChange={setSpin} />
-                </>
-              ) : (
+              {state.power === "wheels" && (
                 <>
                   <label className="wide">
                     Wheels
@@ -167,31 +193,22 @@ export function FlightLab() {
                       <option value="tilted">Two tilted side wheels (for a spiral)</option>
                     </select>
                   </label>
-                  <Field
-                    label={state.wheels.mode === "two" ? "Bottom motor RPM" : state.wheels.mode === "side" ? "Left motor RPM" : "Motor RPM"}
-                    value={state.wheels.motorRpm}
-                    min={0}
-                    max={30000}
-                    step={100}
-                    onChange={(v) => setWheels({ motorRpm: v })}
-                  />
-                  {(state.wheels.mode === "two" || state.wheels.mode === "side") && (
-                    <Field label={state.wheels.mode === "two" ? "Top motor RPM" : "Right motor RPM"} value={state.wheels.motorRpm2} min={0} max={30000} step={100} onChange={(v) => setWheels({ motorRpm2: v })} />
-                  )}
                   {state.wheels.mode === "tilted" && <Field label="Wheel tilt (°)" value={state.wheels.tiltDeg} min={0} max={60} onChange={(v) => setWheels({ tiltDeg: v })} />}
                   <Field label="Wheel diameter (in)" value={state.wheels.wheelIn} min={0.5} max={16} step={0.25} onChange={(v) => setWheels({ wheelIn: v })} />
                   <Field label="Gear ratio (motor : wheel)" value={state.wheels.ratio} min={0.1} max={20} step={0.1} onChange={(v) => setWheels({ ratio: v })} />
                 </>
               )}
-              <Field label="Angle up (°)" value={state.angleDeg} min={-10} max={89} step={0.5} onChange={(v) => change({ angleDeg: v })} />
-              <Field label="Distance to goal (ft)" value={state.distanceIn / 12} min={1} max={75} step={0.5} onChange={(v) => change({ distanceIn: v * 12 })} />
               <label className="wide">
                 Goal
                 <select value={state.goalId} onChange={(e) => chooseGoal(e.target.value)}>
-                  {FLIGHT_GOALS.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.label}
-                    </option>
+                  {GOAL_GROUPS.map(({ game, goals }) => (
+                    <optgroup key={game} label={gameLabel(game)}>
+                      {goals.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.label}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                   <option value="own">My own numbers (under Advanced)</option>
                 </select>
@@ -225,14 +242,13 @@ export function FlightLab() {
               </p>
             )}
             {flat && piece.id !== "disc-2013" && <p className="fl-notes">Lift and drag are scaled from flying disc numbers. A rough estimate for this piece.</p>}
-            {FLIGHT_GOALS.find((g) => g.id === state.goalId) && <p className="fl-notes">{FLIGHT_GOALS.find((g) => g.id === state.goalId)!.note}</p>}
+            {preset && <p className="fl-notes">{preset.note}</p>}
           </div>
 
           <details className="card fl-advanced">
             <summary>Advanced</summary>
             <h4>Robot</h4>
             <div className="fl-fields">
-              <Field label="Release height (in)" value={state.releaseIn} min={0} max={120} step={0.5} onChange={(v) => change({ releaseIn: v })} />
               <Field label="Robot height (in, picture only)" value={state.robotHeightIn} min={5} max={80} onChange={(v) => change({ robotHeightIn: v })} />
               <Field label="Aim (°, left is plus)" value={state.aimDeg} min={-60} max={60} step={0.5} onChange={(v) => change({ aimDeg: v })} />
               <Field label="Robot left of goal (in)" value={state.offsetIn} min={-400} max={400} step={6} onChange={(v) => change({ offsetIn: v })} />
@@ -253,16 +269,27 @@ export function FlightLab() {
             <div className="fl-fields">
               <label>
                 Opening
-                <select value={goal.shape} onChange={(e) => setGoal({ shape: e.target.value === "rect" ? "rect" : e.target.value === "circle" ? "circle" : e.target.value === "top" ? "top" : "hexagon" })}>
+                <select value={opening} onChange={(e) => setGoal({ outline: undefined, tiltDeg: undefined, ...openings[e.target.value] })}>
                   <option value="hexagon">Hexagon in a wall</option>
                   <option value="rect">Rectangle in a wall</option>
+                  <option value="arch">Round-topped window</option>
                   <option value="circle">Circle in a wall</option>
                   <option value="top">Round, facing up</option>
+                  <option value="tophex">Hexagon, facing up</option>
+                  <option value="toprect">Rectangle, facing up</option>
                 </select>
               </label>
-              <Field label={goal.shape === "hexagon" ? "Height, flat to flat (in)" : goal.shape === "rect" ? "Width (in)" : "Diameter (in)"} value={goal.widthIn} min={4} max={200} step={0.5} onChange={(v) => setGoal({ widthIn: v })} />
-              {goal.shape === "rect" && <Field label="Height (in)" value={goal.heightIn} min={4} max={200} step={0.5} onChange={(v) => setGoal({ heightIn: v })} />}
+              <Field
+                label={goal.shape === "hexagon" || opening === "tophex" ? "Across, flat to flat (in)" : boxed ? "Width, side to side (in)" : "Diameter (in)"}
+                value={goal.widthIn}
+                min={4}
+                max={200}
+                step={0.5}
+                onChange={(v) => setGoal({ widthIn: v })}
+              />
+              {boxed && <Field label={goal.shape === "top" ? "Front to back (in)" : "Height (in)"} value={goal.heightIn} min={4} max={200} step={0.5} onChange={(v) => setGoal({ heightIn: v })} />}
               <Field label={goal.shape === "top" ? "Rim height (in)" : "Centre height (in)"} value={goal.centreIn} min={5} max={300} step={0.25} onChange={(v) => setGoal({ centreIn: v })} />
+              {goal.shape !== "top" && <Field label="Leaning back (°, 0 = upright wall)" value={goal.tiltDeg ?? 0} min={0} max={90} step={1} onChange={(v) => setGoal({ tiltDeg: v })} />}
               {goal.shape !== "top" && (
                 <label className="fl-check">
                   <input type="checkbox" checked={goal.inner !== null} onChange={(e) => setGoal({ inner: e.target.checked ? { diaIn: 13, depthIn: 29.25, centreIn: goal.centreIn } : null })} />
@@ -309,6 +336,58 @@ export function FlightLab() {
             <div className="fl-result" style={{ color: resultColor(result.result) }} role="status">
               {resultText(result.result, input.goal)}
             </div>
+            {errors.length > 0 && (
+              <p className="fl-errline" role="status">
+                {missed.length === 0 ? "All the error shots score." : missed.map((e) => `${e.cause}: ${MISS[e.result.result]}.`).join(" ")}
+              </p>
+            )}
+            <RangeLine input={input} />
+            <SideView shot={shot} compare={compare} errors={errors} index={play.index} robotHeightIn={state.robotHeightIn} />
+            {errors.length > 0 && (
+              <div className="fl-legend">
+                {errors.map((e) => (
+                  <span key={e.label}>
+                    <i className={`fl-dash ${e.kind}`} style={{ borderColor: errorColor(e.kind) }} />
+                    {e.kind === "angle" ? "Angle" : "Speed"} {e.label}: <span style={{ color: resultColor(e.result.result) }}>{resultText(e.result.result, input.goal)}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+            <PlayBar play={play} count={result.frames.length} time={result.frames[play.index]?.t ?? 0} />
+            <p className="fl-notes">Grid in feet, 0 at the goal. The faint pieces are where it is every 0.125 s.</p>
+
+            <div className="fl-sliders">
+              {state.power === "speed" ? (
+                <Slider label="Speed (ft/s)" value={state.speedFps} min={0} max={150} from={5} to={80} step={0.1} onChange={(v) => change({ speedFps: v })} />
+              ) : (
+                <>
+                  <Slider
+                    label={state.wheels.mode === "two" ? "Bottom motor RPM" : state.wheels.mode === "side" ? "Left motor RPM" : "Motor RPM"}
+                    value={state.wheels.motorRpm}
+                    min={0}
+                    max={30000}
+                    to={12000}
+                    step={50}
+                    onChange={(v) => setWheels({ motorRpm: v })}
+                  />
+                  {(state.wheels.mode === "two" || state.wheels.mode === "side") && (
+                    <Slider label={state.wheels.mode === "two" ? "Top motor RPM" : "Right motor RPM"} value={state.wheels.motorRpm2} min={0} max={30000} to={12000} step={50} onChange={(v) => setWheels({ motorRpm2: v })} />
+                  )}
+                </>
+              )}
+              <Slider label="Angle up (°)" value={state.angleDeg} min={-10} max={89} from={0} to={85} step={0.5} onChange={(v) => change({ angleDeg: v })} />
+              <Slider label="Distance to goal (ft)" value={state.distanceIn / 12} min={1} max={75} to={40} step={0.1} onChange={(v) => change({ distanceIn: v * 12 })} />
+              <Slider label="Release height (in)" value={state.releaseIn} min={0} max={120} from={6} to={84} step={0.5} onChange={(v) => change({ releaseIn: v })} />
+              {state.power === "speed" && <Slider label={spinLabel} value={spinValue} min={-20000} max={20000} from={-6000} to={6000} step={50} onChange={setSpin} />}
+              <Slider label="Angle error ± (°)" value={state.errAngleDeg} min={0} max={10} step={0.25} onChange={(v) => change({ errAngleDeg: v })} />
+              <Slider label="Speed error ± (ft/s)" value={state.errSpeedFps} min={0} max={5} step={0.1} onChange={(v) => change({ errSpeedFps: v })} />
+              <label className="fl-air">
+                <input type="checkbox" checked={state.air} onChange={(e) => change({ air: e.target.checked })} />
+                Air drag and spin lift
+              </label>
+            </div>
+            {!state.air && <p className="fl-notes">No air: the plain parabola. Real pieces fall short of it.</p>}
+
             <div className="il-tiles">
               <Tile k="Highest point" v={`${(result.apexIn / 12).toFixed(1)} ft`} />
               <Tile k={`${result.hit ? "Arrives" : "Ends"} ${result.arrivalDeg < -0.5 ? "still rising at" : "coming down at"}`} v={`${Math.abs(result.arrivalDeg).toFixed(0)}°`} />
@@ -331,8 +410,6 @@ export function FlightLab() {
               </p>
             )}
             {input.goal.inner && input.goal.shape !== "top" && <p className="fl-notes">Past the outer opening the side walls of the goal are ignored. A shot that does not fit through the inner circle still counts OUTER.</p>}
-            <SideView shot={shot} compare={compare} index={play.index} robotHeightIn={state.robotHeightIn} />
-            <PlayBar play={play} count={result.frames.length} time={result.frames[play.index]?.t ?? 0} />
             <TopView shot={shot} compare={compare} index={play.index} robotHeightIn={state.robotHeightIn} />
             <GoalView shot={shot} spread={spread} />
           </div>

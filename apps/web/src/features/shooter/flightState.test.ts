@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { GAME_PIECES, flyShot, pieceLies } from "@frckickoff/shared";
-import { defaultFlightState, flightSchema, toShot } from "./flightState";
+import { FLIGHT_GOALS, GAME_PIECES, flyShot, pieceLies } from "@frckickoff/shared";
+import { defaultFlightState, flightSchema, gamePatch, goalPatch, toShot } from "./flightState";
 
 const oldPiece = { shape: "ring", diaIn: 14, lengthIn: 14, thickIn: 2, holeIn: 10, massLb: 0.52 };
 
@@ -23,5 +23,26 @@ describe("flight settings", () => {
           const r = flyShot(toShot(state).input, { frames: false });
           expect([r.apexIn, r.timeS, r.arrivalFps].every(Number.isFinite)).toBe(true);
         }
+  });
+
+  test("every game button sets up a shot that scores and that saves and loads", () => {
+    for (const preset of FLIGHT_GOALS) {
+      const state = flightSchema.parse(JSON.parse(JSON.stringify({ ...defaultFlightState(), ...gamePatch(preset) })));
+      expect(state.goal).toEqual(preset.goal);
+      expect([preset.id, ["inner", "outer"].includes(flyShot(toShot(state).input).result)]).toEqual([preset.id, true]);
+    }
+  });
+
+  test("another piece keeps its shot when the goal changes", () => {
+    const hub = FLIGHT_GOALS.find((g) => g.id === "2026")!;
+    expect(goalPatch(hub, "football").speedFps).toBeUndefined();
+    expect(goalPatch(hub, "fuel-2026").speedFps).toBe(hub.start.speedFps);
+  });
+
+  test("settings saved before the air switch and the error sliders get the defaults", () => {
+    const { air: _air, errAngleDeg: _a, errSpeedFps: _s, ...old } = defaultFlightState();
+    const state = flightSchema.parse(old);
+    expect([state.air, state.errAngleDeg, state.errSpeedFps]).toEqual([true, 1, 0.5]);
+    expect(toShot(state).input.noAir).toBe(false);
   });
 });
