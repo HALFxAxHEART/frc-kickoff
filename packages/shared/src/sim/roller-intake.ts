@@ -90,6 +90,7 @@ export function pieceShapeIn(piece: GamePieceSpec, orientation: PieceOrientation
 export const GAME_PIECE_PRESETS: GamePieceSpec[] = [
   { id: "coral-2025", name: "Coral (2025)", diameterIn: 4.5, weightLb: 1.5, shape: "tube", stiffnessNPerM: 200000, carpetMu: 0.4, lengthIn: 11.875 },
   { id: "cargo-2022", name: "Cargo (2022)", diameterIn: 9.5, weightLb: 0.6, shape: "ball", stiffnessNPerM: 6000, carpetMu: 0.6 },
+  { id: "football", name: "Football (practice piece)", diameterIn: 7.52, lengthIn: 11.42, weightLb: 1, shape: "ellipsoid", stiffnessNPerM: 20000, carpetMu: 0.7 },
 ];
 
 export interface IntakeBar {

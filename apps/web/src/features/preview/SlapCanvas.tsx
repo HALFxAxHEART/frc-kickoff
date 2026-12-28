@@ -29,7 +29,7 @@ export function SlapCanvas({ cfg, lie, armDeg, ball, contacts, time, onPivot, on
   const up = cfg.rollers.map((r) => ({ ...r, ...rotateAbout(pivot, r, cfg.arm.stowDeg) }));
   const now = cfg.rollers.map((r) => ({ ...r, ...rotateAbout(pivot, r, armDeg) }));
   const xs = [-11, ...[...down, ...up].flatMap((r) => [r.x - r.r - 1, r.x + r.r + 1]), Math.max(...down.map((r) => r.x)) + 2 * axes.a + 3];
-  const ys = [22, ...[...down, ...up].map((r) => r.y + r.r + 2), pivot.y + 4];
+  const ys = [22, cfg.bumper.topIn + 3, ...[...down, ...up].map((r) => r.y + r.r + 2), pivot.y + 4];
   const live = { minX: Math.min(...xs), maxX: Math.max(...xs), maxY: Math.max(...ys) };
   // the view holds still while dragging, or the thing being dragged would slide away from the finger
   const frozen = useRef(live);
@@ -50,7 +50,7 @@ export function SlapCanvas({ cfg, lie, armDeg, ball, contacts, time, onPivot, on
     if (!drag || !ctm) return;
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
     const x = Math.min(Math.max(p.x, view.minX + 0.5), view.maxX - 0.5);
-    const y = Math.min(Math.max(-p.y, 0.8), view.maxY - 0.5);
+    const y = Math.min(Math.max(-p.y, 0.8), view.maxY - 0.5); // heights here are the real ones, frame height included
     if (drag.kind === "pivot") onPivot(round1(x), round1(y));
     else {
       // rollers are stored as drawn at arm angle 0
@@ -89,7 +89,7 @@ export function SlapCanvas({ cfg, lie, armDeg, ball, contacts, time, onPivot, on
           {x}
         </text>
       ))}
-      <rect {...box({ ...FRAME_BOX, x0: view.minX })} className="pv-frame" />
+      <rect {...box({ ...(cfg.frame ?? FRAME_BOX), x0: view.minX })} className="pv-frame" />
       <rect {...box(cfg.ramp)} className="pv-ramp" />
       <rect x={0} y={-cfg.bumper.topIn} width={cfg.bumper.depthIn} height={Math.max(0.1, cfg.bumper.topIn - cfg.bumper.bottomIn)} rx={0.6} className="il-bumper" />
 

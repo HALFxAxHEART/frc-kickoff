@@ -1,0 +1,40 @@
+.rp-page .rp-canvas { max-height: 74vh; }
+.rp-canvas.placing { cursor: crosshair; }
+.rp-canvas .rp-note { font-size: 0.9px; fill: var(--text-muted); pointer-events: none; }
+.rp-canvas .il-label { font-size: 0.75px; paint-order: stroke; stroke: var(--surface-raised); stroke-width: 0.2px; }
+.rp-rail { fill: var(--text-muted); opacity: 0.55; }
+.rp-path { fill: none; stroke-width: 0.18; stroke-dasharray: 0.6 0.35; pointer-events: none; }
+.rp-path.rp-shooter { stroke: var(--series-1); }
+.rp-path.rp-amp { stroke: var(--series-4); }
+.rp-plate { fill: none; stroke: var(--text-secondary); stroke-width: 0.2; pointer-events: none; }
+.rp-belt { stroke-width: 0.22; opacity: 0.55; pointer-events: none; }
+.rp-belt.flip { stroke-dasharray: 0.5 0.35; }
+.rp-roller { cursor: grab; outline: none; }
+.rp-body { fill: var(--surface); stroke-width: 0.18; }
+.rp-roller.flagged .rp-body { fill: color-mix(in srgb, var(--status-critical) 32%, var(--surface)); }
+.rp-roller.touching .rp-body { fill: color-mix(in srgb, var(--status-good) 35%, var(--surface)); }
+.rp-roller.on .rp-body, .rp-roller:focus-visible .rp-body { stroke-width: 0.4; }
+.rp-pulley { fill: none; stroke: var(--text-muted); stroke-width: 0.07; }
+.rp-arrow polyline { fill: none; stroke: var(--text-primary); stroke-width: 0.13; }
+.rp-arrow polygon { fill: var(--text-primary); }
+.rp-handle { cursor: grab; outline: none; }
+.rp-handle .rp-hit { fill: transparent; }
+.rp-handle rect { stroke: var(--surface); stroke-width: 0.12; fill: var(--text-primary); }
+.rp-handle.rp-shooter rect { fill: var(--series-1); }
+.rp-handle.rp-amp rect { fill: var(--series-4); }
+.rp-handle.on rect, .rp-handle:focus-visible rect { stroke: var(--status-warning); stroke-width: 0.35; }
+.rp-piece polygon { fill: #efe8d8; fill-opacity: 0.55; stroke: #8f846d; stroke-width: 0.16; pointer-events: none; }
+.rp-piece line { stroke: var(--text-primary); stroke-width: 0.2; pointer-events: none; }
+.rp-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-bottom: 8px; }
+.rp-bar .field { margin: 0; min-width: 0; }
+.rp-bar select { width: auto; max-width: 100%; }
+.rp-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 8px 0; }
+.rp-fields .field { margin: 0; min-width: 0; }
+.rp-fields input, .rp-fields select { width: 100%; }
+.rp-check { display: flex; gap: 8px; align-items: center; }
+.rp-check input { width: auto; }
+.rp-problems { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+.rp-problems li { border-left: 4px solid var(--series-1); background: var(--surface-raised); border-radius: 6px; padding: 7px 10px; }
+.rp-problems li.error { border-left-color: var(--status-critical); }
+.rp-problems li.warn { border-left-color: var(--status-warning); }
+.rp-selected { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 6px; }

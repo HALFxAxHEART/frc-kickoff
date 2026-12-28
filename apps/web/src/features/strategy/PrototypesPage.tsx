@@ -21,7 +21,7 @@ export function PrototypesPage() {
       lede={
         <>
           One card per prototype: what it is, the question it answers, photos, the numbers from testing, the verdict and what we learned. Write it down while it is fresh. Related
-          tools: <Link to="/sketch">Concept sketcher</Link> and the <Link to="/shooter-lab">Shooter lab</Link> test log.
+          tools: <Link to="/sketch">Concept sketcher</Link> and the <Link to="/shooter-lab?tab=wheels">Shooter lab</Link> test log.
         </>
       }
       footer={`Photos: JPEG, PNG or WebP, up to ${PHOTO_LIMITS.maxUploadBytes / 1024 / 1024} MB each and ${PHOTO_LIMITS.maxPerPrototype} per card. They are shrunk on the server to ${PHOTO_LIMITS.maxSidePx} px and location data is removed.`}

@@ -14,8 +14,10 @@ No login — single shared workspace.
 - **Navigation.** One config file, `apps/web/src/nav.ts`, feeds the desktop dropdowns, the phone drawer and the home page tiles.
   To add a page: add an entry to a group in `nav.ts` and a `<Route>` in `App.tsx`. The Team Hub group shows only when
   `VITE_HUB_URL` is set at build time (set it as a build-time variable in Coolify; the Dockerfile passes it through).
-- **Mentor preview.** `/preview/...` pages stay locked unless the server has `PREVIEW_PIECE` (JSON) and `PREVIEW_CODE` (6+ characters, separate from
-  `TEAM_EDIT_CODE`) and the visitor types it. Set both as runtime variables on the server; never commit the values.
+- **Intake Lab.** `/intake-lab` has four tabs picked by `?tab=`: rollers (default), `slapdown`, `straightener` and `path`. The old
+  `/preview/...` addresses redirect there. Each lab can export a dimensioned PDF drawing or a full-size DXF in inches: the labs build
+  a `DrawingSpec`, `packages/shared/src/sim/drawing.ts` lays it out, and `apps/web/src/features/drawing` writes the files. Frame
+  height (for a lift kit or taller wheels) is added to the stored layout in one place per lab before anything is simulated or drawn.
 - **Season calendar.** `packages/shared/src/season/2027.ts` holds the public dates (kickoff, weeks, milestones,
   events). It is a copy of the team's planning files; change it there when the plan changes. Meeting times, places and
   day-by-day plans belong in `season/2027-private.ts`, which is committed empty because this repository is public.

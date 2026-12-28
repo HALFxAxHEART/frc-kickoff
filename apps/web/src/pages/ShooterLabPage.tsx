@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   DEFAULT_SLIP,
   PIECE_PRESETS,
@@ -17,8 +17,30 @@ import { CalcShell, HowWorked, MOTOR_SOURCE, MotorFields, Warnings, knownMotor }
 import { XYChart } from "../features/calc/XYChart";
 import { TestLog } from "../features/shooter/TestLog";
 import { toShots } from "../features/shooter/shots";
+import { FlightLab } from "../features/shooter/FlightLab";
 
 export function ShooterLabPage() {
+  const [params, setParams] = useSearchParams();
+  // Links and saved setups made before the flight tab existed carry `s` or `setup` and belong to the wheels page.
+  const asked = params.get("tab");
+  const tab = asked === "wheels" || (asked !== "flight" && (params.has("s") || params.has("setup"))) ? "wheels" : "flight";
+  const open = (next: "flight" | "wheels") => setParams({ tab: next });
+  return (
+    <>
+      <div className="tabs fl-tabs" role="group" aria-label="Shooting lab sections">
+        <button className={tab === "flight" ? "active" : ""} aria-pressed={tab === "flight"} onClick={() => open("flight")}>
+          Flight
+        </button>
+        <button className={tab === "wheels" ? "active" : ""} aria-pressed={tab === "wheels"} onClick={() => open("wheels")}>
+          Wheels and test log
+        </button>
+      </div>
+      {tab === "flight" ? <FlightLab /> : <WheelsTab />}
+    </>
+  );
+}
+
+function WheelsTab() {
   return (
     <CalcShell
       tool="shooterlab"

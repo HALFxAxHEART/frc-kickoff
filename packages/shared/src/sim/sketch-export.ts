@@ -9,7 +9,8 @@ export interface Layer {
   dashed?: boolean;
   shapes: Shape[];
   points: Pt[];
-  texts: { at: Pt; text: string }[];
+  /** height (inches) and angle (degrees) are only used by the DXF export */
+  texts: { at: Pt; text: string; height?: number; angle?: number }[];
 }
 
 export type SketchView = "side" | "top";
@@ -219,7 +220,8 @@ export function toDxf(layers: Layer[]): string {
       g(10, t.at.x);
       g(20, t.at.y);
       g(30, 0);
-      g(40, 1);
+      g(40, t.height ?? 1);
+      if (t.angle) g(50, t.angle);
       // DXF text is one line of plain ASCII
       g(1, t.text.replace(/[^\x20-\x7e]/g, "?"));
     }

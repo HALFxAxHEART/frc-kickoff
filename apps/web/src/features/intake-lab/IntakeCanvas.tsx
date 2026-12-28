@@ -24,6 +24,8 @@ interface IntakeCanvasProps {
   onDragStateChange: (dragging: boolean) => void;
   mode: "pickup" | "arm";
   arm: ArmView;
+  /** underside of the frame above the carpet */
+  frameHeightIn: number;
 }
 
 const SURFACE_COLORS: Record<string, string> = {
@@ -46,7 +48,7 @@ const round1 = (v: number) => Math.round(v * 10) / 10;
  * Side view of the intake in inches. SVG's y axis points down, so every y is drawn as -y.
  * Bars and the piece's start position can be dragged.
  */
-export function IntakeCanvas({ config, analysis, frames, frameIndex, focusBarId, onMoveBar, onMovePieceStart, onDragStateChange, mode, arm }: IntakeCanvasProps) {
+export function IntakeCanvas({ config, analysis, frames, frameIndex, focusBarId, onMoveBar, onMovePieceStart, onDragStateChange, mode, arm, frameHeightIn }: IntakeCanvasProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<DragTarget | null>(null);
   const rp = config.piece.diameterIn / 2;
@@ -210,7 +212,7 @@ export function IntakeCanvas({ config, analysis, frames, frameIndex, focusBarId,
 
       {/* inside the robot */}
       <rect x={view.minX} y={-view.maxY} width={-view.minX} height={view.maxY} className="il-robot" />
-      <text x={view.minX + 0.4} y={-0.5} className="il-small">
+      <text x={view.minX + 0.4} y={-view.maxY + 1.2} className="il-small">
         inside robot
       </text>
       <line x1={0} y1={-view.maxY} x2={0} y2={0} className="il-perimeter" />
@@ -232,6 +234,12 @@ export function IntakeCanvas({ config, analysis, frames, frameIndex, focusBarId,
       {/* carpet */}
       <rect x={view.minX} y={0} width={view.maxX - view.minX} height={1} fill="url(#il-hatch)" />
       <line x1={view.minX} y1={0} x2={view.maxX} y2={0} className="il-floor" />
+
+      {/* underside of the frame */}
+      <line x1={view.minX} y1={-frameHeightIn} x2={0} y2={-frameHeightIn} className="il-perimeter" />
+      <text x={view.minX + 0.4} y={-frameHeightIn - 0.3} className="il-small">
+        frame bottom {frameHeightIn} in
+      </text>
 
       {/* bumper */}
       <rect

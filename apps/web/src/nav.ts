@@ -57,7 +57,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Design",
     items: [
       { to: "/sketch", label: "Concept sketcher", emoji: "✏️", desc: "Rough out a robot to scale: elevator, arm, intake and shooter in side and top view, poses, rule lines, tipping, DXF for CAD." },
-      { to: "/intake-lab", label: "Intake Lab", emoji: "🌀", desc: "Build a roller intake in 2D: drag rollers, pick wheels, add game pieces and watch if the piece gets pulled in." },
+      { to: "/intake-lab", label: "Intake Lab", emoji: "🌀", desc: "Roller intake, slap-down intake, straightener and roller path in 2D, with dimensioned drawings you can print or open in CAD." },
       { to: "/robot-rules", label: "Robot rules check", emoji: "✅", desc: "Type your robot's size, weight and bumper numbers and see which limit, with its rule number, is passed or broken." },
       { to: "/prototypes", label: "Prototype log", emoji: "🧪", desc: "One card per prototype: the question, photos, test numbers, verdict and what was learned." },
       { to: "/design-review", label: "Design review", emoji: "🔍", desc: "Checklist per subsystem from the CAD standards, with a mentor sign-off before parts are released." },
@@ -80,7 +80,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/elevator", label: "Elevator calculator", emoji: "🛗", desc: "Time to full height, holding current, safety margin, belt tension, code starting values and the best ratio." },
       { to: "/arm", label: "Arm calculator", emoji: "🦾", desc: "Gravity torque through the swing, move time, holding current, tip speed and counterbalance." },
       { to: "/intake-calc", label: "Intake calculator", emoji: "🧲", desc: "Roller speed against robot speed, pull force, squeeze and deploy time." },
-      { to: "/shooter-lab", label: "Shooter lab", emoji: "🏹", desc: "Compression, exit speed, spin-up and recovery, plus a test log of real shots that finds your best window." },
+      { to: "/shooter-lab", label: "Shooting lab", emoji: "🏹", desc: "Fly balls, footballs and discs at a goal with spin, angle and power; work out wheel compression and speed; log real test shots." },
       { to: "/simulate", label: "All other calculators", emoji: "🧮", desc: "4-bar, slapdown, climber stages, drivetrain, shot trajectory, pneumatics, belts, battery, weight." },
     ],
   },

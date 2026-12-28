@@ -1,8 +1,11 @@
 import { z } from "zod";
 import {
+  barContact,
+  DEFAULT_FRAME_HEIGHT_IN,
   GAME_PIECE_PRESETS,
   ROLLER_SURFACES,
   type GamePieceSpec,
+  type ArmAnalysis,
   type IntakeArmDrive,
   type IntakeBar,
   type IntakeLabConfig,
@@ -10,7 +13,6 @@ import {
   type PieceOrientation,
   type RollerSurfaceSpec,
 } from "@frckickoff/shared";
-import type { PreviewPiece } from "../preview/access";
 
 /** Everything the Intake Lab remembers between visits (saved in this browser only). */
 export interface LabState {
@@ -27,6 +29,12 @@ export interface LabState {
   armDrive: IntakeArmDrive;
   /** how a tube-shaped piece lies on the carpet for the pickup test */
   orientation: PieceOrientation;
+  /** underside of the frame above the carpet. Bars and joints are STORED as drawn at the default height: see liftedLab. */
+  frameHeightIn: number;
+  /** false = the bumpers keep their own height when the frame is raised */
+  bumpersMove: boolean;
+  /** the built-in football has been offered to this save (so deleting it sticks) */
+  footballAdded: boolean;
 }
 
 const bar = (id: string, xIn: number, yIn: number, passes: IntakeBar["passes"]): IntakeBar => ({
@@ -74,8 +82,14 @@ export function defaultLabState(): LabState {
     linkage: defaultLinkage(),
     armDrive: defaultArmDrive(),
     orientation: "sideways",
+    frameHeightIn: DEFAULT_FRAME_HEIGHT_IN,
+    bumpersMove: false,
+    footballAdded: true,
   };
 }
+
+export const MIN_FRAME_HEIGHT_IN = 0.25;
+export const MAX_FRAME_HEIGHT_IN = 10;
 
 const surfaceId = z.enum([
   "poly-bare",
@@ -97,7 +111,7 @@ const labSchema = z.object({
         name: z.string(),
         diameterIn: z.number(),
         weightLb: z.number(),
-        shape: z.enum(["tube", "ball"]),
+        shape: z.enum(["tube", "ball", "ellipsoid"]),
         stiffnessNPerM: z.number(),
         carpetMu: z.number(),
         lengthIn: z.number().optional(),
@@ -160,6 +174,9 @@ const labSchema = z.object({
     .optional()
     .transform((v) => v ?? defaultArmDrive()),
   orientation: z.enum(["sideways", "end-on", "standing"]).optional().transform((v) => v ?? "sideways"),
+  frameHeightIn: z.number().min(MIN_FRAME_HEIGHT_IN).max(MAX_FRAME_HEIGHT_IN).optional().transform((v) => v ?? DEFAULT_FRAME_HEIGHT_IN),
+  bumpersMove: z.boolean().optional().transform((v) => v ?? false),
+  footballAdded: z.boolean().optional().transform((v) => v ?? false),
 });
 
 const STORAGE_KEY = "intake-lab-v1";
@@ -186,7 +203,11 @@ export function loadLabState(): LabState {
       const missing = ROLLER_SURFACES.filter((d) => !data.surfaces.some((s) => s.id === d.id)).map((d) => ({ ...d }));
       // coral saved before tubes had a length gets its real length back
       const pieces = data.pieces.map((p) => (p.id === "coral-2025" && p.lengthIn === undefined ? { ...p, lengthIn: 11.875 } : p));
-      return { ...data, pieces, surfaces: [...data.surfaces, ...missing] };
+      // saves from before the football was built in get it added once
+      const football = GAME_PIECE_PRESETS.find((p) => p.id === FOOTBALL_ID);
+      if (!data.footballAdded && football && !pieces.some((p) => p.id === FOOTBALL_ID)) pieces.push({ ...football });
+      const pieceId = data.pieceId === OLD_FOOTBALL_ID ? FOOTBALL_ID : data.pieceId;
+      return { ...data, pieces, pieceId, footballAdded: true, surfaces: [...data.surfaces, ...missing] };
     }
     console.warn("Intake Lab: saved setup didn't match the current format, starting fresh", parsed.error);
   } catch (err) {
@@ -199,31 +220,70 @@ export function saveLabState(state: LabState): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
-/** A saved lab may point at this id; while the preview is locked it simply falls back to the first piece. */
-export const PREVIEW_PIECE_ID = "preview-ball";
+const FOOTBALL_ID = "football";
+/** the id an earlier version used for the same ball */
+const OLD_FOOTBALL_ID = "preview-ball";
 
-/** The mentor preview ball as an Intake Lab piece. Built only from what the server sends after unlocking; never saved. */
-export function previewGamePiece(ball: PreviewPiece): GamePieceSpec {
+export function activePiece(state: LabState): GamePieceSpec {
+  return state.pieces.find((p) => p.id === state.pieceId) ?? state.pieces[0] ?? GAME_PIECE_PRESETS[0]!;
+}
+
+/** How far the robot is raised above the height the layout was drawn at. */
+export const liftIn = (state: Pick<LabState, "frameHeightIn">): number => state.frameHeightIn - DEFAULT_FRAME_HEIGHT_IN;
+
+const round4 = (v: number) => Math.round(v * 10000) / 10000;
+const raise = (p: { x: number; y: number }, by: number) => ({ x: p.x, y: round4(p.y + by) });
+
+/**
+ * The one place the frame height is applied: heights as they are on the real robot, for the simulator, the picture,
+ * the number boxes and dragging. Edits are written back with the lift taken off again.
+ */
+export function liftedLab(state: LabState): LabState {
+  const up = liftIn(state);
+  if (up === 0) return state;
+  const l = state.linkage;
   return {
-    id: PREVIEW_PIECE_ID,
-    name: ball.name,
-    diameterIn: ball.halfWidthIn * 2,
-    lengthIn: ball.halfLengthIn * 2,
-    weightLb: ball.weightLb,
-    shape: "ellipsoid",
-    stiffnessNPerM: ball.stiffnessNPerM,
-    carpetMu: ball.carpetMu,
+    ...state,
+    bars: state.bars.map((b) => ({ ...b, yIn: round4(b.yIn + up) })),
+    linkage: { ...l, a: raise(l.a, up), b: raise(l.b, up), c: raise(l.c, up), d: raise(l.d, up) },
+    bumper: state.bumpersMove ? { ...state.bumper, bottomIn: round4(state.bumper.bottomIn + up), topIn: round4(state.bumper.topIn + up) } : state.bumper,
   };
 }
 
-/** `extra` = pieces offered on top of the saved ones (the mentor preview). */
-export function activePiece(state: LabState, extra: GamePieceSpec[] = []): GamePieceSpec {
-  return [...state.pieces, ...extra].find((p) => p.id === state.pieceId) ?? state.pieces[0] ?? GAME_PIECE_PRESETS[0]!;
+/** A change made in true heights, turned back into what is stored. */
+export function storedBar(state: LabState, patch: Partial<IntakeBar>): Partial<IntakeBar> {
+  return patch.yIn === undefined ? patch : { ...patch, yIn: round4(patch.yIn - liftIn(state)) };
 }
 
-export function toConfig(state: LabState, extra: GamePieceSpec[] = []): IntakeLabConfig {
+export function storedLinkage(state: LabState, patch: Partial<IntakeLinkage>): Partial<IntakeLinkage> {
+  const out = { ...patch };
+  for (const key of ["a", "b", "c", "d"] as const) {
+    const p = patch[key];
+    if (p) out[key] = raise(p, -liftIn(state));
+  }
+  return out;
+}
+
+export function storedBumper(state: LabState, shown: LabState["bumper"]): LabState["bumper"] {
+  const up = state.bumpersMove ? liftIn(state) : 0;
+  return { depthIn: shown.depthIn, bottomIn: round4(shown.bottomIn - up), topIn: round4(shown.topIn - up) };
+}
+
+/** Highest point of the rollers, arm joints and bumper above the carpet, with the intake down and folded up. Plates are not modelled. */
+export function intakeHeights(view: LabState, arm: ArmAnalysis): { downIn: number; foldedIn: number | null } {
+  const top = (b: IntakeBar, y: number) => y + barContact(b, view.surfaces).radiusIn;
+  const base = [view.bumper.topIn, view.frameHeightIn];
+  const downIn = Math.max(...base, ...view.bars.map((b) => top(b, b.yIn)), view.linkage.c.y, view.linkage.d.y, view.linkage.a.y, view.linkage.b.y);
+  const stowed = arm.feasible ? arm.samples[0]?.pose : undefined;
+  if (!stowed?.feasible) return { downIn, foldedIn: null };
+  const moved = view.bars.map((b) => top(b, stowed.bars.find((m) => m.id === b.id)?.y ?? b.yIn));
+  return { downIn, foldedIn: Math.max(...base, ...moved, stowed.c.y, stowed.d.y, view.linkage.a.y, view.linkage.b.y) };
+}
+
+/** Pass the lifted state (see liftedLab). */
+export function toConfig(state: LabState): IntakeLabConfig {
   return {
-    piece: activePiece(state, extra),
+    piece: activePiece(state),
     pieceStartXIn: state.pieceStartXIn,
     bars: state.bars,
     driveSpeedFtPerSec: state.driveSpeedFtPerSec,

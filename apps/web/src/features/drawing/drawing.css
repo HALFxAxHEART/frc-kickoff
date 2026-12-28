@@ -1,0 +1,12 @@
+.drawing-export { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin: 10px 0 0; }
+.drawing-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.drawing-row select { width: auto; max-width: 100%; }
+.drawing-check { display: flex; gap: 6px; align-items: center; margin: 0; }
+.drawing-check input { width: auto; }
+.drawing-export p { margin: 0; flex-basis: 100%; }
+.drawing-export p:empty { display: none; }
+.frame-height { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+.frame-height label { display: flex; gap: 8px; align-items: center; margin: 0; }
+.frame-height-num input { width: 5.5em; }
+.frame-height-check input { width: auto; }
+.frame-height p { margin: 0; flex-basis: 100%; }

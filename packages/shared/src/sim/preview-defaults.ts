@@ -1,12 +1,22 @@
-/** Starting layouts for the two preview labs, taken from the concept robot's CAD (inches). */
+/** Starting layouts for the slap-down and straightener labs, from a concept CAD layout (inches). */
 import type { EllipsoidBall } from "./ball";
 import type { SlapdownConfig } from "./slapdown-intake";
 import type { StraightenerConfig, WheelPair } from "./straightener";
 
 /**
  * The CAD layout: F/T/M are the front, top and middle rollers, P the roller on the pivot, K the kicker bar.
- * The ball itself is not stored here; it comes from the server once the preview is unlocked.
  */
+/** The built-in long practice piece. Stiffness, grip and carpet friction are estimates. */
+export const FOOTBALL: EllipsoidBall & { name: string } = {
+  name: "Football (practice piece)",
+  halfLengthIn: 11.42 / 2,
+  halfWidthIn: 7.52 / 2,
+  weightLb: 1,
+  stiffnessNPerM: 20000,
+  gripMu: 0.9,
+  carpetMu: 0.7,
+};
+
 export function defaultSlapdown(ball: EllipsoidBall): SlapdownConfig {
   const roller = (id: string, label: string, x: number, y: number, r: number, spin: "under" | "over", ratio = 1) => ({
     id,

@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { defaultStraightener, type EllipsoidBall, type StraightenerConfig, type WheelPair } from "@frckickoff/shared";
+import { defaultStraightener, type StraightenerConfig, type WheelPair } from "@frckickoff/shared";
+import { ballSchema, FOOTBALL_SIZE, labBall } from "./labBall";
 import { NO_TUNE, surfaceSchema, tunedBall, tuneSchema } from "./slapState";
 
 const num = (min: number, max: number) => z.number().min(min).max(max);
@@ -24,11 +25,12 @@ export const straightSchema = z.object({
   entryAngleDeg: num(0, 180),
   entryOffsetIn: num(-6, 6),
   tune: tuneSchema,
+  ball: ballSchema.default(FOOTBALL_SIZE),
 });
 export type StraightState = z.infer<typeof straightSchema>;
 
-export function defaultStraightState(ball: EllipsoidBall): StraightState {
-  const d = defaultStraightener(ball);
+export function defaultStraightState(): StraightState {
+  const d = defaultStraightener(labBall(FOOTBALL_SIZE));
   return {
     pairs: d.pairs,
     wheelDiaIn: d.wheelDiaIn,
@@ -47,12 +49,13 @@ export function defaultStraightState(ball: EllipsoidBall): StraightState {
     entryAngleDeg: 30,
     entryOffsetIn: 1,
     tune: NO_TUNE,
+    ball: FOOTBALL_SIZE,
   };
 }
 
-export function straightConfig(state: StraightState, ball: EllipsoidBall): StraightenerConfig {
-  const { mirrored: _mirrored, entryAngleDeg: _angle, entryOffsetIn: _offset, tune, ...rest } = state;
-  return { ...rest, ball: tunedBall(ball, tune) };
+export function straightConfig(state: StraightState): StraightenerConfig {
+  const { mirrored: _mirrored, entryAngleDeg: _angle, entryOffsetIn: _offset, tune, ball, ...rest } = state;
+  return { ...rest, ball: tunedBall(labBall(ball), tune) };
 }
 
 const round2 = (v: number) => Math.round(v * 100) / 100;

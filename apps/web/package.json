@@ -16,6 +16,7 @@
     "@tanstack/react-query": "5.101.4",
     "@trpc/client": "11.18.0",
     "@trpc/tanstack-react-query": "11.18.0",
+    "pdf-lib": "1.17.1",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "react-router-dom": "7.1.5",

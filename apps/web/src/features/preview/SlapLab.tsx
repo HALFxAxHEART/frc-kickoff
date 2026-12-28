@@ -5,24 +5,28 @@ import {
   simulateDeploy,
   simulateSlapdown,
   slapdownGeometry,
+  rotateAbout,
   type BallLie,
   type Clearance,
   type SlapArm,
   type SlapRoller,
 } from "@frckickoff/shared";
-import { Num } from "../features/intake-lab/Num";
-import { N_TO_LBF } from "../features/intake-lab/labState";
-import type { PreviewPiece } from "../features/preview/access";
-import { PreviewGate } from "../features/preview/PreviewGate";
-import { PlayBar, Tile } from "../features/preview/PlayBar";
-import { useLabState, usePlayback } from "../features/preview/labHooks";
-import { SlapCanvas } from "../features/preview/SlapCanvas";
-import { TuneFields } from "../features/preview/TuneFields";
-import { defaultSlapState, slapConfig, slapSchema, surfaceSchema } from "../features/preview/slapState";
-import { useSweep } from "../features/preview/useSweep";
-import { SetupScope, useSetupScope } from "../features/sim/setup/SetupScope";
-import { SetupBar } from "../features/sim/setup/SetupBar";
-import "../features/sim/setup/setup.css";
+import { Num } from "../intake-lab/Num";
+import { N_TO_LBF } from "../intake-lab/labState";
+import { PlayBar, Tile } from "./PlayBar";
+import { useLabState, usePlayback } from "./labHooks";
+import { SlapCanvas } from "./SlapCanvas";
+import { BallFields } from "./BallFields";
+import { isRound } from "./labBall";
+import { defaultSlapState, slapConfig, slapSchema, storedArm, storedBumper, storedRoller, surfaceSchema, type SlapState } from "./slapState";
+import { FrameHeight } from "../intake-lab/FrameHeight";
+import { DrawingExport } from "../drawing/DrawingExport";
+import { slapDrawing } from "../drawing/specs";
+import { useSweep } from "./useSweep";
+import { SetupScope, useSetupScope } from "../sim/setup/SetupScope";
+import { SetupBar } from "../sim/setup/SetupBar";
+import "../sim/setup/setup.css";
+import "./preview.css";
 
 const SPEEDS = [1, 3, 5, 7, 9, 12];
 const LIES: BallLie[] = ["side", "nose"];
@@ -30,35 +34,32 @@ const LIE_NAME: Record<BallLie, string> = { side: "Side-on", nose: "Nose-first" 
 const RESULT = { got: "Got it", stuck: "Stuck", pushed: "Pushed away" } as const;
 const isResult = (v: string): v is keyof typeof RESULT => v in RESULT;
 
-export function PreviewIntakePage() {
+export function SlapLab() {
   return (
-    <PreviewGate>
-      {(piece) => (
-        <SetupScope tool="previewintake" urlSync={false}>
-          <Lab piece={piece} />
-        </SetupScope>
-      )}
-    </PreviewGate>
+    <SetupScope tool="slapdownlab" urlSync={false}>
+      <Lab />
+    </SetupScope>
   );
 }
 
 const gapText = (c: Clearance) => (c.gapIn < 0 ? `Hits by ${(-c.gapIn).toFixed(2)} in` : `${c.gapIn.toFixed(2)} in`);
 
-function Lab({ piece }: { piece: PreviewPiece }) {
+function Lab() {
   const { replace } = useSetupScope();
-  const [state, setState] = useLabState(slapSchema, () => defaultSlapState(piece));
+  const [state, setState] = useLabState(slapSchema, defaultSlapState);
   const [mode, setMode] = useState<"pickup" | "deploy">("pickup");
   const [dragging, setDragging] = useState(false);
 
   // a string key, so a re-render with the same settings does not re-run the simulator
-  const key = JSON.stringify(slapConfig(state, piece));
-  const config = useMemo(() => slapConfig(state, piece), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const key = JSON.stringify(slapConfig(state));
+  const config = useMemo(() => slapConfig(state), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const slow = useDeferredValue(config);
   const lie = useDeferredValue(state.lie);
   const sim = useMemo(() => simulateSlapdown(slow, lie), [slow, lie]);
   const deploy = useMemo(() => simulateDeploy(slow), [slow]);
   const geometry = useMemo(() => slapdownGeometry(slow), [slow]);
-  const sweep = useSweep(() => ({ kind: "slap", cfg: { ...config, driveFtPerSec: 0 }, speeds: SPEEDS, lies: LIES }));
+  // a round ball lies the same both ways, so one row is enough
+  const sweep = useSweep(() => ({ kind: "slap", cfg: { ...config, driveFtPerSec: 0 }, speeds: SPEEDS, lies: isRound(state.ball) ? (["side"] as BallLie[]) : LIES }));
 
   const times = mode === "pickup" ? sim.frames : deploy.frames;
   const play = usePlayback(mode === "pickup" ? sim : deploy, times.length, dragging);
@@ -73,18 +74,23 @@ function Lab({ piece }: { piece: PreviewPiece }) {
         }
       : { text: deploy.reached ? `Deploys in ${deploy.timeS.toFixed(2)} s` : "The motor cannot bring the arm down", good: deploy.reached };
 
-  const setArm = (patch: Partial<SlapArm>) => setState((s) => ({ ...s, arm: { ...s.arm, ...patch } }));
-  const setRoller = (id: string, patch: Partial<SlapRoller>) => setState((s) => ({ ...s, rollers: s.rollers.map((r) => (r.id === id ? { ...r, ...patch } : r)) }));
+  const setArm = (patch: Partial<SlapArm>) => setState((s) => ({ ...s, arm: { ...s.arm, ...storedArm(s, patch) } }));
+  const setRoller = (id: string, patch: Partial<SlapRoller>) => setState((s) => ({ ...s, rollers: s.rollers.map((r) => (r.id === id ? { ...r, ...storedRoller(s, patch) } : r)) }));
+  const setBumper = (patch: Partial<SlapState["bumper"]>) => setState((s) => ({ ...s, bumper: storedBumper(s, { ...slapConfig(s).bumper, ...patch }) }));
+  const round = isRound(state.ball);
+  const heights = {
+    downIn: Math.max(config.bumper.topIn, config.frame?.y1 ?? 0, ...config.rollers.map((r) => rotateAbout(config.arm.pivot, r, config.arm.deployDeg).y + r.r)),
+    foldedIn: Math.max(config.bumper.topIn, config.frame?.y1 ?? 0, geometry.stowedTopIn),
+  };
   const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
   return (
-    <div className="intake-lab">
-      <h1>Intake preview</h1>
+    <div className="preview-page">
       <p className="lede">
-        A one-pivot slap-down intake and the {piece.name.toLowerCase()}, seen from the side. Drag the pivot or any roller. The starting layout is from the
-        concept CAD. This is a 2D estimate, not a prototype result.
+        A one-pivot slap-down intake and a ball, seen from the side. Drag the pivot or any roller. The starting layout is from a concept CAD. This is a 2D
+        estimate, not a prototype result.
       </p>
-      <SetupBar tool="previewintake" />
+      <SetupBar tool="slapdownlab" />
 
       <div className="card il-stage">
         <div className="row-between il-toolbar">
@@ -95,13 +101,13 @@ function Lab({ piece }: { piece: PreviewPiece }) {
             <button className={mode === "deploy" ? "active" : ""} onClick={() => setMode("deploy")}>
               Deploy
             </button>
-            {mode === "pickup" && (
+            {mode === "pickup" && !round && (
               <select aria-label="How the ball lies" value={state.lie} onChange={(e) => setState((s) => ({ ...s, lie: e.target.value === "nose" ? "nose" : "side" }))}>
                 <option value="side">Ball side-on</option>
                 <option value="nose">Ball nose-first</option>
               </select>
             )}
-            <button onClick={() => replace({})}>Reset to CAD layout</button>
+            <button onClick={() => replace({})}>Reset to the starting layout</button>
           </div>
           <span className={"badge " + (badge.good ? "good" : "bad")} role="status">
             {badge.text}
@@ -109,7 +115,7 @@ function Lab({ piece }: { piece: PreviewPiece }) {
         </div>
         <SlapCanvas
           cfg={config}
-          lie={state.lie}
+          lie={round ? "side" : state.lie}
           armDeg={armDeg}
           ball={mode === "pickup" && frame ? frame : null}
           contacts={frame?.contacts ?? []}
@@ -175,6 +181,15 @@ function Lab({ piece }: { piece: PreviewPiece }) {
           Drag the square pivot or a roller. Dashed arcs are the path to folded up. Red lines are forces on the ball. Clearances check the rollers only, not
           the side plates.
         </p>
+        <FrameHeight
+          heightIn={state.frameHeightIn}
+          bumpersMove={state.bumpersMove}
+          onHeight={(frameHeightIn) => setState((s) => ({ ...s, frameHeightIn }))}
+          onBumpersMove={(bumpersMove) => setState((s) => ({ ...s, bumpersMove }))}
+          downIn={heights.downIn}
+          foldedIn={heights.foldedIn}
+        />
+        <DrawingExport spec={() => slapDrawing(config)} />
       </div>
 
       <div className="card">
@@ -184,7 +199,7 @@ function Lab({ piece }: { piece: PreviewPiece }) {
             {sweep.running ? `Running ${sweep.cells.length} of ${sweep.total}…` : "Run sweep"}
           </button>
         </div>
-        <p className="muted">Every drive speed with the ball lying each way, using the layout above.</p>
+        <p className="muted">{round ? "Every drive speed" : "Every drive speed with the ball lying each way"}, using the layout above.</p>
         {sweep.job && (
           <div className="il-table-wrap">
             <table className="pv-grid">
@@ -197,9 +212,9 @@ function Lab({ piece }: { piece: PreviewPiece }) {
                 </tr>
               </thead>
               <tbody>
-                {LIES.map((l, row) => (
+                {(sweep.job.kind === "slap" ? sweep.job.lies : []).map((l, row) => (
                   <tr key={l}>
-                    <th>{LIE_NAME[l]}</th>
+                    <th>{sweep.job?.kind === "slap" && sweep.job.lies.length === 1 ? "Round ball" : LIE_NAME[l]}</th>
                     {SPEEDS.map((v, col) => {
                       const cell = sweep.cells[row * SPEEDS.length + col];
                       const good = cell?.outcome === "got";
@@ -278,19 +293,19 @@ function Lab({ piece }: { piece: PreviewPiece }) {
           </div>
           <div className="field">
             <label>Bumper depth (in)</label>
-            <Num value={state.bumper.depthIn} min={0.5} step={0.25} onChange={(v) => setState((s) => ({ ...s, bumper: { ...s.bumper, depthIn: clamp(v, 0.5, 8) } }))} />
+            <Num value={config.bumper.depthIn} min={0.5} step={0.25} onChange={(v) => setBumper({ depthIn: clamp(v, 0.5, 8) })} />
           </div>
           <div className="field">
             <label>Bumper bottom (in)</label>
-            <Num value={state.bumper.bottomIn} min={0} step={0.25} onChange={(v) => setState((s) => ({ ...s, bumper: { ...s.bumper, bottomIn: clamp(v, 0, 8) } }))} />
+            <Num value={config.bumper.bottomIn} min={0} step={0.25} onChange={(v) => setBumper({ bottomIn: clamp(v, 0, 15) })} />
           </div>
           <div className="field">
             <label>Bumper top (in)</label>
-            <Num value={state.bumper.topIn} min={1} step={0.25} onChange={(v) => setState((s) => ({ ...s, bumper: { ...s.bumper, topIn: clamp(v, 1, 12) } }))} />
+            <Num value={config.bumper.topIn} min={1} step={0.25} onChange={(v) => setBumper({ topIn: clamp(v, 1, 20) })} />
           </div>
         </div>
         <h3>Ball</h3>
-        <TuneFields ball={piece} tune={state.tune} onChange={(tune) => setState((s) => ({ ...s, tune }))} />
+        <BallFields size={state.ball} tune={state.tune} onChange={(ball, tune) => setState((s) => ({ ...s, ball, tune }))} />
         <h3>Rollers</h3>
         <div className="il-table-wrap">
           <table className="il-table">
@@ -305,7 +320,7 @@ function Lab({ piece }: { piece: PreviewPiece }) {
               </tr>
             </thead>
             <tbody>
-              {state.rollers.map((r) => (
+              {config.rollers.map((r) => (
                 <tr key={r.id}>
                   <td>
                     <b>{r.id}</b> {r.label}

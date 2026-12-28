@@ -1,5 +1,5 @@
 import { Suspense, lazy, type ComponentType } from "react";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { RouteErrorBoundary } from "./shell/RouteErrorBoundary";
 import { SiteHeader } from "./shell/SiteHeader";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -32,12 +32,18 @@ const ElevatorCalcPage = lazyPage(() => import("./pages/ElevatorCalcPage"), "Ele
 const ArmCalcPage = lazyPage(() => import("./pages/ArmCalcPage"), "ArmCalcPage");
 const IntakeCalcPage = lazyPage(() => import("./pages/IntakeCalcPage"), "IntakeCalcPage");
 const ShooterLabPage = lazyPage(() => import("./pages/ShooterLabPage"), "ShooterLabPage");
-const PreviewIntakePage = lazyPage(() => import("./pages/PreviewIntakePage"), "PreviewIntakePage");
-const PreviewStraightenerPage = lazyPage(() => import("./pages/PreviewStraightenerPage"), "PreviewStraightenerPage");
 const SketchPage = lazyPage(() => import("./pages/SketchPage"), "SketchPage");
 const CncPage = lazyPage(() => import("./pages/CncPage"), "CncPage");
 const CncLightenPage = lazyPage(() => import("./pages/CncLightenPage"), "CncLightenPage");
 const CncTubePage = lazyPage(() => import("./pages/CncTubePage"), "CncTubePage");
+
+/** Old links to the two labs that used to be their own pages. Keeps the rest of the address. */
+function ToIntakeTab({ tab }: { tab: "slapdown" | "straightener" }) {
+  const { search, hash } = useLocation();
+  const params = new URLSearchParams(search);
+  params.set("tab", tab);
+  return <Navigate to={{ pathname: "/intake-lab", search: `?${params.toString()}`, hash }} replace />;
+}
 
 export function App() {
   return (
@@ -60,8 +66,8 @@ export function App() {
           <Route path="/intake-calc" element={<IntakeCalcPage />} />
           <Route path="/shooter-lab" element={<ShooterLabPage />} />
           <Route path="/sketch" element={<SketchPage />} />
-          <Route path="/preview/intake" element={<PreviewIntakePage />} />
-          <Route path="/preview/straightener" element={<PreviewStraightenerPage />} />
+          <Route path="/preview/intake" element={<ToIntakeTab tab="slapdown" />} />
+          <Route path="/preview/straightener" element={<ToIntakeTab tab="straightener" />} />
           <Route path="/design-matrix" element={<DesignMatrixPage />} />
           <Route path="/mechanisms" element={<MechanismLibraryPage />} />
           <Route path="/concepts" element={<ConceptsPage />} />

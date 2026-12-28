@@ -26,3 +26,6 @@ export * from "./ball";
 export * from "./slapdown-intake";
 export * from "./straightener";
 export * from "./preview-defaults";
+export * from "./roller-path-layout";
+export * from "./drawing";
+export * from "./flight3d-tools";

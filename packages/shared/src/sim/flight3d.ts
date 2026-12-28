@@ -1,0 +1,684 @@
+/**
+ * 3D flight of a thrown or launched piece: gravity, drag and lift, stepped with fixed-step RK4.
+ *
+ * Frame: x forward (from the release point toward the goal wall), y left, z up from the carpet.
+ * Inputs are in team units (in, lb, ft/s, RPM); the physics runs in SI and results come back in inches.
+ *
+ * What is left out: spin slowing down in the air, the slow sideways drift of a spinning disc or spiral,
+ * wind, bouncing, and the inside walls of a goal.
+ */
+
+const IN = 0.0254;
+const LB = 0.453592;
+const FT = 0.3048;
+const G = 9.81;
+const RAD = Math.PI / 180;
+
+export type Vec3 = [number, number, number];
+
+const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mul = (a: Vec3, k: number): Vec3 => [a[0] * k, a[1] * k, a[2] * k];
+const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const len = (a: Vec3): number => Math.sqrt(dot(a, a));
+const unit = (a: Vec3): Vec3 => {
+  const l = len(a);
+  return l > 1e-12 ? mul(a, 1 / l) : [0, 0, 0];
+};
+/** Rotates v about the unit axis k by `rad` (Rodrigues). */
+const rotate = (v: Vec3, k: Vec3, rad: number): Vec3 => {
+  const c = Math.cos(rad);
+  return add(add(mul(v, c), mul(cross(k, v), Math.sin(rad))), mul(k, dot(k, v) * (1 - c)));
+};
+
+// ---------------------------------------------------------------- coefficients
+
+export type FlightCoefKind = "measured" | "estimate";
+
+export interface FlightCoef {
+  value: number;
+  label: string;
+  source: string;
+  kind: FlightCoefKind;
+}
+
+const coef = (value: number, label: string, kind: FlightCoefKind, source: string): FlightCoef => ({ value, label, kind, source });
+
+const KB = "Team knowledge base, shooter chapter sections 2.3 and 2.4";
+const ALAM = "Alam et al., A study of aerodynamic drag of American footballs, ICME 2011 (RMIT wind tunnel, frontal circle area)";
+const HUMMEL =
+  "Hummel (UC Davis thesis, 2003) flying disc fit, as copied in github.com/loopvoid/Frisbee (thesis itself not read). Angle in radians; zero-drag angle in degrees";
+
+export const FLIGHT_COEFS = {
+  airDensity: coef(1.2, "Air density (kg/m³)", "measured", "Room air at about 20 °C near sea level"),
+  ballCd: coef(0.47, "Ball: drag", "estimate", `${KB}: value for a smooth sphere, fuzz and dimples differ`),
+  ballClLow: coef(0.2, "Ball: lift at spin ratio 0.2", "estimate", `${KB} (lift 0.2 to 0.4 for spin ratio 0.2 to 1)`),
+  ballClHigh: coef(0.4, "Ball: lift at spin ratio 1 and above", "estimate", KB),
+  footCdNose: coef(0.19, "Football: drag nose first", "measured", `${ALAM}: 0.19 to 0.20 on American footballs. Watts and Moore 2003 measured 0.05 to 0.06 on a smooth foam ball`),
+  footCdSide: coef(0.76, "Football: drag side on", "measured", `${ALAM}: 0.75 to 0.78`),
+  footLift: coef(0.57, "Football: lift factor at an angle", "estimate", "Side-on drag minus nose-on drag, times sin² cos of the nose angle. Not measured"),
+  footMoment: coef(0.33, "Football: tipping moment slope", "estimate", "Moment 0.165 sin(2 × angle), Dzielski, ASME Open J. Engineering 2022, taken from a search summary (paper not read); length used as reference"),
+  footMagnusEnd: coef(0.5, "Football: end over end lift, share of a ball's", "estimate", "Our guess"),
+  footTumbleRps: coef(2, "Football: tumble rate when spin is too low (rev/s)", "estimate", "Our guess"),
+  discCl0: coef(0.1, "Disc: lift at zero angle", "measured", HUMMEL),
+  discClA: coef(1.4, "Disc: lift per radian of angle", "measured", HUMMEL),
+  discCd0: coef(0.08, "Disc: lowest drag", "measured", HUMMEL),
+  discCdA: coef(2.72, "Disc: drag growth with angle²", "measured", HUMMEL),
+  discAlpha0: coef(-4, "Disc: angle of lowest drag (degrees)", "measured", HUMMEL),
+  discCdMax: coef(1.15, "Disc: most drag, flat to the air", "estimate", "A flat plate; our cap past the measured range"),
+  discWobble: coef(0.25, "Disc: wobbles below this spin ratio", "estimate", "Our guess (spin ratio = rim speed ÷ flight speed)"),
+  discTumble: coef(0.1, "Disc: tumbles below this spin ratio", "estimate", "Our guess"),
+  ringLift: coef(0.8, "Ring: lift, share of the disc's", "estimate", "Our guess. The ring has a hole and is soft; no wind tunnel data used. Area is the foam only, not the hole"),
+  ringCd0: coef(0.12, "Ring: lowest drag", "estimate", "Our guess: thicker than a disc"),
+} satisfies Record<string, FlightCoef>;
+
+export type FlightCoefKey = keyof typeof FLIGHT_COEFS;
+export type FlightCoefValues = Record<FlightCoefKey, number>;
+
+export function flightCoefs(changes: Partial<Record<string, number>> = {}): FlightCoefValues {
+  const out = {} as FlightCoefValues;
+  for (const key of Object.keys(FLIGHT_COEFS) as FlightCoefKey[]) out[key] = changes[key] ?? FLIGHT_COEFS[key].value;
+  return out;
+}
+
+// ---------------------------------------------------------------- pieces
+
+export type FlightShape = "ball" | "football" | "disc" | "ring";
+
+export interface FlightPiece {
+  shape: FlightShape;
+  /** Across: ball diameter, football width, disc or ring outer diameter. */
+  diaIn: number;
+  /** Football only: tip to tip. */
+  lengthIn: number;
+  /** Disc and ring only: thickness. */
+  thickIn: number;
+  /** Ring only: hole diameter. */
+  holeIn: number;
+  massLb: number;
+}
+
+export interface FlightPiecePreset extends FlightPiece {
+  id: string;
+  label: string;
+  note: string;
+}
+
+const piece = (id: string, label: string, shape: FlightShape, diaIn: number, massLb: number, note: string, extra: Partial<FlightPiece> = {}): FlightPiecePreset => ({
+  id,
+  label,
+  shape,
+  diaIn,
+  massLb,
+  note,
+  lengthIn: diaIn,
+  thickIn: 1,
+  holeIn: 0,
+  ...extra,
+});
+
+export const FLIGHT_PIECES: FlightPiecePreset[] = [
+  piece("powercell", "2020 power cell (7 in ball)", "ball", 7, 0.31, "Size from the 2020 manual; weight about 5 oz (unverified)."),
+  piece("cargo", "2022 cargo (9.5 in ball)", "ball", 9.5, 0.59, "2022 manual: 9.5 in, 9.5 oz."),
+  piece("fuel", "2026 fuel (5.91 in ball)", "ball", 5.91, 0.47, "2026 manual 5.10.1."),
+  piece("basket", "Basketball size (9.4 in)", "ball", 9.4, 1.37, "A real size 7 basketball, from memory. Foam ones are much lighter."),
+  piece("football", "Football (practice ball)", "football", 7.52, 1, "11.42 x 7.52 in, 1 lb.", { lengthIn: 11.42 }),
+  piece("amfootball", "American football", "football", 6.64, 0.9, "280 mm long, 530 mm around, 410 g (Alam et al. 2011).", { lengthIn: 11 }),
+  piece("disc", "Flying disc (2013, 11 in)", "disc", 11, 0.4, "About 180 g (unverified).", { thickIn: 1.25 }),
+  piece("ring", "Foam ring (2024, 14 in)", "ring", 14, 0.52, "14 in outside, 10 in hole, 2 in thick. Weight about 8.3 oz (unverified).", { thickIn: 2, holeIn: 10 }),
+];
+
+// ---------------------------------------------------------------- goals
+
+export type FlightGoalShape = "hexagon" | "rect" | "circle" | "top";
+
+export interface FlightGoal {
+  /** hexagon (flat top and bottom), rect, circle: an opening in a wall. top: a round opening facing up. */
+  shape: FlightGoalShape;
+  /** Hexagon: height across the flats. Rect and circle: width. Top: diameter. */
+  widthIn: number;
+  /** Rect only. */
+  heightIn: number;
+  /** Centre height above carpet (top: height of the rim). */
+  centreIn: number;
+  inner: { diaIn: number; depthIn: number; centreIn: number } | null;
+}
+
+export interface FlightGoalPreset {
+  id: string;
+  label: string;
+  goal: FlightGoal;
+  innerPoints: number;
+  outerPoints: number;
+  note: string;
+}
+
+export const FLIGHT_GOALS: FlightGoalPreset[] = [
+  {
+    id: "2020",
+    label: "2020 style: outer goal with an inner goal",
+    goal: { shape: "hexagon", widthIn: 30, heightIn: 30, centreIn: 98.25, inner: { diaIn: 13, depthIn: 29.25, centreIn: 98.25 } },
+    innerPoints: 3,
+    outerPoints: 2,
+    note: "Checked against the 2020 manual (section 3 sizes, section 4 teleop points).",
+  },
+  {
+    id: "2022",
+    label: "2022 style: round opening on top",
+    goal: { shape: "top", widthIn: 48, heightIn: 48, centreIn: 104, inner: null },
+    innerPoints: 0,
+    outerPoints: 2,
+    note: "48 in across at 104 in, from the 2022 manual. Points from memory. Distance is to the middle of the opening.",
+  },
+  {
+    id: "window",
+    label: "Rectangle window",
+    goal: { shape: "rect", widthIn: 36, heightIn: 20, centreIn: 80, inner: null },
+    innerPoints: 0,
+    outerPoints: 2,
+    note: "Made-up practice window. Type your own numbers.",
+  },
+];
+
+// ---------------------------------------------------------------- input and output
+
+export type FootballThrow = "spiral" | "endover" | "sideways";
+
+export interface FlightLaunch {
+  speedFps: number;
+  angleDeg: number;
+  /** Left of straight at the goal centre is positive. */
+  aimDeg: number;
+  releaseIn: number;
+  /** Ball (and end-over-end or sideways football): positive = backspin. */
+  backRpm: number;
+  /** Ball only: positive = curves left. */
+  sideRpm: number;
+  /** Spin about the piece's own axis: spiral football, disc, ring. */
+  axisRpm: number;
+  footballThrow: FootballThrow;
+  /** Football and disc: nose (or front edge) raised above the launch direction. */
+  noseDeg: number;
+  /** Disc and ring: left edge raised. */
+  rollDeg: number;
+  /** Robot speed at release, toward the goal wall and to the left. */
+  robotFwdFps: number;
+  robotLeftFps: number;
+}
+
+export interface FlightPlace {
+  /** Release point to the goal wall (top goal: to the centre of the opening). */
+  distanceIn: number;
+  /** How far the robot stands left of the goal centre line. */
+  offsetIn: number;
+}
+
+export interface FlightInput {
+  piece: FlightPiece;
+  launch: FlightLaunch;
+  goal: FlightGoal;
+  place: FlightPlace;
+  coefs: FlightCoefValues;
+}
+
+export type FlightResultKind = "inner" | "outer" | "rim" | "short" | "long" | "wide";
+
+export type FlightAttitude = "none" | "steady" | "wobbles" | "tumbles" | "turning";
+
+export interface FlightFrame {
+  t: number;
+  /** Position, in. */
+  p: Vec3;
+  /** Football: long axis. Disc and ring: the axis it spins about. */
+  axis: Vec3;
+}
+
+export interface FlightHit {
+  /** Left of the goal centre and above it, in. Top goal: `up` is past the centre (long side). */
+  left: number;
+  up: number;
+}
+
+export interface FlightResult {
+  result: FlightResultKind;
+  frames: FlightFrame[];
+  /** Where the piece crossed the goal opening. Null if it never got there. */
+  hit: FlightHit | null;
+  innerHit: FlightHit | null;
+  apexIn: number;
+  /** At the goal (or at the end): degrees below level, time, speed. */
+  arrivalDeg: number;
+  timeS: number;
+  arrivalFps: number;
+  attitude: FlightAttitude;
+  /** Spiral only: gyroscopic stability number at release (over 1 = stable). */
+  stability: number | null;
+  /** Spiral only: angle between nose and path at the goal, degrees. */
+  noseOffDeg: number | null;
+}
+
+export interface FlightOptions {
+  dt?: number;
+  /** Keep frames for drawing (default true). */
+  frames?: boolean;
+  drag?: boolean;
+}
+
+// ---------------------------------------------------------------- launch setup
+
+function launchSetup(input: FlightInput) {
+  const { launch, place, piece: pc } = input;
+  const yaw = Math.atan2(-place.offsetIn, place.distanceIn) + launch.aimDeg * RAD;
+  const th = launch.angleDeg * RAD;
+  const dir: Vec3 = [Math.cos(th) * Math.cos(yaw), Math.cos(th) * Math.sin(yaw), Math.sin(th)];
+  const left: Vec3 = [-Math.sin(yaw), Math.cos(yaw), 0];
+  const up = cross(dir, left);
+  const v0: Vec3 = add(mul(dir, launch.speedFps * FT), [launch.robotFwdFps * FT, launch.robotLeftFps * FT, 0]);
+  const p0: Vec3 = [0, 0, launch.releaseIn * IN];
+  const radS = (rpm: number) => (rpm * 2 * Math.PI) / 60;
+  const back = mul(left, -radS(launch.backRpm));
+  const nose = launch.noseDeg * RAD;
+  let axis: Vec3 = [0, 0, 1];
+  if (pc.shape === "football") axis = launch.footballThrow === "sideways" ? left : unit(add(mul(dir, Math.cos(nose)), mul(up, Math.sin(nose))));
+  if (pc.shape === "disc" || pc.shape === "ring") {
+    const pitched = unit(sub(mul(up, Math.cos(nose)), mul(dir, Math.sin(nose))));
+    axis = rotate(pitched, dir, -launch.rollDeg * RAD);
+  }
+  /** Ball spin vector, fixed in space. */
+  const ballSpin: Vec3 = add(add(back, [0, 0, radS(launch.sideRpm)]), mul(dir, radS(launch.axisRpm)));
+  return { v0, p0, axis, dir, left, back, ballSpin, radS };
+}
+
+// ---------------------------------------------------------------- forces
+
+interface State {
+  p: Vec3;
+  v: Vec3;
+  a: Vec3;
+}
+
+export function ballLiftCoef(spinRatio: number, c: FlightCoefValues): number {
+  const s = Math.max(0, spinRatio);
+  if (s <= 0.2) return (c.ballClLow * s) / 0.2;
+  return c.ballClLow + ((c.ballClHigh - c.ballClLow) * Math.min(1, (s - 0.2) / 0.8));
+}
+
+/** Lift from a spin vector: along spin x velocity, sized by the ball lift curve. */
+function magnus(spin: Vec3, v: Vec3, radiusM: number, qA: number, share: number, c: FlightCoefValues): Vec3 {
+  const speed = len(v);
+  const side = cross(spin, v);
+  const sideLen = len(side);
+  if (sideLen < 1e-9 || speed < 1e-6) return [0, 0, 0];
+  const ratio = (radiusM * sideLen) / speed / speed;
+  return mul(side, (qA * ballLiftCoef(ratio, c) * share) / sideLen);
+}
+
+export function discCoefs(alphaRad: number, shape: "disc" | "ring", c: FlightCoefValues): { cl: number; cd: number } {
+  const limit = 30 * RAD;
+  const held = Math.max(-limit, Math.min(limit, alphaRad));
+  let cl = c.discCl0 + c.discClA * held;
+  if (held !== alphaRad) cl *= Math.max(0, Math.sin(2 * Math.abs(alphaRad))) / Math.sin(2 * limit);
+  const cd0 = shape === "ring" ? c.ringCd0 : c.discCd0;
+  const cd = Math.min(c.discCdMax, cd0 + c.discCdA * (alphaRad - c.discAlpha0 * RAD) ** 2);
+  return { cl: shape === "ring" ? cl * c.ringLift : cl, cd };
+}
+
+/** Moments of inertia of a football as a thin shell: about the long axis, and end over end (kg·m²). */
+export function footballInertia(pc: FlightPiece): { axial: number; across: number } {
+  const m = pc.massLb * LB;
+  const a = (pc.lengthIn / 2) * IN;
+  const b = (pc.diaIn / 2) * IN;
+  return { axial: (2 / 3) * m * b * b, across: (m * (a * a + b * b)) / 3 };
+}
+
+/** Tipping moment per radian of nose angle, N·m. */
+function tippingSlope(pc: FlightPiece, speed: number, c: FlightCoefValues): number {
+  const area = (Math.PI * (pc.diaIn * IN) ** 2) / 4;
+  return 0.5 * c.airDensity * speed * speed * area * pc.lengthIn * IN * c.footMoment;
+}
+
+/** Gyroscopic stability number (I_axial ω)² ÷ (4 I_across M'). Over 1 a spiral stays nose first. */
+export function spiralStability(pc: FlightPiece, speedFps: number, axisRpm: number, c: FlightCoefValues): number {
+  const { axial, across } = footballInertia(pc);
+  const w = (Math.abs(axisRpm) * 2 * Math.PI) / 60;
+  const slope = tippingSlope(pc, speedFps * FT, c);
+  return slope > 0 ? (axial * w) ** 2 / (4 * across * slope) : Infinity;
+}
+
+// ---------------------------------------------------------------- flight
+
+/** The piece moving through the air, before any goal. */
+function makeModel(input: FlightInput, drag: boolean) {
+  const { piece: pc, launch, coefs: c } = input;
+  const setup = launchSetup(input);
+  const mass = Math.max(1e-4, pc.massLb * LB);
+  const R = (pc.diaIn / 2) * IN;
+  const hole = pc.shape === "ring" ? (pc.holeIn / 2) * IN : 0;
+  const area = Math.PI * Math.max(1e-6, R * R - hole * hole);
+  const speed0 = Math.max(0.1, len(setup.v0));
+
+  let attitude: FlightAttitude = "none";
+  let stability: number | null = null;
+  /** Axis given directly as a function of time (tumbling and turning pieces). */
+  let turn: ((t: number) => Vec3) | null = null;
+  let follow = false;
+
+  if (pc.shape === "football") {
+    if (launch.footballThrow === "spiral") {
+      stability = spiralStability(pc, speed0 / FT, launch.axisRpm, c);
+      if (stability > 1) {
+        attitude = "steady";
+        follow = true;
+      } else {
+        attitude = "tumbles";
+        turn = (t) => rotate(setup.axis, setup.left, -2 * Math.PI * c.footTumbleRps * t);
+      }
+    } else if (launch.footballThrow === "endover") {
+      attitude = "turning";
+      const w = setup.radS(launch.backRpm);
+      turn = (t) => rotate(setup.axis, setup.left, -w * t);
+    } else {
+      attitude = "turning";
+      turn = () => setup.axis;
+    }
+  } else if (pc.shape === "disc" || pc.shape === "ring") {
+    const ratio = (R * setup.radS(Math.abs(launch.axisRpm))) / speed0;
+    if (ratio < c.discTumble) {
+      attitude = "tumbles";
+      turn = (t) => rotate(setup.axis, setup.left, -2 * Math.PI * c.footTumbleRps * t);
+    } else if (ratio < c.discWobble) {
+      attitude = "wobbles";
+      // a 15 degree cone, three times a second
+      const tipped = rotate(setup.axis, setup.left, 15 * RAD);
+      turn = (t) => rotate(tipped, setup.axis, 2 * Math.PI * 3 * t);
+    } else attitude = "steady";
+  }
+
+  const axisAt = (t: number, a: Vec3): Vec3 => (turn ? turn(t) : a);
+
+  const deriv = (t: number, s: State): State => {
+    const speed = len(s.v);
+    let force: Vec3 = [0, 0, -mass * G];
+    let da: Vec3 = [0, 0, 0];
+    if (drag && speed > 1e-6) {
+      const vh = mul(s.v, 1 / speed);
+      const q = 0.5 * c.airDensity * speed * speed;
+      const axis = axisAt(t, s.a);
+      if (pc.shape === "ball") {
+        force = add(force, mul(vh, -q * area * c.ballCd));
+        force = add(force, magnus(setup.ballSpin, s.v, R, q * area, 1, c));
+      } else if (pc.shape === "football") {
+        const u = unit(axis);
+        const along = dot(u, vh);
+        const nose = along < 0 ? mul(u, -1) : u;
+        const cos = Math.min(1, Math.abs(along));
+        const sin2 = 1 - cos * cos;
+        force = add(force, mul(vh, -q * area * (c.footCdNose + (c.footCdSide - c.footCdNose) * sin2)));
+        force = add(force, mul(unit(sub(nose, mul(vh, cos))), q * area * c.footLift * sin2 * cos));
+        if (launch.footballThrow !== "spiral") {
+          force = add(force, magnus(setup.back, s.v, R, q * area, launch.footballThrow === "endover" ? c.footMagnusEnd : 1, c));
+        }
+        if (follow) {
+          const w = setup.radS(Math.abs(launch.axisRpm));
+          const rate = tippingSlope(pc, speed, c) / (footballInertia(pc).axial * w);
+          // The spinning nose chases the path at the precession rate: fast enough and it follows, too slow and it holds.
+          da = mul(sub(vh, mul(u, dot(u, vh))), rate);
+        }
+      } else {
+        const n = unit(axis);
+        const nv = dot(n, vh);
+        const alpha = Math.asin(Math.max(-1, Math.min(1, -nv)));
+        const { cl, cd } = discCoefs(alpha, pc.shape, c);
+        force = add(force, mul(vh, -q * area * cd));
+        force = add(force, mul(unit(sub(n, mul(vh, nv))), q * area * cl));
+      }
+    }
+    return { p: s.v, v: mul(force, 1 / mass), a: da };
+  };
+
+  const step = (t: number, s: State, dt: number): State => {
+    const shift = (d: State, h: number): State => ({ p: add(s.p, mul(d.p, h)), v: add(s.v, mul(d.v, h)), a: add(s.a, mul(d.a, h)) });
+    const k1 = deriv(t, s);
+    const k2 = deriv(t + dt / 2, shift(k1, dt / 2));
+    const k3 = deriv(t + dt / 2, shift(k2, dt / 2));
+    const k4 = deriv(t + dt, shift(k3, dt));
+    const mix = (x: Vec3, y: Vec3, z: Vec3, w: Vec3, base: Vec3): Vec3 => add(base, mul(add(add(x, w), mul(add(y, z), 2)), dt / 6));
+    const a = mix(k1.a, k2.a, k3.a, k4.a, s.a);
+    return { p: mix(k1.p, k2.p, k3.p, k4.p, s.p), v: mix(k1.v, k2.v, k3.v, k4.v, s.v), a: follow ? unit(a) : a };
+  };
+
+  return { setup, axisAt, step, attitude, stability };
+}
+
+// ---------------------------------------------------------------- fit through an opening
+
+/**
+ * How far the piece reaches from its centre along `m` (metres when |m| = 1). `m` may be longer than 1: a slanted
+ * arrival stretches the shape that has to pass through the opening.
+ */
+export function pieceReach(pc: FlightPiece, axis: Vec3, m: Vec3): number {
+  const R = (pc.diaIn / 2) * IN;
+  const mm = dot(m, m);
+  const u = unit(axis);
+  const along = dot(m, u);
+  if (pc.shape === "ball") return R * Math.sqrt(mm);
+  if (pc.shape === "football") {
+    const a = (pc.lengthIn / 2) * IN;
+    return Math.sqrt(R * R * mm + (a * a - R * R) * along * along);
+  }
+  return R * Math.sqrt(Math.max(0, mm - along * along)) + (pc.thickIn / 2) * IN * Math.abs(along);
+}
+
+/**
+ * The reach seen on a plane (normal = axis `k`: 0 for a wall, 2 for a top opening) as the piece moves along `v`
+ * while passing through it. `n` is a unit direction in that plane.
+ */
+function sweptReach(pc: FlightPiece, axis: Vec3, v: Vec3, k: 0 | 2, n: Vec3): number {
+  const vk = v[k];
+  const m: Vec3 = [n[0], n[1], n[2]];
+  if (Math.abs(vk) > 1e-6) m[k] -= dot(n, v) / vk;
+  return pieceReach(pc, axis, m);
+}
+
+interface Edge {
+  n: Vec3;
+  h: number;
+}
+
+function wallEdges(goal: FlightGoal): Edge[] {
+  if (goal.shape === "rect") {
+    const w = (goal.widthIn / 2) * IN;
+    const h = (goal.heightIn / 2) * IN;
+    return [
+      { n: [0, 1, 0], h: w },
+      { n: [0, -1, 0], h: w },
+      { n: [0, 0, 1], h },
+      { n: [0, 0, -1], h },
+    ];
+  }
+  const apothem = (goal.widthIn / 2) * IN;
+  return [30, 90, 150, 210, 270, 330].map((d) => ({ n: [0, Math.cos(d * RAD), Math.sin(d * RAD)] as Vec3, h: apothem }));
+}
+
+export type FitKind = "inside" | "rim" | "clear";
+
+/** Does the piece, centred `rel` metres from the opening centre, fit through it? */
+function fitRound(pc: FlightPiece, axis: Vec3, v: Vec3, k: 0 | 2, rel: Vec3, radiusM: number): FitKind {
+  const dist = len(rel);
+  if (dist < 1e-6) {
+    let worst = 0;
+    for (let d = 0; d < 360; d += 15) {
+      const n: Vec3 = k === 0 ? [0, Math.cos(d * RAD), Math.sin(d * RAD)] : [Math.cos(d * RAD), Math.sin(d * RAD), 0];
+      worst = Math.max(worst, sweptReach(pc, axis, v, k, n));
+    }
+    return worst <= radiusM ? "inside" : "rim";
+  }
+  const reach = sweptReach(pc, axis, v, k, mul(rel, 1 / dist));
+  if (dist + reach <= radiusM + 1e-9) return "inside";
+  return dist - reach >= radiusM ? "clear" : "rim";
+}
+
+export function fitOpening(pc: FlightPiece, axis: Vec3, v: Vec3, goal: FlightGoal, rel: Vec3): FitKind {
+  if (goal.shape === "circle") return fitRound(pc, axis, v, 0, rel, (goal.widthIn / 2) * IN);
+  if (goal.shape === "top") return fitRound(pc, axis, v, 2, rel, (goal.widthIn / 2) * IN);
+  let inside = true;
+  for (const e of wallEdges(goal)) {
+    const reach = sweptReach(pc, axis, v, 0, e.n);
+    const d = dot(e.n, rel);
+    if (d - reach >= e.h) return "clear";
+    if (d + reach > e.h + 1e-9) inside = false;
+  }
+  return inside ? "inside" : "rim";
+}
+
+function missSide(goal: FlightGoal, rel: Vec3): "short" | "long" | "wide" {
+  if (goal.shape === "top") {
+    if (Math.abs(rel[0]) >= Math.abs(rel[1])) return rel[0] < 0 ? "short" : "long";
+    return "wide";
+  }
+  const halfH = ((goal.shape === "rect" ? goal.heightIn : goal.widthIn) / 2) * IN;
+  const halfW = (goal.shape === "hexagon" ? goal.widthIn / Math.sqrt(3) : goal.widthIn / 2) * IN;
+  if (Math.abs(rel[1]) - halfW > Math.abs(rel[2]) - halfH) return "wide";
+  return rel[2] < 0 ? "short" : "long";
+}
+
+// ---------------------------------------------------------------- fly
+
+interface Crossing {
+  t: number;
+  p: Vec3;
+  v: Vec3;
+  a: Vec3;
+}
+
+const lerp = (a: Vec3, b: Vec3, f: number): Vec3 => add(a, mul(sub(b, a), f));
+
+export function flyShot(input: FlightInput, opts: FlightOptions = {}): FlightResult {
+  const dt = opts.dt ?? 1 / 480;
+  const keep = opts.frames ?? true;
+  const { goal, place, piece: pc } = input;
+  const model = makeModel(input, opts.drag ?? true);
+  const D = place.distanceIn * IN;
+  const yg = -place.offsetIn * IN;
+  const centre = goal.centreIn * IN;
+  const top = goal.shape === "top";
+  const innerX = goal.inner && !top ? D + goal.inner.depthIn * IN : null;
+
+  let s: State = { p: model.setup.p0, v: model.setup.v0, a: model.setup.axis };
+  let t = 0;
+  let apex = s.p[2];
+  const frames: FlightFrame[] = [];
+  let nextFrame = 0;
+  const push = (at: number, p: Vec3, a: Vec3) => {
+    if (keep) frames.push({ t: at, p: mul(p, 1 / IN), axis: unit(model.axisAt(at, a)) });
+  };
+  push(0, s.p, s.a);
+  nextFrame = 1 / 120;
+
+  let result: FlightResultKind | null = null;
+  let at: Crossing | null = null;
+  let hit: FlightHit | null = null;
+  let innerHit: FlightHit | null = null;
+  let innerDone = false;
+  const endX = (innerX ?? D) + 0.3;
+
+  while (t < 8) {
+    const n = model.step(t, s, dt);
+    const tn = t + dt;
+    const cross_ = (f: number): Crossing => ({ t: t + f * dt, p: lerp(s.p, n.p, f), v: lerp(s.v, n.v, f), a: lerp(s.a, n.a, f) });
+
+    if (result === null) {
+      if (!top && s.p[0] < D && n.p[0] >= D) {
+        at = cross_((D - s.p[0]) / (n.p[0] - s.p[0]));
+        const rel: Vec3 = [0, at.p[1] - yg, at.p[2] - centre];
+        hit = { left: rel[1] / IN, up: rel[2] / IN };
+        const fit = fitOpening(pc, model.axisAt(at.t, at.a), at.v, goal, rel);
+        result = fit === "inside" ? "outer" : fit === "rim" ? "rim" : missSide(goal, rel);
+      } else if (top && (s.p[2] - centre) * (n.p[2] - centre) <= 0 && s.p[2] !== n.p[2]) {
+        const c = cross_((centre - s.p[2]) / (n.p[2] - s.p[2]));
+        const rel: Vec3 = [c.p[0] - D, c.p[1] - yg, 0];
+        const fit = fitOpening(pc, model.axisAt(c.t, c.a), c.v, goal, rel);
+        if (n.p[2] < s.p[2]) {
+          at = c;
+          hit = { left: rel[1] / IN, up: rel[0] / IN };
+          result = fit === "inside" ? "outer" : fit === "rim" ? "rim" : missSide(goal, rel);
+        } else if (fit !== "clear") {
+          // coming up through the opening from below means it hit the goal itself
+          at = c;
+          hit = { left: rel[1] / IN, up: rel[0] / IN };
+          result = "rim";
+        }
+      }
+    }
+    if (innerX !== null && goal.inner && !innerDone && s.p[0] < innerX && n.p[0] >= innerX) {
+      innerDone = true;
+      const c = cross_((innerX - s.p[0]) / (n.p[0] - s.p[0]));
+      const rel: Vec3 = [0, c.p[1] - yg, c.p[2] - goal.inner.centreIn * IN];
+      if (result === "outer") {
+        innerHit = { left: rel[1] / IN, up: rel[2] / IN };
+        if (fitRound(pc, model.axisAt(c.t, c.a), c.v, 0, rel, (goal.inner.diaIn / 2) * IN) === "inside") {
+          result = "inner";
+          at = c;
+        }
+      }
+    }
+
+    t = tn;
+    s = n;
+    apex = Math.max(apex, s.p[2]);
+    if (t >= nextFrame - 1e-9) {
+      push(t, s.p, s.a);
+      nextFrame += 1 / 120;
+    }
+    if (s.p[2] <= 0) break;
+    if (!top && s.p[0] > endX) break;
+    if (top && result !== null && s.p[2] < centre - 0.3) break;
+    if (s.p[0] > D + 8 || s.p[0] < -15) break;
+  }
+
+  const end: Crossing = at ?? { t, p: s.p, v: s.v, a: s.a };
+  const speed = len(end.v);
+  let noseOffDeg: number | null = null;
+  if (pc.shape === "football" && input.launch.footballThrow === "spiral" && speed > 1e-6) {
+    const c = Math.abs(dot(unit(model.axisAt(end.t, end.a)), mul(end.v, 1 / speed)));
+    noseOffDeg = Math.acos(Math.min(1, c)) / RAD;
+  }
+  return {
+    result: result ?? "short",
+    frames,
+    hit,
+    innerHit,
+    apexIn: apex / IN,
+    arrivalDeg: speed > 1e-6 ? Math.asin(Math.max(-1, Math.min(1, -end.v[2] / speed))) / RAD : 0,
+    timeS: end.t,
+    arrivalFps: speed / FT,
+    attitude: model.attitude,
+    stability: model.stability,
+    noseOffDeg,
+  };
+}
+
+/**
+ * Where the centre of the piece crosses a target plane, for aiming. Wall goals: the plane `xIn` from the release.
+ * Top goals: the rim height on the way down. Null if it never gets there.
+ */
+export function crossTarget(input: FlightInput, plane: { xIn: number } | { zDownIn: number }, dt = 1 / 240): { x: number; y: number; z: number } | null {
+  const model = makeModel(input, true);
+  let s: State = { p: model.setup.p0, v: model.setup.v0, a: model.setup.axis };
+  let t = 0;
+  const k: 0 | 2 = "xIn" in plane ? 0 : 2;
+  const target = ("xIn" in plane ? plane.xIn : plane.zDownIn) * IN;
+  while (t < 8) {
+    const n = model.step(t, s, dt);
+    const crossed = k === 0 ? s.p[0] < target && n.p[0] >= target : s.p[2] > target && n.p[2] <= target;
+    if (crossed) {
+      const p = mul(lerp(s.p, n.p, (target - s.p[k]) / (n.p[k] - s.p[k])), 1 / IN);
+      return { x: p[0], y: p[1], z: p[2] };
+    }
+    t += dt;
+    s = n;
+    if (s.p[2] <= 0 || s.p[0] < -15) break;
+  }
+  return null;
+}

@@ -55,6 +55,8 @@ export interface SlapdownConfig {
   bumper: { depthIn: number; bottomIn: number; topIn: number };
   /** the fixed ramp and floor plate behind the intake that the ball ends up on */
   ramp: Box;
+  /** the frame rails and modules, for the clearance check and drawings. Left out = FRAME_BOX. */
+  frame?: Box;
   driveFtPerSec: number;
 }
 
@@ -165,6 +167,25 @@ function circleBoxGap(x: number, y: number, r: number, box: Box): number {
   return -Math.min(x - box.x0, box.x1 - x, y - box.y0, box.y1 - y) - r;
 }
 
+/** Underside of the frame and modules above the carpet as the layouts are drawn. */
+export const DEFAULT_FRAME_HEIGHT_IN = FRAME_BOX.y0;
+
+/**
+ * The robot raised (or lowered) by `liftIn`: everything bolted to it moves up together. Bumpers only move when asked,
+ * because the rules fix the height zone they have to cover.
+ */
+export function liftSlapdown(cfg: SlapdownConfig, liftIn: number, bumpersMove: boolean): SlapdownConfig {
+  const box = (b: Box): Box => ({ x0: b.x0, x1: b.x1, y0: b.y0 + liftIn, y1: b.y1 + liftIn });
+  return {
+    ...cfg,
+    rollers: cfg.rollers.map((r) => ({ ...r, y: r.y + liftIn })),
+    arm: { ...cfg.arm, pivot: { x: cfg.arm.pivot.x, y: cfg.arm.pivot.y + liftIn } },
+    ramp: box(cfg.ramp),
+    frame: box(cfg.frame ?? FRAME_BOX),
+    bumper: bumpersMove ? { depthIn: cfg.bumper.depthIn, bottomIn: cfg.bumper.bottomIn + liftIn, topIn: cfg.bumper.topIn + liftIn } : cfg.bumper,
+  };
+}
+
 /** Sweeps the arm between its two ends and finds the closest approach of any roller to the bumper and frame. */
 export function slapdownGeometry(cfg: SlapdownConfig): SlapdownGeometry {
   const bumperBox: Box = { x0: 0, x1: cfg.bumper.depthIn, y0: cfg.bumper.bottomIn, y1: cfg.bumper.topIn };
@@ -177,7 +198,7 @@ export function slapdownGeometry(cfg: SlapdownConfig): SlapdownGeometry {
     for (const r of cfg.rollers) {
       const p = rotateAbout(cfg.arm.pivot, r, deg);
       const b = circleBoxGap(p.x, p.y, r.r, bumperBox);
-      const f = circleBoxGap(p.x, p.y, r.r, FRAME_BOX);
+      const f = circleBoxGap(p.x, p.y, r.r, cfg.frame ?? FRAME_BOX);
       if (b < bumper.gapIn) bumper = { gapIn: b, rollerId: r.id, armDeg: deg };
       if (f < frame.gapIn) frame = { gapIn: f, rollerId: r.id, armDeg: deg };
     }
@@ -257,7 +278,8 @@ export function simulateSlapdown(cfg: SlapdownConfig, lie: BallLie, opts: SlapOp
   const b = axes.b * INCH_TO_M;
   const m = Math.max(cfg.ball.weightLb * LB_TO_KG, 0.02);
   const shell = shellInertiaPerMass(cfg.ball.halfLengthIn * INCH_TO_M, cfg.ball.halfWidthIn * INCH_TO_M);
-  const I = m * (lie === "side" ? shell.long : shell.across);
+  // a round ball has one inertia whichever way it "lies"
+  const I = m * (lie === "side" || a === b ? shell.long : shell.across);
   const vFloor = -cfg.driveFtPerSec * 0.3048;
 
   const motor = getMotor(cfg.rollerMotorId);

@@ -3,12 +3,6 @@ import { Link, useLocation, type Location } from "react-router-dom";
 import { NAV_GROUPS, isSingle, type NavGroup, type NavItem } from "../nav";
 import { isItemActive } from "./active";
 import { ThemeToggle } from "./ThemeToggle";
-import { PREVIEW_NAV_GROUP, usePreviewAccess } from "../features/preview/access";
-
-/** The menu: the normal groups, plus the preview group only while it is unlocked. */
-function useNavGroups(): NavGroup[] {
-  return usePreviewAccess().status === "unlocked" ? [...NAV_GROUPS, PREVIEW_NAV_GROUP] : NAV_GROUPS;
-}
 
 const isGroupActive = (g: NavGroup, loc: Pick<Location, "pathname" | "hash">): boolean => g.items.some((i) => isItemActive(i, loc));
 
@@ -118,7 +112,6 @@ function DropdownGroup({ group, loc }: { group: NavGroup; loc: Location }) {
 }
 
 function PhoneDrawer({ loc, onClose }: { loc: Location; onClose: () => void }) {
-  const groups = useNavGroups();
   const panel = useRef<HTMLDivElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
 
@@ -162,7 +155,7 @@ function PhoneDrawer({ loc, onClose }: { loc: Location; onClose: () => void }) {
           </button>
         </div>
         <nav aria-label="Site">
-          {groups.map((group) => (
+          {NAV_GROUPS.map((group) => (
             <div key={group.key} className="drawer-group">
               {!isSingle(group) && <div className="drawer-heading">{group.label}</div>}
               {group.items.map((item) => (
@@ -192,7 +185,6 @@ function Brand(): ReactNode {
 
 export function SiteHeader() {
   const loc = useLocation();
-  const groups = useNavGroups();
   const [drawer, setDrawer] = useState(false);
   const menuBtn = useRef<HTMLButtonElement>(null);
 
@@ -222,7 +214,7 @@ export function SiteHeader() {
       <div className="app-nav-inner">
         <Brand />
         <nav className="nav-desktop" aria-label="Site">
-          {groups.map((group) =>
+          {NAV_GROUPS.map((group) =>
             isSingle(group) && group.items[0] ? (
               <ItemLink key={group.key} item={group.items[0]} active={isItemActive(group.items[0], loc)} className="nav-link" />
             ) : (

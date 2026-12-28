@@ -8,15 +8,16 @@ import {
   sweepGrid,
   type StraightResult,
 } from "@frckickoff/shared";
-import { Num } from "../features/intake-lab/Num";
-import { N_TO_LBF } from "../features/intake-lab/labState";
-import type { PreviewPiece } from "../features/preview/access";
-import { PreviewGate } from "../features/preview/PreviewGate";
-import { PlayBar, Tile } from "../features/preview/PlayBar";
-import { useLabState, usePlayback } from "../features/preview/labHooks";
-import { StraightCanvas, type StraightTarget } from "../features/preview/StraightCanvas";
-import { TuneFields } from "../features/preview/TuneFields";
-import { surfaceSchema } from "../features/preview/slapState";
+import { Num } from "../intake-lab/Num";
+import { N_TO_LBF } from "../intake-lab/labState";
+import { PlayBar, Tile } from "./PlayBar";
+import { useLabState, usePlayback } from "./labHooks";
+import { StraightCanvas, type StraightTarget } from "./StraightCanvas";
+import { BallFields } from "./BallFields";
+import { isRound } from "./labBall";
+import { DrawingExport } from "../drawing/DrawingExport";
+import { straightDrawing } from "../drawing/specs";
+import { surfaceSchema } from "./slapState";
 import {
   compressionIn,
   defaultStraightState,
@@ -26,21 +27,18 @@ import {
   withCompression,
   withSpacing,
   type StraightState,
-} from "../features/preview/straightState";
-import { useSweep } from "../features/preview/useSweep";
-import { SetupScope, useSetupScope } from "../features/sim/setup/SetupScope";
-import { SetupBar } from "../features/sim/setup/SetupBar";
-import "../features/sim/setup/setup.css";
+} from "./straightState";
+import { useSweep } from "./useSweep";
+import { SetupScope, useSetupScope } from "../sim/setup/SetupScope";
+import { SetupBar } from "../sim/setup/SetupBar";
+import "../sim/setup/setup.css";
+import "./preview.css";
 
-export function PreviewStraightenerPage() {
+export function StraightLab() {
   return (
-    <PreviewGate>
-      {(piece) => (
-        <SetupScope tool="previewstraight" urlSync={false}>
-          <Lab piece={piece} />
-        </SetupScope>
-      )}
-    </PreviewGate>
+    <SetupScope tool="straightlab" urlSync={false}>
+      <Lab />
+    </SetupScope>
   );
 }
 
@@ -54,15 +52,15 @@ function resultText(r: StraightResult, goal: "nose" | "side"): string {
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-function Lab({ piece }: { piece: PreviewPiece }) {
+function Lab() {
   const { replace } = useSetupScope();
-  const [state, setState] = useLabState(straightSchema, () => defaultStraightState(piece));
+  const [state, setState] = useLabState(straightSchema, defaultStraightState);
   const [dragging, setDragging] = useState(false);
   const set = (patch: Partial<StraightState>) => setState((s) => ({ ...s, ...patch }));
 
   // a string key, so a re-render with the same settings does not re-run the simulator
-  const key = JSON.stringify(straightConfig(state, piece));
-  const config = useMemo(() => straightConfig(state, piece), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const key = JSON.stringify(straightConfig(state));
+  const config = useMemo(() => straightConfig(state), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const slow = useDeferredValue(config);
   const angle = useDeferredValue(state.entryAngleDeg);
   const offset = useDeferredValue(state.entryOffsetIn);
@@ -72,7 +70,9 @@ function Lab({ piece }: { piece: PreviewPiece }) {
   const frame = sim.frames[play.index];
   const start = entryStart(config, state.entryAngleDeg, state.entryOffsetIn);
   const shown = dragging || !frame ? { xIn: start.xIn, yIn: start.yIn, angleRad: (start.angleDeg * Math.PI) / 180 } : frame;
-  const good = sim.outcome === "through" && sim.errorDeg <= 5;
+  // a round ball has no long way round, so its angle means nothing
+  const round = isRound(state.ball);
+  const good = sim.outcome === "through" && (round || sim.errorDeg <= 5);
 
   function drag(target: StraightTarget, x: number, y: number) {
     if (target.kind === "ball") {
@@ -101,13 +101,13 @@ function Lab({ piece }: { piece: PreviewPiece }) {
   const spacing = pairSpacingIn(state.pairs);
 
   return (
-    <div className="intake-lab">
-      <h1>Straightener preview</h1>
+    <div className="preview-page">
       <p className="lede">
-        The {piece.name.toLowerCase()} seen from above, arriving at any angle. Side wheels and walls try to turn it. This is a 2D estimate, not a
-        prototype result: it ignores the ball rolling about its long axis, wheel height and motors slowing down.
+        A ball seen from above, arriving at any angle. Side wheels and walls try to turn it. This is a 2D estimate, not a prototype result: it ignores the
+        ball rolling about its long axis, wheel height and motors slowing down.
       </p>
-      <SetupBar tool="previewstraight" />
+      {round && <p className="il-callout">This ball is round, so it has no direction to straighten. Only "got through or not" and where it ends up mean anything.</p>}
+      <SetupBar tool="straightlab" />
 
       <div className="card il-stage">
         <div className="row-between il-toolbar">
@@ -131,10 +131,10 @@ function Lab({ piece }: { piece: PreviewPiece }) {
               <option value="nose">Goal: nose-first out</option>
               <option value="side">Goal: sideways out</option>
             </select>
-            <button onClick={() => replace({})}>Reset to CAD layout</button>
+            <button onClick={() => replace({})}>Reset to the starting layout</button>
           </div>
           <span className={"badge " + (good ? "good" : "bad")} role="status">
-            {resultText(sim, slow.goal)}
+            {round && sim.outcome === "through" ? "Got through" : resultText(sim, slow.goal)}
           </span>
         </div>
         <StraightCanvas
@@ -160,12 +160,13 @@ function Lab({ piece }: { piece: PreviewPiece }) {
         </div>
         <div className="il-tiles">
           <Tile k="Result" v={sim.outcome === "through" ? "Got through" : resultText(sim, slow.goal)} tone={sim.outcome === "through" ? "good" : "bad"} />
-          <Tile k={`Angle from ${goalName(slow.goal)}`} v={`${sim.errorDeg.toFixed(0)}°`} tone={good ? "good" : "bad"} />
+          {!round && <Tile k={`Angle from ${goalName(slow.goal)}`} v={`${sim.errorDeg.toFixed(0)}°`} tone={good ? "good" : "bad"} />}
           <Tile k="Off centre at the end" v={`${sim.offsetIn.toFixed(1)} in`} />
           <Tile k="Time" v={`${sim.timeS.toFixed(2)} s`} />
           <Tile k="Hardest wheel push" v={`${(sim.peakWheelForceN * N_TO_LBF).toFixed(0)} lbf`} />
         </div>
         <p className="hint">Entry angle 0° is nose-first, 90° is sideways. Drag a wheel, or drag the dashed ball sideways. The blue area is where the feed still pushes the ball.</p>
+        <DrawingExport spec={() => straightDrawing(config)} />
       </div>
 
       <div className="card">
@@ -178,7 +179,7 @@ function Lab({ piece }: { piece: PreviewPiece }) {
         <p className="muted">Entry angle down the side, sideways offset (in) across. Tap a square to watch it above.</p>
         {job && (
           <>
-            {!sweep.running && through.length > 0 && (
+            {!sweep.running && through.length > 0 && !round && (
               <p role="status">
                 <b>
                   Straight within 5 degrees from {share((c) => c.value !== null && c.value <= 5)}% of entries ({goalLabel}).
@@ -238,9 +239,9 @@ function Lab({ piece }: { piece: PreviewPiece }) {
           <div className="field">
             <label>Squeeze, both sides together (in)</label>
             <Num
-              value={compressionIn(state.pairs, state.wheelDiaIn, piece.halfWidthIn)}
+              value={compressionIn(state.pairs, state.wheelDiaIn, config.ball.halfWidthIn)}
               step={0.1}
-              onChange={(v) => setState((s) => ({ ...s, pairs: withCompression(s.pairs, s.wheelDiaIn, piece.halfWidthIn, clamp(v, -2, 2.5)) }))}
+              onChange={(v) => setState((s) => ({ ...s, pairs: withCompression(s.pairs, s.wheelDiaIn, config.ball.halfWidthIn, clamp(v, -2, 2.5)) }))}
             />
           </div>
           <div className="field">
@@ -302,7 +303,7 @@ function Lab({ piece }: { piece: PreviewPiece }) {
           </div>
         </div>
         <h3>Ball</h3>
-        <TuneFields ball={piece} tune={state.tune} onChange={(tune) => set({ tune })} />
+        <BallFields size={state.ball} tune={state.tune} onChange={(ball, tune) => set({ ball, tune })} />
       </div>
     </div>
   );
