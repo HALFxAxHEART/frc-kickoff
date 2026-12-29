@@ -8,6 +8,7 @@ import { simSetupsRouter } from "./routers/sim-setups";
 import { wiringRouter } from "./routers/wiring";
 import { cncRouter } from "../cnc/router";
 import { strategyRouter } from "../strategy/router";
+import { openTeamsRouter } from "./routers/open-teams";
 
 export const appRouter = router({
   game: gameRouter,
@@ -19,6 +20,7 @@ export const appRouter = router({
   simSetups: simSetupsRouter,
   cnc: cncRouter,
   strategy: strategyRouter,
+  openTeams: openTeamsRouter,
 });
 
 export type AppRouter = typeof appRouter;

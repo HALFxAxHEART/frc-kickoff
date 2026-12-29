@@ -33,6 +33,7 @@ const ArmCalcPage = lazyPage(() => import("./pages/ArmCalcPage"), "ArmCalcPage")
 const IntakeCalcPage = lazyPage(() => import("./pages/IntakeCalcPage"), "IntakeCalcPage");
 const ShooterLabPage = lazyPage(() => import("./pages/ShooterLabPage"), "ShooterLabPage");
 const SketchPage = lazyPage(() => import("./pages/SketchPage"), "SketchPage");
+const OpenTeamsPage = lazyPage(() => import("./features/openteams/OpenTeamsPage"), "OpenTeamsPage");
 const CncPage = lazyPage(() => import("./pages/CncPage"), "CncPage");
 const CncLightenPage = lazyPage(() => import("./pages/CncLightenPage"), "CncLightenPage");
 const CncTubePage = lazyPage(() => import("./pages/CncTubePage"), "CncTubePage");
@@ -82,6 +83,7 @@ export function App() {
           <Route path="/autos" element={<AutosPage />} />
           <Route path="/software" element={<SoftwarePage />} />
           <Route path="/updates" element={<UpdatesPage />} />
+          <Route path="/open-teams" element={<OpenTeamsPage />} />
           <Route path="/cnc" element={<CncPage />} />
           <Route path="/cnc/job/:id" element={<CncPage />} />
           <Route path="/cnc/lighten/:jobId" element={<CncLightenPage />} />

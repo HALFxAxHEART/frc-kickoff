@@ -9,3 +9,4 @@ export * from "./strategy-math";
 export * from "./design-review";
 export * from "./season";
 export * from "./setups";
+export * from "./open-teams";

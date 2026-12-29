@@ -1,0 +1,3696 @@
+{
+ "checkedAt": "2026-12-29T18:28:15.396Z",
+ "teams": [
+  {
+   "key": "t524730",
+   "teams": [
+    {
+     "number": 4481,
+     "name": "Team Rembrandts",
+     "place": "Eindhoven, Noord-Brabant, Netherlands",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 524730,
+    "url": "https://www.chiefdelphi.com/t/frc-4481-team-rembrandts-2027-build-thread/524730",
+    "title": "FRC 4481 Team Rembrandts | 2027 Build Thread",
+    "startedAt": "2026-10-01T12:39:04.045Z",
+    "lastPostAt": "2026-12-29T18:21:36.008Z",
+    "posts": 31,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "code",
+      "url": "https://github.com/frc-4481-team-rembrandts",
+      "label": "frc-4481-team-rembrandts"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/playlist?list=PLTIfrHtgXIPY",
+      "label": "Build Season 2027 - Robot Development"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/playlist?list=PLTIfrHtgXIPY[COMPLETE_PLAYLIST_URL_HERE]",
+      "label": "YouTube video"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=4mIz2pTA-0M",
+      "label": "FRC4481 - Pre-build season - Prototypes - Active Wheel intake v2 -…"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=BDlhUJZQWgs",
+      "label": "FRC4481 - Pre-build season - Prototypes - Claw intake - test 1"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=s7bC-CHmYBk&t=228",
+      "label": "FRC4481 - Pre-build season - Prototypes - First scoring test"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/teamrembrandts",
+      "label": "Instagram: teamrembrandts"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t527401",
+   "teams": [
+    {
+     "number": 5414,
+     "name": "Pearadox",
+     "place": "Pearland, Texas",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 527401,
+    "url": "https://www.chiefdelphi.com/t/26-27-pearadox-5414-build-blog/527401",
+    "title": "26-27 Pearadox 5414 Build Blog",
+    "startedAt": "2026-12-23T16:12:06.338Z",
+    "lastPostAt": "2026-12-29T18:19:52.058Z",
+    "posts": 5,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/e6c8b7f0c431c71ba90a40a1/w/f4b5c7b129accd1f8ede6e79/e/14240865f02eeb9c37cf3e88?renderMode=0&uiState=6b2becf3f383c685e45e5abe",
+      "label": "Onshape document"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/FRC5414/pearadox-frc-tools-blueprints",
+      "label": "FRC5414/pearadox-frc-tools-blueprints"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@PearlandFRC/videos",
+      "label": "YouTube: @PearlandFRC"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t527020",
+   "teams": [
+    {
+     "number": 8626,
+     "name": "Cyber Sailors",
+     "place": "Scituate, Massachusetts",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 527020,
+    "url": "https://www.chiefdelphi.com/t/frc-8626-cyber-sailors-2027-build-thread/527020",
+    "title": "FRC 8626 Cyber Sailors 2027 Build Thread",
+    "startedAt": "2026-12-13T13:53:38.331Z",
+    "lastPostAt": "2026-12-29T15:06:46.346Z",
+    "posts": 13,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@CyberSailors8626",
+      "label": "YouTube: @CyberSailors8626"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t527536",
+   "teams": [
+    {
+     "number": 8608,
+     "name": "Wattage",
+     "place": "Battle Creek, Michigan",
+     "michigan": true
+    }
+   ],
+   "thread": {
+    "id": 527536,
+    "url": "https://www.chiefdelphi.com/t/8608-wattage-2027-build-thread/527536",
+    "title": "8608 Wattage // 2027 Build Thread",
+    "startedAt": "2026-12-28T22:34:48.604Z",
+    "lastPostAt": "2026-12-29T05:59:56.386Z",
+    "posts": 3,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@Team8608Robotics",
+      "label": "YouTube: @Team8608Robotics"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t527502",
+   "teams": [
+    {
+     "number": 1511,
+     "name": "Rolling Thunder",
+     "place": "Penfield, New York",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 527502,
+    "url": "https://www.chiefdelphi.com/t/frc-1511-rolling-thunder-2027-build-thread/527502",
+    "title": "FRC 1511 Rolling Thunder | 2027 Build Thread",
+    "startedAt": "2026-12-28T03:19:47.200Z",
+    "lastPostAt": "2026-12-29T03:56:19.373Z",
+    "posts": 4,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/2752c5752735b6fac899c522/w/ddfac65b10ee3598b3ca7c94/e/a7e9a93f25998cbd20fd36ce",
+      "label": "Onshape document"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/frc1511",
+      "label": "frc1511"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/u-0I0WJAyiI?si=9dTIDJH8cl4q2gqW",
+      "label": "Qualification 115 - FIRST Championship - FIRST Robotics Competition…"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t526135",
+   "teams": [
+    {
+     "number": 4926,
+     "name": "GalacTech",
+     "place": "Columbus, Indiana",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 526135,
+    "url": "https://www.chiefdelphi.com/t/4926-galactech-2027-build-thread-open-alliance/526135",
+    "title": "4926 GalacTech | 2027 Build Thread | Open Alliance",
+    "startedAt": "2026-11-12T22:37:05.620Z",
+    "lastPostAt": "2026-12-28T21:30:44.513Z",
+    "posts": 9,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://team4926.autodesk360.com/g/shares/SH0b002QT4f665d759cf0a79f323e5eab0fb",
+      "label": "Fusion"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/document/d/1UNgg4NkucatW0KAAVbgeFqUAxnyLJ5dlPLJSAf2lO4I/edit?usp=sharing",
+      "label": "4926 GalacTech FRC Design Manual"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t526079",
+   "teams": [
+    {
+     "number": 95,
+     "name": "Grasshoppers",
+     "place": "White River Junction, Vermont",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 526079,
+    "url": "https://www.chiefdelphi.com/t/95-the-grasshoppers-2027-build-thread/526079",
+    "title": "95 The Grasshoppers 2027 Build Thread",
+    "startedAt": "2026-11-11T22:16:11.507Z",
+    "lastPostAt": "2026-12-28T19:50:15.684Z",
+    "posts": 9,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "code",
+      "url": "https://github.com/first95",
+      "label": "first95"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/channel/UCRXcfSYmEfn7XpdtmPtiFZA",
+      "label": "YouTube video"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=26AaDEPRhIE",
+      "label": "Grace Hopper’s Most Dangerous Phrase"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t527495",
+   "teams": [
+    {
+     "number": 862,
+     "name": "Lightning Robotics",
+     "place": "Canton, Michigan",
+     "michigan": true
+    }
+   ],
+   "thread": {
+    "id": 527495,
+    "url": "https://www.chiefdelphi.com/t/frc-862-lightning-robotics-2027-build-blog/527495",
+    "title": "FRC 862 Lightning Robotics | 2027 Build Blog",
+    "startedAt": "2026-12-27T21:31:45.745Z",
+    "lastPostAt": "2026-12-27T21:31:45.912Z",
+    "posts": 1,
+    "hasPictures": true,
+    "links": []
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t525643",
+   "teams": [
+    {
+     "number": 2358,
+     "name": "Bearbotics",
+     "place": "Lake Zurich, Illinois",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 525643,
+    "url": "https://www.chiefdelphi.com/t/2358-bearbotics-build-blog-2027-biocore-open-alliance/525643",
+    "title": "2358 Bearbotics | Build Blog 2027 BIOCORE | Open Alliance",
+    "startedAt": "2026-10-26T17:19:30.089Z",
+    "lastPostAt": "2026-12-27T17:05:55.770Z",
+    "posts": 6,
+    "hasPictures": true,
+    "links": []
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t527291",
+   "teams": [
+    {
+     "number": 5000,
+     "name": "HAMMERHEADS",
+     "place": "Hingham, Massachusetts",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 527291,
+    "url": "https://www.chiefdelphi.com/t/frc-5000-hammerheads-2027-build-thread/527291",
+    "title": "FRC 5000 Hammerheads 2027 Build Thread",
+    "startedAt": "2026-12-20T03:46:37.468Z",
+    "lastPostAt": "2026-12-24T20:34:02.900Z",
+    "posts": 13,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "code",
+      "url": "https://github.com/hammerheads5000",
+      "label": "hammerheads5000"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@Hammerheads5000",
+      "label": "YouTube: @Hammerheads5000"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/frc5000/",
+      "label": "Instagram: frc5000"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t527382",
+   "teams": [
+    {
+     "number": 6956,
+     "name": "SHAM-ROCK-BOTICS ☘",
+     "place": "Westfield, Indiana",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 527382,
+    "url": "https://www.chiefdelphi.com/t/6956-open-alliance-2027/527382",
+    "title": "6956 Open Alliance 2027",
+    "startedAt": "2026-12-23T01:38:09.423Z",
+    "lastPostAt": "2026-12-24T01:14:04.792Z",
+    "posts": 5,
+    "hasPictures": false,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/a125d029ca35de41dde42624/w/16d917c3e2e448ee512b889c/e/1fab2e5653d57e39255c78f0",
+      "label": "Onshape document"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t526328",
+   "teams": [
+    {
+     "number": 8551,
+     "name": "RoNex",
+     "place": "Lewiston, Idaho",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 526328,
+    "url": "https://www.chiefdelphi.com/t/frc-8551-ronex-robotics-2027-build-thread/526328",
+    "title": "FRC 8551 RoNex Robotics 2027 Build Thread",
+    "startedAt": "2026-11-20T01:33:51.780Z",
+    "lastPostAt": "2026-12-23T08:23:41.335Z",
+    "posts": 5,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/18Eirk6gTTlyvO6GLQXvuIX8z-iaJKpcy/view?usp=drive_link",
+      "label": "Document"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t522511",
+   "teams": [
+    {
+     "number": 177,
+     "name": "Bobcat Robotics",
+     "place": "South Windsor, Connecticut",
+     "michigan": false
+    },
+    {
+     "number": 429,
+     "name": "Two Many Bobcats",
+     "place": "South Windsor, Connecticut",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 522511,
+    "url": "https://www.chiefdelphi.com/t/team-177-429-bobcat-robotics-program-2026-2027-build-thread/522511",
+    "title": "Team 177 & 429 | Bobcat Robotics Program | 2026-2027 Build Thread",
+    "startedAt": "2026-07-13T04:16:38.294Z",
+    "lastPostAt": "2026-12-23T05:05:47.567Z",
+    "posts": 91,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "code",
+      "url": "https://github.com/BobcatRobotics/SystemCore-Clone",
+      "label": "BobcatRobotics/SystemCore-Clone"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/BobcatRobotics/177-Rebuilt",
+      "label": "BobcatRobotics/177-Rebuilt"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/BobcatRobotics/429-Rebuilt",
+      "label": "BobcatRobotics/429-Rebuilt"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@bobcatrobotics",
+      "label": "YouTube: @bobcatrobotics"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/bobcatrobotics/",
+      "label": "Instagram: bobcatrobotics"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t527379",
+   "teams": [
+    {
+     "number": 4392,
+     "name": "The Deceivers",
+     "place": "Brimley, Michigan",
+     "michigan": true
+    }
+   ],
+   "thread": {
+    "id": 527379,
+    "url": "https://www.chiefdelphi.com/t/4392-the-deceivers-2027-build-blog/527379",
+    "title": "4392 The Deceivers | 2027 Build Blog",
+    "startedAt": "2026-12-23T00:43:48.793Z",
+    "lastPostAt": "2026-12-23T00:43:49.017Z",
+    "posts": 1,
+    "hasPictures": false,
+    "links": [
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@thedeceivers",
+      "label": "YouTube: @thedeceivers"
+     },
+     {
+      "kind": "photos",
+      "url": "https://photos.deceivers.org/FRC-2027",
+      "label": "FRC 2027 - Deceivers Robotics"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t520507",
+   "teams": [
+    {
+     "number": 9449,
+     "name": "Yellowjackets",
+     "place": "Calgary, Alberta, Canada",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 520507,
+    "url": "https://www.chiefdelphi.com/t/frc-9449-yellowjackets-2027-build-thread-open-alliance/520507",
+    "title": "FRC 9449 Yellowjackets 2027 Build Thread | Open Alliance",
+    "startedAt": "2026-05-08T23:03:36.177Z",
+    "lastPostAt": "2026-12-22T01:16:48.164Z",
+    "posts": 7,
+    "hasPictures": true,
+    "links": []
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t508994",
+   "teams": [
+    {
+     "number": 5826,
+     "name": "Avis Automata",
+     "place": "Chippewa Falls, Wisconsin",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 508994,
+    "url": "https://www.chiefdelphi.com/t/avis-automata-5826-open-alliance-2026/508994",
+    "title": "Avis Automata 5826 - Open Alliance 2026",
+    "startedAt": "2025-12-10T13:51:24.861Z",
+    "lastPostAt": "2026-12-21T16:35:05.286Z",
+    "posts": 84,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/db0f7ac2574e1db9f95fd720/w/9a72407b10b76f6fbee11d6d/e/d76b6489457fd42c14b2337c?renderMode=0&uiState=697b90b79980edad0f14a4d8",
+      "label": "Onshape document #1"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/b8b6953128bf0b3b1e0f8a7e/w/f602a067bc3dfc62cf4e5d2b/e/3b771e0924edb6fa24a37b28?renderMode=0&uiState=6969c1d229ce512c991fa88c",
+      "label": "Onshape document #2"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/ec023a40314a099caaee1e4a/w/166f751737ce38f3493b5163/e/cabfd22030de23ab856416a4?renderMode=0&uiState=696db46c2c7a1d90e6810796",
+      "label": "Onshape document #3"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/c4d20f76e054d14037c2f4af/w/f7cfb2fa42a268e2040f9359/e/5892a93b9324ac1a9f031ae1?renderMode=0&uiState=69bc940b8c127c3cc2605044",
+      "label": "Onshape document #4"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/d816c815e67dc259db01f655/w/eb09cb1ce50e866af7d43c3c/e/eb637b14c7c92608cb6c25e5?renderMode=0&uiState=69a9b656f26d420164b37219",
+      "label": "Onshape document #5"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=G9Ls1Sy9WXk",
+      "label": "Charged Up - Human Player Simulation"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=0vwSat1yQ8g",
+      "label": "Upgrades to \"The Meg\""
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=fU0479ouv5E",
+      "label": "Human \"Robots\" play REBUILT!"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=RhfuKh0JkVc&t=2072s",
+      "label": "Kickoff to Concept - Engineering Design Process & 1st Week of Build…"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=6n653mbNTtk",
+      "label": "5826 Week Zero Auto Shoot"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/document/d/1ysLzqKsIL9fqoDjQKSYfM8l286brTfPNnsnlDPCmtA4/edit?usp=sharing",
+      "label": "Tech Binder 2026"
+     }
+    ]
+   },
+   "season": "last"
+  },
+  {
+   "key": "t527278",
+   "teams": [
+    {
+     "number": 5951,
+     "name": "Makers Assemble",
+     "place": "Tel Aviv, Tel-Aviv, Israel",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 527278,
+    "url": "https://www.chiefdelphi.com/t/frc-5951-makers-assemble-2027-build-thread-open-alliance-2027/527278",
+    "title": "FRC 5951 Makers Assemble 2027 Build Thread | Open Alliance 2027",
+    "startedAt": "2026-12-19T20:46:08.494Z",
+    "lastPostAt": "2026-12-20T03:30:55.125Z",
+    "posts": 2,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "code",
+      "url": "https://github.com/ma5951",
+      "label": "ma5951"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t527094",
+   "teams": [
+    {
+     "number": 8069,
+     "name": "Super Hornets",
+     "place": "Saint Charles, Missouri",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 527094,
+    "url": "https://www.chiefdelphi.com/t/frc-8069-the-super-hornets-build-blog-2027/527094",
+    "title": "FRC 8069 The Super Hornets | Build Blog 2027",
+    "startedAt": "2026-12-15T23:55:11.201Z",
+    "lastPostAt": "2026-12-19T22:27:19.384Z",
+    "posts": 4,
+    "hasPictures": true,
+    "links": []
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t524147",
+   "teams": [
+    {
+     "number": 3061,
+     "name": "Huskie Robotics",
+     "place": "Naperville, Illinois",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 524147,
+    "url": "https://www.chiefdelphi.com/t/frc-3061-huskie-robotics-2026-preseason-build-thread/524147",
+    "title": "FRC 3061 Huskie Robotics | 2026 Preseason Build Thread",
+    "startedAt": "2026-09-15T00:05:40.418Z",
+    "lastPostAt": "2026-12-18T03:16:43.137Z",
+    "posts": 8,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "code",
+      "url": "https://github.com/HuskieRobotics/3061-lib",
+      "label": "HuskieRobotics/3061-lib"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/HuskieRobotics",
+      "label": "HuskieRobotics"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/HuskieRobotics/log-analyzer/releases/tag/v2.0.0",
+      "label": "HuskieRobotics/log-analyzer"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@team3061",
+      "label": "YouTube: @team3061"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/document/d/1UlYfD0W5qZeU68_lzwKsRpUFHavjaeJwXAD8fIZrJz8/edit",
+      "label": "Assembly"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/document/d/1BmpI3QezPo99orOB5htWceNYflp3rFtrR4Gjeb4tXeo/edit",
+      "label": "Software"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/document/d/1FPYj-gMHoSbAt7GXONmmv94qCSsAX4nEMzY2t6HFtME/edit",
+      "label": "Curriculum and Lesson Plan Recommendations"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/document/d/1Zw9rPk5O8Bd3_e7Ufys2-W-UzXX0erME/edit",
+      "label": "Team3061_Strategy_Preseason_Curriculum.docx"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/document/d/10gLneVtnQFzY0zEvnR5apy5I-gNcTZ6uhCoOZup_DoM/edit?tab=t.0",
+      "label": "Design & Build Guide"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t526148",
+   "teams": [
+    {
+     "number": 9644,
+     "name": "NEIA Robotics",
+     "place": "Marlborough, Massachusetts",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 526148,
+    "url": "https://www.chiefdelphi.com/t/9644-neia-robotics-2027-build-thread/526148",
+    "title": "9644 NEIA Robotics | 2027 Build Thread",
+    "startedAt": "2026-11-13T14:38:40.725Z",
+    "lastPostAt": "2026-12-17T19:44:02.348Z",
+    "posts": 7,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@NEIARobotics",
+      "label": "YouTube: @NEIARobotics"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t527173",
+   "teams": [
+    {
+     "number": 2656,
+     "name": "Quasics",
+     "place": "Monroeville, Pennsylvania",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 527173,
+    "url": "https://www.chiefdelphi.com/t/quasics-2656-2027-build-thread/527173",
+    "title": "Quasics 2656 | 2027 Build Thread",
+    "startedAt": "2026-12-17T13:43:53.556Z",
+    "lastPostAt": "2026-12-17T15:57:54.473Z",
+    "posts": 2,
+    "hasPictures": false,
+    "links": [
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/frc2656",
+      "label": "YouTube video"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t526540",
+   "teams": [
+    {
+     "number": 9277,
+     "name": "Sparkans",
+     "place": "Calgary, Alberta, Canada",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 526540,
+    "url": "https://www.chiefdelphi.com/t/9277-sparkans-2027-build-thread-open-alliance/526540",
+    "title": "9277 Sparkans | 2027 Build Thread | Open Alliance",
+    "startedAt": "2026-11-30T18:16:38.611Z",
+    "lastPostAt": "2026-12-16T21:22:49.635Z",
+    "posts": 7,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://stemia.onshape.com/documents/20576af4975bdb5fdc7f7234",
+      "label": "Onshape document"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtube.com/@stemiasparkans",
+      "label": "YouTube: @stemiasparkans"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/sparkans.frc/reel/Dg0MgG1pSrM/",
+      "label": "Instagram: sparkans.frc #1"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/sparkans.frc/reel/Dg0Mr_ipzrq/",
+      "label": "Instagram: sparkans.frc #2"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t527102",
+   "teams": [
+    {
+     "number": 6381,
+     "name": "Red Raider Robotics",
+     "place": "Sheboygan, Wisconsin",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 527102,
+    "url": "https://www.chiefdelphi.com/t/frc-6381-red-raider-robotics-2027-build-thread/527102",
+    "title": "FRC 6381 | Red Raider Robotics | 2027 Build Thread |",
+    "startedAt": "2026-12-16T01:30:45.591Z",
+    "lastPostAt": "2026-12-16T16:14:14.019Z",
+    "posts": 3,
+    "hasPictures": true,
+    "links": []
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t524061",
+   "teams": [
+    {
+     "number": 1710,
+     "name": "The Ravonics Revolution",
+     "place": "Olathe, Kansas",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 524061,
+    "url": "https://www.chiefdelphi.com/t/frc-team-1710-2027-build-thread-open-alliance/524061",
+    "title": "FRC Team 1710 | 2027 Build Thread | Open Alliance",
+    "startedAt": "2026-09-12T17:44:08.307Z",
+    "lastPostAt": "2026-12-15T23:28:47.751Z",
+    "posts": 9,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://a360.co/4knuGef",
+      "label": "Fusion"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@FIRST_Team_1710",
+      "label": "YouTube: @FIRST_Team_1710"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=xDgiuu5cdjQ",
+      "label": "Cowtown Throwdown Recap 2026"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=FAUxJP5xxhQ",
+      "label": "Finals 1 CTTD 2026"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=8XQ_-iGYDOg",
+      "label": "10/20 Pre-Cowtown Testing"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/team1710/",
+      "label": "Instagram: team1710"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t509971",
+   "teams": [
+    {
+     "number": 3847,
+     "name": "Spectrum   -△◅",
+     "place": "Houston, Texas",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 509971,
+    "url": "https://www.chiefdelphi.com/t/spectrum-3847-build-blog-2026/509971",
+    "title": "Spectrum 3847 | Build Blog 2026",
+    "startedAt": "2026-01-08T01:23:54.974Z",
+    "lastPostAt": "2026-12-15T21:57:21.939Z",
+    "posts": 453,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/363f51f69b0f6094e6657347/w/2da37c11ab641d1d095c37e0/e/8be1326937f1025569256854",
+      "label": "Onshape document"
+     },
+     {
+      "kind": "cad",
+      "url": "http://2026cad.spectrum3847.org/",
+      "label": "CAD"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/Spectrum3847/2026-Spectrum",
+      "label": "Spectrum3847/2026-Spectrum"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtube.com/shorts/DbQt0K-1XOs?si=7O2FYS1f0Cq6wF2p",
+      "label": "8076X Tier 3 Climb | V5RC High Stakes"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/shorts/WWZeXu_h2z0",
+      "label": "Top Stake Score! - 3rd Tier Climb - Vex High Stakes"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/Lx8D4z-M5oE?si=47JU7UJIZLkvDz-U",
+      "label": "Balls Only Match - 2017 Chezy Champs"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=k-m215ZxPS8",
+      "label": "2006 FIRST Championship - Einstein Finals 1"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/shorts/gSyrTdTPANE",
+      "label": "FRC 6328 Six Ball Auto FIRST Robotics 2021 Infinite Recharge"
+     },
+     {
+      "kind": "photos",
+      "url": "https://photos.spectrum3847.org/2026-FRC",
+      "label": "2026 FRC - Spectrum 3847"
+     },
+     {
+      "kind": "photos",
+      "url": "https://photos.spectrum3847.org/2026-FRC/Robot-Building-2026/Week-One-2026",
+      "label": "Week 1 - 2026 - Spectrum 3847"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/16tM77LcyGANcwoDcXoxupw-kKU2cYttO/view?usp=drive_link",
+      "label": "Document"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/spreadsheets/d/1X8sFPnlWP14V0wYSxoF1LuetAZynGyXbOrKFyGef9-s/edit?usp=sharing",
+      "label": "[Public] States 26 Data Analysis"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/spreadsheets/d/1iPkkm2T8IXfdn00tTJ4q6X1xXZbsGG2vwoiI_vjxyy8/edit?usp=sharing",
+      "label": "Public SC1 2026"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/spreadsheets/d/1C_8LhnpZOpUqKleU-gv8E7-MyWYgQFoC_jytZs9G1M4/edit?usp=sharing",
+      "label": "PUBLIC 2026 Houston Data"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/spreadsheets/d/1h35p8-HfJT6EXi62XrcwfU1a8ZWDeRTA5MHFDqnVX8s/edit?usp=sharing",
+      "label": "Public Scouting Data - Space City 2"
+     }
+    ]
+   },
+   "season": "last"
+  },
+  {
+   "key": "t527087",
+   "teams": [
+    {
+     "number": 2980,
+     "name": "Whidbey Island Wildcats",
+     "place": "Oak Harbor, Washington",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 527087,
+    "url": "https://www.chiefdelphi.com/t/team-2980-2027-open-source-thread/527087",
+    "title": "Team 2980 2027 Open Source Thread",
+    "startedAt": "2026-12-15T18:51:54.150Z",
+    "lastPostAt": "2026-12-15T18:51:54.468Z",
+    "posts": 1,
+    "hasPictures": false,
+    "links": [
+     {
+      "kind": "video",
+      "url": "https://music.youtube.com/watch?v=IT8XvzIfi4U&si=HDXU9_kBeyZrN6W1&drli=1",
+      "label": "No Woman, No Cry (Official Video)"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t508129",
+   "teams": [
+    {
+     "number": 3284,
+     "name": "Camdenton  LASER 3284",
+     "place": "Camdenton, Missouri",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 508129,
+    "url": "https://www.chiefdelphi.com/t/frc-team-3284-2026-build-thread-open-alliance/508129",
+    "title": "FRC Team 3284 | 2026 Build Thread | Open Alliance",
+    "startedAt": "2025-11-13T00:07:56.819Z",
+    "lastPostAt": "2026-12-14T18:36:55.877Z",
+    "posts": 12,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@LASER-ju1kk",
+      "label": "YouTube: @LASER-ju1kk"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=Ft8cWCfulXw",
+      "label": "Build Season Week Two Recap 2026  II  LASER 3284"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=tooZhJHi6Ow",
+      "label": "Build Season Week One Recap 2026  II  LASER 3284"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/laser3284?utm_source=ig_web_button_share_sheet&igsh=aXo3emVqYTY4Mmoz",
+      "label": "Instagram: laser3284"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/drive/u/0/folders/1nh8uGAciZ73ELEnneh-Ga7il4Hw5XJfw",
+      "label": "3284 MK5N Tread 2026"
+     }
+    ]
+   },
+   "season": "last"
+  },
+  {
+   "key": "t521559",
+   "teams": [
+    {
+     "number": 2102,
+     "name": "Team Paradox",
+     "place": "Encinitas, California",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 521559,
+    "url": "https://www.chiefdelphi.com/t/2102-build-thread-2026-2027-open-alliance/521559",
+    "title": "2102 Build Thread 2026-2027 Open Alliance",
+    "startedAt": "2026-06-02T16:39:14.877Z",
+    "lastPostAt": "2026-12-14T17:28:28.958Z",
+    "posts": 108,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/8dfe678546cd0d63100205c4/w/b51004aaef028dbbbcc1f0ea/e/44b57e7bb3c3f603b150c947?renderMode=0&uiState=6b10cd319588ea8c04d544c8",
+      "label": "Onshape document #1"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/1eb802eb4989039c376790ad/w/a05cd604db360ff0d889299b/e/5c1c63dc94641ff946312735?renderMode=0&uiState=6b1d7c27b1e5f60e5e2d1d14",
+      "label": "Onshape document #2"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/Paradox2102/frc-vision-scorer",
+      "label": "Paradox2102/frc-vision-scorer"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/Paradox2102/2026-Offseason",
+      "label": "Paradox2102/2026-Offseason"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/Paradox2102/PrettyDocs",
+      "label": "Paradox2102/PrettyDocs"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/Paradox2102/ParadoxDiagram",
+      "label": "Paradox2102/ParadoxDiagram"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=UBdJyIItVEE",
+      "label": "Shooting multiple + jam"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=l8hxlxIz33A",
+      "label": "First shots!"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=h-2hcd6P27k",
+      "label": "It's back!"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/a68wQP1ebiY?t=7",
+      "label": "Qualification 74 - FIRST Championship - FIRST Robotics Competition…"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=dLhuBx1LJIA",
+      "label": "Parallax: FRC Vision Scouting"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t526093",
+   "teams": [
+    {
+     "number": 694,
+     "name": "StuyPulse",
+     "place": "New York, New York",
+     "michigan": false
+    },
+    {
+     "number": 516,
+     "name": "StuyPlus",
+     "place": "New York, New York",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 526093,
+    "url": "https://www.chiefdelphi.com/t/frc-694-stuypulse-516-stuyplus-2027-build-thread-open-alliance/526093",
+    "title": "FRC 694 StuyPulse + 516 StuyPlus | 2027 Build Thread | Open Alliance",
+    "startedAt": "2026-11-12T01:47:37.167Z",
+    "lastPostAt": "2026-12-13T03:57:50.883Z",
+    "posts": 22,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/26833e9a85262b4f4ec85451/w/171388137ce5be18647054c5/e/f4dac89fcec4d2463a11d003?renderMode=0&uiState=6aebf94efe9d9c0819a417f4",
+      "label": "Onshape document"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/StuyPulse",
+      "label": "StuyPulse"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/StuyPulse/StuyPlus-2026/blob/e3ff095c9c3467c883de938ac27a199d01833424/src/main/java/com/stuypulse/robot/commands/auton/bline/BLineAuton.java#L56",
+      "label": "StuyPulse/StuyPlus-2026"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/robototes/REBUILT2026/blob/AutoStuff2/src/main/java/frc/robot/subsystems/auto/BLine/Autos.java",
+      "label": "robototes/REBUILT2026"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/frc6995/Offseasonbot-2026-public/blob/main/src/main/java/frc/robot/autos/Autos.java",
+      "label": "frc6995/Offseasonbot-2026-public"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/StuyPulse/Tribecbot-Commands-v3",
+      "label": "StuyPulse/Tribecbot-Commands-v3"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@StuyPulse",
+      "label": "YouTube: @StuyPulse"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/stuypulse/",
+      "label": "Instagram: stuypulse"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t526988",
+   "teams": [
+    {
+     "number": 342,
+     "name": "Burning Magnetos",
+     "place": "North Charleston, South Carolina",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 526988,
+    "url": "https://www.chiefdelphi.com/t/frc-team-342-the-burning-magnetos-2027-build-thread/526988",
+    "title": "FRC Team 342, The Burning Magnetos | 2027 Build Thread",
+    "startedAt": "2026-12-12T16:38:28.696Z",
+    "lastPostAt": "2026-12-12T16:38:28.948Z",
+    "posts": 1,
+    "hasPictures": false,
+    "links": []
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t526871",
+   "teams": [
+    {
+     "number": 3749,
+     "name": "Team Optix",
+     "place": "San Diego, California",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 526871,
+    "url": "https://www.chiefdelphi.com/t/frc-3749-team-optix-2027-build-thread-open-alliance/526871",
+    "title": "FRC 3749 Team Optix | 2027 Build Thread | Open Alliance",
+    "startedAt": "2026-12-09T00:49:49.723Z",
+    "lastPostAt": "2026-12-09T00:49:50.031Z",
+    "posts": 1,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@Optix3749",
+      "label": "YouTube: @Optix3749"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t509731",
+   "teams": [
+    {
+     "number": 4458,
+     "name": "Infernobotix",
+     "place": "Center Moriches, New York",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 509731,
+    "url": "https://www.chiefdelphi.com/t/team-4458-infernobotix-open-alliance-2026-build-thread/509731",
+    "title": "Team 4458 - Infernobotix | Open Alliance 2026 | Build Thread",
+    "startedAt": "2026-01-04T01:37:10.749Z",
+    "lastPostAt": "2026-12-07T21:43:30.060Z",
+    "posts": 27,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/4556b19164283c0a4b1d54b9/w/52d05569b9d7de6c9b5a9c73/e/e9e77c2331fe0e3cca6fe210",
+      "label": "Onshape document #1"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/5e5141bd81d9dea2d4d1a2d0/w/fb2628996a8d7ccc51171447/e/fc0eb8928313a0137f8ca45e?renderMode=0&uiState=6a0e4ab7cfe834d0082533fc",
+      "label": "Onshape document #2"
+     }
+    ]
+   },
+   "season": "last"
+  },
+  {
+   "key": "t526786",
+   "teams": [
+    {
+     "number": 9692,
+     "name": "Sigma",
+     "place": "Mumbai, Maharashtra, India",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 526786,
+    "url": "https://www.chiefdelphi.com/t/frc-sigma-9692-open-alliance-build-thread-biocore-2027/526786",
+    "title": "FRC Sigma 9692 Open Alliance Build Thread- Biocore 2027!",
+    "startedAt": "2026-12-06T12:47:00.140Z",
+    "lastPostAt": "2026-12-06T20:40:10.627Z",
+    "posts": 2,
+    "hasPictures": false,
+    "links": []
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t526650",
+   "teams": [
+    {
+     "number": 3175,
+     "name": "Knight Vision",
+     "place": "Grosse Pointe Woods, Michigan",
+     "michigan": true
+    }
+   ],
+   "thread": {
+    "id": 526650,
+    "url": "https://www.chiefdelphi.com/t/3175-knight-vision-2027-build-thread/526650",
+    "title": "3175 Knight Vision | 2027 Build Thread",
+    "startedAt": "2026-12-03T19:22:45.813Z",
+    "lastPostAt": "2026-12-03T19:22:46.064Z",
+    "posts": 1,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "code",
+      "url": "https://github.com/frc3175",
+      "label": "frc3175"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/knightvision3175/followers/mutualOnly?hl=en",
+      "label": "Instagram: knightvision3175"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t526648",
+   "teams": [
+    {
+     "number": 8727,
+     "name": "Glitch 2.0",
+     "place": "Asheville, North Carolina",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 526648,
+    "url": "https://www.chiefdelphi.com/t/team-8727-glitch-2-0-2027-build-thread/526648",
+    "title": "Team 8727 Glitch 2.0 | 2027 Build Thread",
+    "startedAt": "2026-12-03T18:28:28.123Z",
+    "lastPostAt": "2026-12-03T18:28:28.428Z",
+    "posts": 1,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/8727glitch2.0/",
+      "label": "Instagram: 8727glitch2.0"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t526155",
+   "teams": [
+    {
+     "number": 9062,
+     "name": "Critical Circuits",
+     "place": "Hamilton, Ontario, Canada",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 526155,
+    "url": "https://www.chiefdelphi.com/t/9062-critical-circuits-2027-build-blog-robots-done-quick/526155",
+    "title": "9062 Critical Circuits | 2027 Build Blog & Robots Done Quick",
+    "startedAt": "2026-11-13T16:10:21.120Z",
+    "lastPostAt": "2026-12-03T16:17:01.139Z",
+    "posts": 4,
+    "hasPictures": true,
+    "links": []
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t526639",
+   "teams": [
+    {
+     "number": 7407,
+     "name": "Wired Boars",
+     "place": "Wallingford, Connecticut",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 526639,
+    "url": "https://www.chiefdelphi.com/t/frc-7407-wired-boars-2027-build-thread-open-alliance/526639",
+    "title": "FRC 7407 Wired Boars | 2027 Build Thread | Open Alliance",
+    "startedAt": "2026-12-03T14:28:12.531Z",
+    "lastPostAt": "2026-12-03T14:28:12.864Z",
+    "posts": 1,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "code",
+      "url": "https://github.com/Choate-Robotics",
+      "label": "Choate-Robotics"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@choaterobotics7407",
+      "label": "YouTube: @choaterobotics7407"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/choate_robotics",
+      "label": "Instagram: choate_robotics"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t526200",
+   "teams": [
+    {
+     "number": 1540,
+     "name": "Flaming Chickens",
+     "place": "Portland, Oregon",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 526200,
+    "url": "https://www.chiefdelphi.com/t/team-1540-flaming-chickens-2027-build-thread/526200",
+    "title": "Team 1540 Flaming Chickens | 2027 Build Thread",
+    "startedAt": "2026-11-14T20:39:30.885Z",
+    "lastPostAt": "2026-12-02T00:36:30.247Z",
+    "posts": 3,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "code",
+      "url": "https://github.com/flamingchickens1540",
+      "label": "flamingchickens1540"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/1540flamingchickens",
+      "label": "YouTube video"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/1540flamingchickens/",
+      "label": "Instagram: 1540flamingchickens"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/drive/folders/1hh1g7sfuOrE77gwoueKQ0uMSGIQe9xpa?usp=drive_link",
+      "label": "public videos"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t526459",
+   "teams": [
+    {
+     "number": 4322,
+     "name": "Clockwork",
+     "place": "Orange, California",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 526459,
+    "url": "https://www.chiefdelphi.com/t/frc-4322-clockwork-2027-build-thread-open-alliance/526459",
+    "title": "FRC 4322 Clockwork | 2027 Build Thread | Open Alliance",
+    "startedAt": "2026-11-26T03:26:04.574Z",
+    "lastPostAt": "2026-11-28T23:46:23.043Z",
+    "posts": 7,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "code",
+      "url": "https://github.com/4322",
+      "label": "4322"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t526424",
+   "teams": [
+    {
+     "number": 6228,
+     "name": "MAT Robotics",
+     "place": "Istanbul, Istanbul, Türkiye",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 526424,
+    "url": "https://www.chiefdelphi.com/t/frc-6228-mat-robotics-2027-build-thread/526424",
+    "title": "FRC 6228 MAT Robotics | 2027 Build Thread",
+    "startedAt": "2026-11-24T21:20:19.169Z",
+    "lastPostAt": "2026-11-24T21:20:19.496Z",
+    "posts": 1,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/1hUJrKAUXZVDtkgHYLPI9keChC-z8vZ9o/view",
+      "label": "Document"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t524845",
+   "teams": [
+    {
+     "number": 5119,
+     "name": "Team STEAM",
+     "place": "Lawrence, Kansas",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 524845,
+    "url": "https://www.chiefdelphi.com/t/frc-5119-team-steam-2027-build-thread-open-alliance/524845",
+    "title": "FRC 5119 Team STEAM | 2027 Build Thread | Open Alliance",
+    "startedAt": "2026-10-02T13:31:56.307Z",
+    "lastPostAt": "2026-11-23T03:40:27.912Z",
+    "posts": 8,
+    "hasPictures": true,
+    "links": []
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t524295",
+   "teams": [
+    {
+     "number": 5422,
+     "name": "Stormgears",
+     "place": "Westford, Massachusetts",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 524295,
+    "url": "https://www.chiefdelphi.com/t/frc-5422-stormgears-2027-build-thread-offseason-project-open-alliance/524295",
+    "title": "FRC 5422 Stormgears 2027 Build Thread | Offseason Project | Open Alliance",
+    "startedAt": "2026-09-19T03:38:17.815Z",
+    "lastPostAt": "2026-11-21T20:36:33.807Z",
+    "posts": 3,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "code",
+      "url": "https://github.com/Stormgears-FRC-5422",
+      "label": "Stormgears-FRC-5422"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@Stormgears5422",
+      "label": "YouTube: @Stormgears5422"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/stormgears_5422/",
+      "label": "Instagram: stormgears_5422"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t525325",
+   "teams": [
+    {
+     "number": 581,
+     "name": "Blazing Bulldogs",
+     "place": "San Jose, California",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 525325,
+    "url": "https://www.chiefdelphi.com/t/team-581-blazing-bulldogs-2026-offseason-releases/525325",
+    "title": "Team 581 Blazing Bulldogs 2026 Offseason Releases",
+    "startedAt": "2026-10-16T15:14:53.110Z",
+    "lastPostAt": "2026-11-20T21:59:20.310Z",
+    "posts": 4,
+    "hasPictures": false,
+    "links": [
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/document/d/1dx4q74rEP4S1kzQTg-ldw_ij75Jtj_3MzrJO7Kz-UUQ/edit?usp=sharing",
+      "label": "BB581 2026 Pit Checklists"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/1s-w86NXStpZo2atd87C_et2nQARxvojK/view?usp=drive_link",
+      "label": "Document"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/presentation/d/1adUPu3eFabTelUKECyrceP3Syg9IDv4yiUMKLVRpGCw/edit?slide=id.g45be978dd8_2_0#slide=id.g45be978dd8_2_0",
+      "label": "BB581 2026 Pit Crew Training"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/presentation/d/1hWipW0kBh-vv67v9YfbFuoONc3pI-hGMV4370qyebsU/edit?usp=sharing",
+      "label": "BB581 2026 Assembly & Pit FMC Shop Tour"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/presentation/d/1zUmGq2FPIWWHa-iwpgZunub0T40YzjzZ3N7og9o7K7Q/edit?slide=id.g45be978dd8_2_0#slide=id.g45be978dd8_2_0",
+      "label": "BB581 2026 Pit Rotations Training"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t525952",
+   "teams": [
+    {
+     "number": 157,
+     "name": "AZTECHS",
+     "place": "Marlborough, Massachusetts",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 525952,
+    "url": "https://www.chiefdelphi.com/t/frc-157-the-aztechs-2027-build-thread-open-alliance/525952",
+    "title": "FRC 157 The AZTECHS | 2027 Build Thread | Open Alliance",
+    "startedAt": "2026-11-06T20:24:31.971Z",
+    "lastPostAt": "2026-11-06T20:24:32.269Z",
+    "posts": 1,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/b680b9a90fe03601d761eec7/w/3341572d5d41711733d4874a/e/a97cb577442eae59d2d322db",
+      "label": "Onshape document #1"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/58463801807e0fed9b5d303c/w/a344c7017930f71374b2afcc/e/b4a1cfdc3e26650a41ad896f",
+      "label": "Onshape document #2"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/Aztechs157/FRC2026",
+      "label": "Aztechs157/FRC2026"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t509595",
+   "teams": [
+    {
+     "number": 6328,
+     "name": "Mechanical Advantage",
+     "place": "Littleton, Massachusetts",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 509595,
+    "url": "https://www.chiefdelphi.com/t/frc-6328-mechanical-advantage-2026-build-thread/509595",
+    "title": "FRC 6328 Mechanical Advantage 2026 Build Thread",
+    "startedAt": "2025-12-30T16:22:18.962Z",
+    "lastPostAt": "2026-11-03T18:27:31.530Z",
+    "posts": 966,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/283bff0bc0d3a95823a49284/w/38d23e3dbe480c0b5f483e0c/e/b360d7a16b35edce363088f6",
+      "label": "Onshape document #1"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/2da573df9d139d7a1e0f08a8/w/5266e52966df9f56fcb472f0/e/15a6a42133f059b818ad5264?renderMode=0&uiState=6a3c0abd503013f18e1f0104",
+      "label": "Onshape document #2"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/3d7c9c31fe9b2c3c2b60d712/w/1e1b08e571a39a30e64d31f5/e/b3a58e0534dc81af7ae38372?renderMode=0&uiState=6968055cb7854dce704d608e",
+      "label": "Onshape document #3"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/d77939eb2949da2818a17a2b/w/66a08a06a78d03eb2b3e766e/e/0c98df107bd4bdf37c113658?renderMode=0&uiState=6a3c0d4b82dd2f7ee34184be",
+      "label": "Onshape document #4"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/59546a4e9445f09879592487/w/ca17d828770f8f4def70ac1d/e/2169f44c086e8c3dd94930e9?renderMode=0&uiState=697b8280426c54f18e7c1054",
+      "label": "Onshape document #5"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/LittletonRobotics",
+      "label": "YouTube video"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/shorts/xdQyNLH7V8E",
+      "label": "FRC6328 2026 Alpha Intake Testing #frc #rebuilt"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/shorts/eJxEpU1QTGc",
+      "label": "FRC6328 2026 118 Hopper Rev 3"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/shorts/1xOtvj5VuAk",
+      "label": "FRC4481 - 2026 Prototypes \"Shorts\" - 4.3 - 1 Axle 1cm compression T…"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/0OY7x2hGl64?t=47",
+      "label": "FRC125 - The NUTRONs - 2017 Reveal"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/reel/DZlQhhARD8B/?igsh=YjAwdXkwZnM0YnZz",
+      "label": "Instagram post"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/1jdVGivUltPaQ3_wGDXRlkQZBLpTBDL2V/view?usp=sharing",
+      "label": "Document"
+     }
+    ]
+   },
+   "season": "last"
+  },
+  {
+   "key": "t523673",
+   "teams": [
+    {
+     "number": 4201,
+     "name": "The Vitruvian Bots",
+     "place": "El Segundo, California",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 523673,
+    "url": "https://www.chiefdelphi.com/t/frc-4201-the-vitruvian-bots-2026-offseason-blog-open-alliance/523673",
+    "title": "FRC 4201 The Vitruvian Bots | 2026 Offseason Blog | Open Alliance",
+    "startedAt": "2026-08-28T02:40:22.581Z",
+    "lastPostAt": "2026-10-30T21:58:18.920Z",
+    "posts": 23,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/e327a734c134aaa266fe943c/w/d90155a3f318e4efcd4b5ec0/e/f1902271a5a9e1adbce14705?renderMode=0&uiState=6a984e032c5c74f3050ad622",
+      "label": "Onshape document #1"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/74ebcdcb7c8c8427d12c8215/w/5d034a4b80fbf4c1781701c6/e/a70d96c6fb01dd95313b29df",
+      "label": "Onshape document #2"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/1a493865bb10b79fc602d5a5/w/b1d44dc4a58dd92a9e37c56e/e/88fad2c1470db29c0ca9ff23",
+      "label": "Onshape document #3"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/4201vitruvianbots",
+      "label": "4201vitruvianbots"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=ByAzb3A3qsw",
+      "label": "Systemcore Crash Course 8/16/26 | SoCal Showdown"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=DUdDd5GP5Z0",
+      "label": "SoCal Showdown 2026 - Qualification 64"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=Gg1eKutdBaY",
+      "label": "SoCal Showdown 2026 - Qualification 54"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/1YxZb7dj03H5JCi9aPzIa_VVQ6gSwMfsW/view?usp=sharing",
+      "label": "Document"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t510654",
+   "teams": [
+    {
+     "number": 8324,
+     "name": "MECO Robotics",
+     "place": "Orlando, Florida",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 510654,
+    "url": "https://www.chiefdelphi.com/t/frc-8324-meco-robotics-2026-open-alliance-build-thread/510654",
+    "title": "FRC 8324 MECO Robotics | 2026 Open Alliance Build Thread",
+    "startedAt": "2026-01-11T03:18:33.171Z",
+    "lastPostAt": "2026-10-26T18:40:13.721Z",
+    "posts": 13,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "code",
+      "url": "https://github.com/MECO-Robotics/2026-Rebuilt",
+      "label": "MECO-Robotics/2026-Rebuilt"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/82-VY8docDM",
+      "label": "Privative Intake testing"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=bRsm8vD7JHI",
+      "label": "8076X Worlds Reveal | V5RC High Stakes"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=WErLk-A_kgw",
+      "label": "2022 IRI Application - FRC 1987 The Broncobots"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=0OY7x2hGl64",
+      "label": "FRC125 - The NUTRONs - 2017 Reveal"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/9xu3YTGv_58",
+      "label": "2026 8324 MECO intake prototype"
+     }
+    ]
+   },
+   "season": "last"
+  },
+  {
+   "key": "t511797",
+   "teams": [
+    {
+     "number": 9496,
+     "name": "LYNK",
+     "place": "Spindale, North Carolina",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 511797,
+    "url": "https://www.chiefdelphi.com/t/lynk-9496-build-log-2026/511797",
+    "title": "LYNK 9496 | Build Log 2026",
+    "startedAt": "2026-01-16T05:39:22.820Z",
+    "lastPostAt": "2026-10-17T15:34:46.187Z",
+    "posts": 176,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/768d7890bafac55a2a891aae/w/a270c1901be101ad8a97909d/e/df73afab8b112242516b9ad0?renderMode=0&uiState=6a30d9fa36b7550873989259",
+      "label": "Onshape document"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/LynkRobotics",
+      "label": "LynkRobotics"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/LynkRobotics/RobotCode2026/blob/86fad91951bbf386216da581eeab2701c9fbbf9d/src/main/java/frc/robot/superstructure/Superstructure.java#L100",
+      "label": "LynkRobotics/RobotCode2026"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/LynkRobotics/RobotCode2026Public/blob/6f60fc922916c545dad909ee42fa715b992a41e5/src/main/java/frc/robot/autos/Autos.java#L263",
+      "label": "LynkRobotics/RobotCode2026Public"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@LynkFRC/",
+      "label": "YouTube: @LynkFRC"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=Ul-UXK_SLsY",
+      "label": "Frc shooter plus hopper feed rate ￼"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=eDAuh6NgF2A",
+      "label": "FRC shooter and hopper floor testing"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=trdFD-FwZKk",
+      "label": "FRC shooter with floor."
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=Tbclswg5LmA",
+      "label": "Matterhorn | FRC 9496 LYNK 2026 Robot Reveal"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/lynkfrc/",
+      "label": "Instagram: lynkfrc"
+     }
+    ]
+   },
+   "season": "last"
+  },
+  {
+   "key": "t525182",
+   "teams": [
+    {
+     "number": 571,
+     "name": "Paragon Robotics",
+     "place": "Windsor, Connecticut",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 525182,
+    "url": "https://www.chiefdelphi.com/t/team-571-paragon-robotics-2026-2027-build-thread-open-alliance/525182",
+    "title": "Team 571 | Paragon Robotics | 2026-2027 Build Thread | Open Alliance",
+    "startedAt": "2026-10-12T21:30:47.410Z",
+    "lastPostAt": "2026-10-12T21:30:47.760Z",
+    "posts": 1,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "code",
+      "url": "https://github.com/WindsorCT-Robotics/ParagonRebuilt",
+      "label": "WindsorCT-Robotics/ParagonRebuilt"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@FRC571ParagonRobotics",
+      "label": "YouTube: @FRC571ParagonRobotics"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@FRC571ParagonRoboticsArchives",
+      "label": "YouTube: @FRC571ParagonRoboticsArchives"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/teamparagon571/=",
+      "label": "Instagram: teamparagon571"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t506859",
+   "teams": [
+    {
+     "number": 7691,
+     "name": "TSA All Stars",
+     "place": "Tomball, Texas",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 506859,
+    "url": "https://www.chiefdelphi.com/t/frc-7691-2025-2026-build-thread-open-alliance/506859",
+    "title": "FRC 7691 | 2025-2026 Build Thread | Open Alliance",
+    "startedAt": "2025-10-04T03:28:04.049Z",
+    "lastPostAt": "2026-10-06T14:22:49.233Z",
+    "posts": 58,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@TSAAllStarsRoboticsTeam-e3h",
+      "label": "YouTube: @TSAAllStarsRoboticsTeam-e3h"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/shorts/PVS8jQyQckU",
+      "label": "Half of TSA,s sweep Auton 26 remix"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/tsa.allstars_7691/",
+      "label": "Instagram: tsa.allstars_7691"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/document/d/1TcBglE1TveLaMC-KLAX09WI9W-2UH8q1HvBEtWfcbcI/edit?tab=t.tzvy399bpgcp",
+      "label": "FRC 7691 Pre season Match Sim data"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/1HzsKttQF9Ollh5u9C4WZvOQrTW63gTeD/view?usp=sharing",
+      "label": "Document #1"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/document/d/18yfTO1wixT2bqWWiM1rSPQ3-nAl4zNIfMEJox66Tyoc/edit?tab=t.0",
+      "label": "Drive Team TRI Planning"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/1mr_kYGvz5aRcaG5zROttxvW7WkY9nLA0/view?usp=sharing",
+      "label": "Document #2"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/document/d/1Ec2lmmsy3nSdIT0_1qA-56HSW9bjk4tBQjy0OafPvOY/edit?usp=drivesdk",
+      "label": "2026 Summer Cad Comp Design Master Doc"
+     }
+    ]
+   },
+   "season": "last"
+  },
+  {
+   "key": "t513022",
+   "teams": [
+    {
+     "number": 1155,
+     "name": "SciBorgs",
+     "place": "Bronx, New York",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 513022,
+    "url": "https://www.chiefdelphi.com/t/frc-1155-the-sciborgs-2026-build-thread-open-alliance/513022",
+    "title": "FRC 1155 The SciBorgs | 2026 Build Thread | Open Alliance",
+    "startedAt": "2026-01-28T22:54:42.143Z",
+    "lastPostAt": "2026-10-01T11:46:25.157Z",
+    "posts": 30,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "code",
+      "url": "https://github.com/SciBorgs",
+      "label": "SciBorgs"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/SciBorgs/SciGuides",
+      "label": "SciBorgs/SciGuides"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/SciBorgs/Rebuilt-2026",
+      "label": "SciBorgs/Rebuilt-2026"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@sciborgs",
+      "label": "YouTube: @sciborgs"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=0pWttwA48iQ",
+      "label": "1155 Gotham Regional Vlog 2026"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/live/Y8zxi14Xbwg?si=67&t=36182",
+      "label": "BattleCry@WPI 26 (May) - Day 1"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=hk9mF16Mp7Y",
+      "label": "1155 Hudson Valley Regional Vlog 2026"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/sciborgs/",
+      "label": "Instagram: sciborgs"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/presentation/d/1s_yFTp4IOSqYO2ZLkFcw32sXHtaDNBNydDAY3s2stF4/edit?usp=drivesdk",
+      "label": "A Comprehensive Guide to FRC Hardware"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/presentation/d/1QczUmCJop8G5i8sVH1yKOm0PqT8U0wqAKmqQes3XYOY/edit?usp=sharing",
+      "label": "Replacing the Driver: Swerve pathfinding"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/presentation/d/1jcV9fpraOFU8GzZJWN8X4lh9rg9BnE6AeToigQOw1KI/edit?usp=drivesdk",
+      "label": "An Introduction to Mechanisms"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/presentation/d/1qCm7dv6XjKzGRyRIVqLQrLQaavf256xnsWVpZa_8HIk/edit?usp=sharing",
+      "label": "PID Presentation"
+     }
+    ]
+   },
+   "season": "last"
+  },
+  {
+   "key": "t524457",
+   "teams": [
+    {
+     "number": 3161,
+     "name": "Tronic Titans",
+     "place": "Oakville, Ontario, Canada",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 524457,
+    "url": "https://www.chiefdelphi.com/t/tronic-titans-3161-build-thread-open-alliance-2027/524457",
+    "title": "Tronic Titans 3161 Build Thread | Open Alliance 2027",
+    "startedAt": "2026-09-24T17:38:59.458Z",
+    "lastPostAt": "2026-09-24T22:13:27.469Z",
+    "posts": 4,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@frc3161",
+      "label": "YouTube: @frc3161"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/ht.team3161_hcdsb/",
+      "label": "Instagram: ht.team3161_hcdsb"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t524397",
+   "teams": [
+    {
+     "number": 10063,
+     "name": "SCRAP",
+     "place": "Weymouth, Massachusetts",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 524397,
+    "url": "https://www.chiefdelphi.com/t/10063-scrap-2027-build-thread/524397",
+    "title": "10063 SCRAP 2027 Build Thread!",
+    "startedAt": "2026-09-22T23:11:00.618Z",
+    "lastPostAt": "2026-09-23T10:14:18.782Z",
+    "posts": 2,
+    "hasPictures": true,
+    "links": []
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t522131",
+   "teams": [
+    {
+     "number": 1601,
+     "name": "Quantum Samurai",
+     "place": "Long Island City, New York",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 522131,
+    "url": "https://www.chiefdelphi.com/t/team-1601-quantum-samurai-2026-rebuilt-off-season-build-thread-robot-cad-tech-binder/522131",
+    "title": "Team 1601 Quantum Samurai – 2026 REBUILT Off-Season Build Thread, Robot Cad + Tech Binder",
+    "startedAt": "2026-06-27T03:13:58.298Z",
+    "lastPostAt": "2026-07-14T13:30:13.668Z",
+    "posts": 2,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/29a0d7a8d04dfbb903b22de3/w/3922746acc50a3ef25b7c7f7/e/8450d04c1e1660e16435d645?renderMode=0&uiState=6a3ef7479659a983c7cbe5dd",
+      "label": "Onshape document"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/team1601qs/",
+      "label": "Instagram: team1601qs"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/1ZUi19Ty8cCTYoLDJtG0KWSzDuLGF5pq7/view?usp=sharing",
+      "label": "Document"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t520484",
+   "teams": [
+    {
+     "number": 8005,
+     "name": "Mega MeadowBots",
+     "place": "Las Vegas, Nevada",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 520484,
+    "url": "https://www.chiefdelphi.com/t/frc-8005-mega-meadowbots-2027-build-thread/520484",
+    "title": "FRC 8005 Mega Meadowbots 2027 Build Thread",
+    "startedAt": "2026-05-08T18:46:06.546Z",
+    "lastPostAt": "2026-05-08T18:46:06.753Z",
+    "posts": 1,
+    "hasPictures": false,
+    "links": []
+   },
+   "season": "2027"
+  }
+ ],
+ "ri3d": [
+  {
+   "key": "lssu",
+   "name": "Ri3D at LSSU",
+   "place": "Lake Superior State University, Sault Ste. Marie, Michigan",
+   "michigan": true,
+   "status": "thread",
+   "thread": {
+    "id": 526004,
+    "url": "https://www.chiefdelphi.com/t/ri3d-at-lssu-2027-build-thread/526004",
+    "title": "Ri3D at LSSU 2027 Build Thread",
+    "startedAt": "2026-11-09T00:13:33.869Z",
+    "lastPostAt": "2026-12-27T16:38:49.459Z",
+    "posts": 15,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/327ac885d0ea4f15bb6701f9/w/ecdb8bbebd5c8be97d141d3c/e/da7d1e28dbd4a10743946f26",
+      "label": "Onshape document"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/LSSU-Ri3D/swerve-template",
+      "label": "LSSU-Ri3D/swerve-template"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/LSSU-Ri3D",
+      "label": "LSSU-Ri3D"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@lssuri3d",
+      "label": "YouTube: @lssuri3d"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=q7NHhBDo96s",
+      "label": "LSSU Ri3D Parts and Donations Tour"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/lssu.ri3d/",
+      "label": "Instagram: lssu.ri3d"
+     }
+    ]
+   },
+   "lastThread": null
+  },
+  {
+   "key": "famnm",
+   "name": "FAMNM",
+   "place": "University of Michigan, Ann Arbor, Michigan",
+   "michigan": true,
+   "status": "thread",
+   "thread": {
+    "id": 527295,
+    "url": "https://www.chiefdelphi.com/t/university-of-michigan-s-famnm-is-back-for-ri3d-2027/527295",
+    "title": "University of Michigan’s FAMNM is BACK for Ri3D 2027!",
+    "startedAt": "2026-12-20T04:48:04.092Z",
+    "lastPostAt": "2026-12-20T06:16:44.495Z",
+    "posts": 2,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=YR4UWzacF_8",
+      "label": "FAMNM Ri3D FRC 2026 Rebuilt Reveal Video"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@FAMNM-Ri3D",
+      "label": "YouTube: @FAMNM-Ri3D"
+     }
+    ]
+   },
+   "lastThread": {
+    "id": 509848,
+    "url": "https://www.chiefdelphi.com/t/university-of-michigan-famnm-is-back-for-ri3d-2026/509848",
+    "title": "University of Michigan FAMNM is BACK for Ri3D 2026",
+    "startedAt": "2026-01-06T02:39:11.732Z",
+    "lastPostAt": "2026-01-14T00:40:17.686Z",
+    "posts": 8,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "code",
+      "url": "https://github.com/FAMNM/ri3d-2026",
+      "label": "FAMNM/ri3d-2026"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@FAMNM-Ri3D",
+      "label": "YouTube: @FAMNM-Ri3D"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/YR4UWzacF_8",
+      "label": "FAMNM Ri3D FRC 2026 Rebuilt Reveal Video"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.twitch.tv/famnm",
+      "label": "Twitch"
+     }
+    ]
+   }
+  },
+  {
+   "key": "mtu",
+   "name": "Ri3D@MTU",
+   "place": "Michigan Tech, Houghton, Michigan",
+   "michigan": true,
+   "status": "waiting",
+   "thread": null,
+   "lastThread": {
+    "id": 509003,
+    "url": "https://www.chiefdelphi.com/t/michigan-techs-ri3d-mtu-2026-thread/509003",
+    "title": "Michigan Tech's RI3D@MTU 2026 Thread",
+    "startedAt": "2025-12-10T18:05:02.202Z",
+    "lastPostAt": "2026-01-21T22:55:33.541Z",
+    "posts": 16,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "code",
+      "url": "https://github.com/CopperCountryRobotics",
+      "label": "CopperCountryRobotics"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@mtu_ri3d",
+      "label": "YouTube: @mtu_ri3d"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtube.com/live/BFlrBAPg4D4",
+      "label": "YouTube video"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.twitch.tv/mtu_ri3d",
+      "label": "Twitch"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtube.com/shorts/jUHJaCwbt1E",
+      "label": "RI3D@MTU | The Intake is on the Robot! #ri3d #firstrobotics #moreth…"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=5spGqo9NpEY",
+      "label": "Robot in 3 Days 2026 | Teaser"
+     },
+     {
+      "kind": "photos",
+      "url": "https://instagram.com/mtu_ri3d",
+      "label": "Instagram: mtu_ri3d"
+     }
+    ]
+   }
+  },
+  {
+   "key": "kettering",
+   "name": "Kettering University Robotics Network",
+   "place": "Kettering University, Flint, Michigan",
+   "michigan": true,
+   "status": "waiting",
+   "thread": null,
+   "lastThread": {
+    "id": 510435,
+    "url": "https://www.chiefdelphi.com/t/kettering-university-robotics-network-ri3d/510435",
+    "title": "Kettering University Robotics Network Ri3d",
+    "startedAt": "2026-01-10T19:49:59.582Z",
+    "lastPostAt": "2026-01-13T16:44:24.269Z",
+    "posts": 6,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "video",
+      "url": "https://youtu.be/NjJQoiqu_3c",
+      "label": "Essential REBUILT Rules Overview | Ri3D Kettering University"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/34fFpv8Fpng",
+      "label": "Day 1 Recap REBUILT | Ri3D Kettering University"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/u_4FSLhY9nY",
+      "label": "Day 2 Recap REBUILT | Ri3D Kettering University"
+     }
+    ]
+   }
+  },
+  {
+   "key": "refinery-ki3d",
+   "name": "The REFINERY: KitBot in 3 Days",
+   "place": "Fort Wayne, Indiana",
+   "michigan": false,
+   "status": "thread",
+   "thread": {
+    "id": 527527,
+    "url": "https://www.chiefdelphi.com/t/the-refinery-kitbot-in-3-days-2027-three-kitbots-on-swerve/527527",
+    "title": "The REFINERY KitBot in 3 Days 2027 | Three KitBots on Swerve",
+    "startedAt": "2026-12-28T17:00:57.192Z",
+    "lastPostAt": "2026-12-28T21:28:46.062Z",
+    "posts": 5,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@refineryrobotics",
+      "label": "YouTube: @refineryrobotics"
+     }
+    ]
+   },
+   "lastThread": null
+  },
+  {
+   "key": "refinery",
+   "name": "The REFINERY Ri3D",
+   "place": "Fort Wayne, Indiana",
+   "michigan": false,
+   "status": "thread",
+   "thread": {
+    "id": 527526,
+    "url": "https://www.chiefdelphi.com/t/the-refinery-ri3d-2027/527526",
+    "title": "The REFINERY Ri3D 2027",
+    "startedAt": "2026-12-28T16:59:09.370Z",
+    "lastPostAt": "2026-12-28T16:59:09.616Z",
+    "posts": 1,
+    "hasPictures": true,
+    "links": []
+   },
+   "lastThread": {
+    "id": 509382,
+    "url": "https://www.chiefdelphi.com/t/the-refinery-ri3d-2026/509382",
+    "title": "The REFINERY Ri3D 2026",
+    "startedAt": "2025-12-22T20:41:17.424Z",
+    "lastPostAt": "2026-02-13T02:19:36.249Z",
+    "posts": 21,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/49032da5db13a47b8a021077/w/132f94aaac11679bf0e11f58/e/c483e1dc2d4adda9b74e6115",
+      "label": "Onshape document #1"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/3e3735337ffebbbfc7cdc125/w/b50ce81cbe170f94f88431a1/e/cead0303b60336cdff6fd206?renderMode=0&uiState=6961fcfd6e9b11b680391ebc",
+      "label": "Onshape document #2"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@TheREFINERY-IN",
+      "label": "YouTube: @TheREFINERY-IN"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=fpLEwRgajEE",
+      "label": "YouTube video #1"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=l5K4dCZkaTs",
+      "label": "2026 Ri3D Reveal | The REFINERY"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=aq8_oz69Wmg",
+      "label": "FRC 2026 Initial Strategy Ri3D"
+     },
+     {
+      "kind": "video",
+      "url": "https://m.youtube.com/live/wpsIG-QnpXg?si=Z1Lkv43t5uQt0oNB",
+      "label": "YouTube video #2"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/the_refinery_bybnx/#",
+      "label": "Instagram: the_refinery_bybnx"
+     }
+    ]
+   }
+  },
+  {
+   "key": "purdue-nw",
+   "name": "Ri3D@PNW",
+   "place": "Purdue University Northwest, Indiana",
+   "michigan": false,
+   "status": "waiting",
+   "thread": null,
+   "lastThread": {
+    "id": 510746,
+    "url": "https://www.chiefdelphi.com/t/ri3d-pnw-build-thread/510746",
+    "title": "RI3D@PNW Build Thread",
+    "startedAt": "2026-01-11T11:57:27.885Z",
+    "lastPostAt": "2026-01-19T21:26:38.720Z",
+    "posts": 8,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=jbijD74qeHY&t=7s",
+      "label": "Ri3D at PNW: Day 1 Recap"
+     }
+    ]
+   }
+  },
+  {
+   "key": "purdue",
+   "name": "Ri3D @ Purdue",
+   "place": "Purdue University, West Lafayette, Indiana",
+   "michigan": false,
+   "status": "announced",
+   "announcedUrl": "https://github.com/Ri3DPurdue/Robot_2027",
+   "thread": null,
+   "lastThread": {
+    "id": 509400,
+    "url": "https://www.chiefdelphi.com/t/ri3d-purdue-2026-thread/509400",
+    "title": "Ri3D @ Purdue 2026 Thread",
+    "startedAt": "2025-12-23T04:33:59.519Z",
+    "lastPostAt": "2026-01-15T22:11:29.481Z",
+    "posts": 15,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/4617e7e4fb5056ee360238b0/w/b586dfda8a05dbb4240e7572/e/385b287cd41dd94d34016673?configuration=List_WuDei5cTK4MK2i%3DGearbox__MAXPlanetary_%3BList_fkvN4KSZ7Nrzq7%3DDouble_Row&renderMode=0&uiState=694ac238e11c685e38e75711",
+      "label": "Onshape document #1"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/b5d58d50fe46035af4544915/w/e8dbd57e0963f6a14f770b0a/e/926c5763e41a7e9bd3d6f929?configuration=List_BBoiZaPtgdnZh0%3DGearbox_Only&renderMode=0&uiState=694ac1c7892a615db2f49466",
+      "label": "Onshape document #2"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/Ri3DPurdue/Robot_2026",
+      "label": "Ri3DPurdue/Robot_2026"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/Ri3DPurdue/RI3D_Project_Template",
+      "label": "Ri3DPurdue/RI3D_Project_Template"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@PurdueRobotIn3Days",
+      "label": "YouTube: @PurdueRobotIn3Days"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/4i54XllqOI4?si=_4c_NUvQkkhZPebX",
+      "label": "Ri3D @ Purdue 2026: Shooter Prototype"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.twitch.tv/purdueri3d",
+      "label": "Twitch"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/purdueri3d/",
+      "label": "Instagram: purdueri3d"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/drive/folders/1j_NCGZ_tHjeUyrOczpm9z9TJ6xiliEQN?usp=drive_link",
+      "label": "Intake Tests"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/12Cznhss6RevwAhsUWuGJ1LTZzL3sb4cU/view?usp=sharing",
+      "label": "Document"
+     }
+    ]
+   }
+  },
+  {
+   "key": "uf",
+   "name": "Ri3D at UF",
+   "place": "University of Florida, Gainesville, Florida",
+   "michigan": false,
+   "status": "thread",
+   "thread": {
+    "id": 525530,
+    "url": "https://www.chiefdelphi.com/t/introducing-ri3d-at-uf-a-new-robot-in-3-days-team/525530",
+    "title": "Introducing Ri3D at UF – A New Robot in 3 Days Team!",
+    "startedAt": "2026-10-22T18:36:29.234Z",
+    "lastPostAt": "2026-10-22T18:36:29.490Z",
+    "posts": 1,
+    "hasPictures": false,
+    "links": []
+   },
+   "lastThread": null
+  },
+  {
+   "key": "penn-state",
+   "name": "Ri3D at Penn State",
+   "place": "Penn State University, Pennsylvania",
+   "michigan": false,
+   "status": "waiting",
+   "thread": null,
+   "lastThread": {
+    "id": 510242,
+    "url": "https://www.chiefdelphi.com/t/ri3d-at-penn-state-2026-build-thread/510242",
+    "title": "Ri3D at Penn State 2026 Build Thread",
+    "startedAt": "2026-01-10T01:31:02.245Z",
+    "lastPostAt": "2026-03-18T02:02:41.179Z",
+    "posts": 164,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://a360.co/4qs2NSE",
+      "label": "Fusion #1"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/cb2ed2e81c945045dbe44a5f/w/6a976c2c4b8d978cf6bb37c1/e/4483cefa735ba5e84f786003",
+      "label": "Onshape document #1"
+     },
+     {
+      "kind": "cad",
+      "url": "https://gmail4536620.autodesk360.com/g/shares/SH28cd1QT2badd0ea72b55d3b8ed80bc34d4",
+      "label": "Fusion #2"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/a9942665976af29b9678d27f/w/e5bbfa39f76d679765ab863f/e/2643cbf398c229ad601169fc",
+      "label": "Onshape document #2"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/Ri3D-PSU/2026-swerve",
+      "label": "Ri3D-PSU/2026-swerve"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/shorts/St4Pk7j13ng",
+      "label": "2026 FRC Bot Driving over Field Bump | Ri3D at Penn State"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@PennStateRi3D",
+      "label": "YouTube: @PennStateRi3D"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/shorts/W4PN197yyEU",
+      "label": "When bump goes bump | Ri3D at Penn State"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=n1_jZrH0Mx0",
+      "label": "Tour the new home of the Penn State Learning Factory"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=-5wbIg3lqTk",
+      "label": "Robot Reveal 2026 | Ri3D at Penn State"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/psu_ri3d/",
+      "label": "Instagram: psu_ri3d"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/1XALjRGXglHpt7JT6LrdPnUlPZfFq92r1/view?usp=sharing",
+      "label": "Document #1"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/1Tfbl0pduxMVmUjkrcy_01159qgti_R0K/view?usp=sharing",
+      "label": "Document #2"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/10bg6Nhqic49EDP4DBatYTUBiITMtt-C_/view?usp=drivesdk",
+      "label": "Document #3"
+     }
+    ]
+   }
+  },
+  {
+   "key": "cranberry",
+   "name": "Cranberry Alarm",
+   "place": "",
+   "michigan": false,
+   "status": "waiting",
+   "thread": null,
+   "lastThread": {
+    "id": 509306,
+    "url": "https://www.chiefdelphi.com/t/cranberry-alarm-2026-ri3d/509306",
+    "title": "Cranberry Alarm 2026 Ri3D",
+    "startedAt": "2025-12-19T18:36:15.809Z",
+    "lastPostAt": "2026-03-14T10:29:34.074Z",
+    "posts": 187,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/07065f426341e67a5c9d67d5/w/b3571a4c8e841df87b4e93f6/e/cb253cbf5e80c23ca385fd94?renderMode=0&uiState=696f0511cbc8f805d518dfb7",
+      "label": "Onshape document"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/CranberryAlarm/CA26_RobotCode",
+      "label": "CranberryAlarm/CA26_RobotCode"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@funroboticsnetwork",
+      "label": "YouTube: @funroboticsnetwork"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@cranberryalarm",
+      "label": "YouTube: @cranberryalarm"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/C1gzNpCpWgw",
+      "label": "Swerve vs REBUILT Bump Interaction | Ri3D Cranberry Alarm"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtube.com/shorts/J5RB_RdlPU0?feature=share",
+      "label": "Pizza Box Prototype Hopper for FRC REBUILT Robot"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/T-UpJKq4JEw?si=zC1EXLmts2SpOMWt&t=43",
+      "label": "39 Fuel in Under 10 Sec | 1x and 1/4x speed | Ri3D Cranberry Alarm"
+     },
+     {
+      "kind": "photos",
+      "url": "https://photos.app.goo.gl/P3iqa4Z2wW67ihWj6",
+      "label": "Photos"
+     }
+    ]
+   }
+  },
+  {
+   "key": "rusthounds",
+   "name": "RustHOUNDS",
+   "place": "",
+   "michigan": false,
+   "status": "waiting",
+   "thread": null,
+   "lastThread": {
+    "id": 507612,
+    "url": "https://www.chiefdelphi.com/t/rusthounds-ri3d-2026/507612",
+    "title": "RustHOUNDS Ri3D 2026",
+    "startedAt": "2025-10-29T00:09:30.747Z",
+    "lastPostAt": "2026-02-24T00:20:48.928Z",
+    "posts": 132,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/72b6050ac4cc77571d6c75fe/w/be17b947726e2057644f42d1/e/a397394faed41b0b590ef641?renderMode=0&uiState=696ede6c6d07746f41156e28",
+      "label": "Onshape document"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/frc868/2026-Ri3D",
+      "label": "frc868/2026-Ri3D"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/frc868/houndutil",
+      "label": "frc868/houndutil"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=-2KnYfqQxV4",
+      "label": "RustHOUNDS Ri3D 2025 Robot Reveal"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtube.com/shorts/luI5nLutjEk",
+      "label": "Can your launcher do this? | RustHOUNDS Ri3D #firstrobotics #ri3d #…"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=kd2ga1op2yo",
+      "label": "RustHOUNDS Ri3D 2026 Live Stream | Day 0 | Saturday, Jan 10"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtube.com/shorts/ztWTHHoTAWY",
+      "label": "FRC Swerve Drive VS Rebuilt Ramp | RustHOUNDS Ri3D #firstrobotics #…"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=P8hD0Jdu6Ms",
+      "label": "Ri3D 2026 Robot Reveal: Duality | RustHOUNDS Ri3D"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/drive/folders/1QqOla3bFWOx7a4HrPO_1JR1C9HtM7bB0?usp=sharing",
+      "label": "Ri3D 2026 Media"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/1DzSl0ZqN5LC1QggvuC6YVmrqmQ-k27Yj/view?usp=drive_link",
+      "label": "Document #1"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/1E6JA38Pn5-DI8nlT1H45G38U83wLu1F4/view?usp=sharing",
+      "label": "Document #2"
+     }
+    ]
+   }
+  },
+  {
+   "key": "mit",
+   "name": "MIT Ri3D",
+   "place": "MIT, Cambridge, Massachusetts",
+   "michigan": false,
+   "status": "waiting",
+   "thread": null,
+   "lastThread": {
+    "id": 509786,
+    "url": "https://www.chiefdelphi.com/t/introducing-mits-first-ever-robot-in-3-days-ri3d/509786",
+    "title": "Introducing MIT's first ever Robot in 3 Days (Ri3D)!",
+    "startedAt": "2026-01-05T04:58:49.389Z",
+    "lastPostAt": "2026-01-16T01:04:46.689Z",
+    "posts": 38,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/37bb216a8ba748944ffb521a/w/dc0abc543daa317b41955a18/e/776149fcad97d09b66407573?renderMode=0&uiState=694da29e6d008fe6cfa786ac",
+      "label": "Onshape document"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/Ri3D-MIT/2026_Robot_Code",
+      "label": "Ri3D-MIT/2026_Robot_Code"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@FIRSTxMIT",
+      "label": "YouTube: @FIRSTxMIT"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.twitch.tv/firstxmit",
+      "label": "Twitch"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/W4SILlhPXMI",
+      "label": "FIRSTxMIT | RI3D ROBOT REVEAL"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/-W9TP4ceTBs",
+      "label": "[FRC Ri3D 2026: Rebuilt] MIT Feature – Hopper Design"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/live/9WByvQNB9aI",
+      "label": "[Ri3D] MIT | Day Two (SUNDAY)"
+     }
+    ]
+   }
+  },
+  {
+   "key": "georgia-tech",
+   "name": "RoboJackets Ri3D",
+   "place": "Georgia Tech, Atlanta, Georgia",
+   "michigan": false,
+   "status": "waiting",
+   "thread": null,
+   "lastThread": {
+    "id": 510096,
+    "url": "https://www.chiefdelphi.com/t/georgia-techs-robojackets-ri3d-thread-2026/510096",
+    "title": "Georgia Tech's RoboJackets Ri3D Thread (2026)",
+    "startedAt": "2026-01-09T01:35:51.226Z",
+    "lastPostAt": "2026-01-24T13:31:57.509Z",
+    "posts": 22,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/c1735faa195e34948c99f47f/w/3f12c7d0ac7e5ebe9c7299c1/e/07a2cd269c1a6d0d8fbcfc8b?renderMode=0&uiState=6965b1f5922c3ec3a337185a",
+      "label": "Onshape document #1"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/73d195c06d84d54471afd7a7/w/d18b3c41d25c88d06b5493ee/e/fb052864ff5c1d4e16fe33e7?renderMode=0&uiState=6974c90785e54633f0bfda31",
+      "label": "Onshape document #2"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/64bc230affff4cb4cd846129/w/a79475b1635bc4ebd9fdd663/e/39ec58bc65fa0b0d953c22e3?configuration=Generate_Belt_%3Dtrue%3BTeeth%3D100.0%3BThickness%3D0.0024%2Bmeter%3BWidth%3D0.009000000000000001%2Bmeter%3B_Scale%3D0.93&renderMode=0&uiState=696ac74d1ed6bf9efc55418c",
+      "label": "Onshape document #3"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/RoboJackets/RJ_RI3D_2026/tree/main/src/main/java/frc/robot",
+      "label": "RoboJackets/RJ_RI3D_2026"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/Team1306/badger-log",
+      "label": "Team1306/badger-log"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@RoboJackets",
+      "label": "YouTube: @RoboJackets"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.twitch.tv/gtri3d",
+      "label": "Twitch"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=XMkMm1UOAlY",
+      "label": "Climber Hook Prototype for L3 Side | REBUILT [2026] | Georgia Tech…"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=q0uVwa9nxcI",
+      "label": "Ri3D Robot Reveal - REBUILT | Georgia Tech RoboJackets Ri3D"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=Xi7XwUiFOIM",
+      "label": "Ri3D Robot Technical Demo - REBUILT | Georgia Tech RoboJackets Ri3D"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/1-_yoUMtlNKebGnlUW6fqXfhE7gP0Y5zG/view?usp=drive_link",
+      "label": "Document #1"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/12Ow1RVG6BOd4VV0FHQlMoJC8MlwvVVxs/view?usp=drive_link",
+      "label": "Document #2"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/1rZUvlVrI9cnRRcYDt1lJ5Rw5PnlqdJ67/view?usp=sharing",
+      "label": "Document #3"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/1rk2VK7R0k5AX30Q7fcsJzdQcpLS3cGK3/view?usp=sharing",
+      "label": "Document #4"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/1RK9LVyONAtkTBBT3fDqUhsHIuWmnlyWJ/view?usp=sharing",
+      "label": "Document #5"
+     }
+    ]
+   }
+  },
+  {
+   "key": "ndsu",
+   "name": "Bison Robotics",
+   "place": "North Dakota State University, Fargo",
+   "michigan": false,
+   "status": "waiting",
+   "thread": null,
+   "lastThread": {
+    "id": 509812,
+    "url": "https://www.chiefdelphi.com/t/ri3d-2026-bison-robotics-ndsu/509812",
+    "title": "Ri3D 2026 - Bison Robotics [NDSU]",
+    "startedAt": "2026-01-05T16:12:13.809Z",
+    "lastPostAt": "2026-01-31T23:28:52.734Z",
+    "posts": 28,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/5ec6a11436026a7d80fd69bc/w/cd2d7c63f2020290b8b6f967/e/4ba390b6d046b7a7c0ebeb68",
+      "label": "Onshape document"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/szwEHx_tg_s?si=ubNDQ1AxyfMXd80m",
+      "label": "Bison Robotics 2026 Ri3D Reveal"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=UNE2uJ1y8wYhttps://www.youtube.com/watch?v=UNE2uJ1y8wY",
+      "label": "YouTube video"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/3k_uhwFG-KU?si=tFa5QRvz6-CLjiRO",
+      "label": "Ri3D 2026 Update 5: Design"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=Hlh42K2vGis",
+      "label": "Bison Robotics Ri3D 2026 - Day 3"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/8mOMlzi22Bs",
+      "label": "Bison Robotics Ri3D 2026 - Day 2"
+     }
+    ]
+   }
+  },
+  {
+   "key": "umn",
+   "name": "UMN Robotics",
+   "place": "University of Minnesota",
+   "michigan": false,
+   "status": "waiting",
+   "thread": null,
+   "lastThread": {
+    "id": 510192,
+    "url": "https://www.chiefdelphi.com/t/ri3d-umn-robotics-is-ready-to-go-for-2026/510192",
+    "title": "Ri3D - UMN Robotics is ready to go for 2026!",
+    "startedAt": "2026-01-09T19:57:19.841Z",
+    "lastPostAt": "2026-01-14T20:15:43.434Z",
+    "posts": 18,
+    "hasPictures": false,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/6d4f697ffcaa419ca1c21f2c/w/9fa4f994301e7c16a1142435/e/a46a73bd88643fe7756fb866?renderMode=0&uiState=6966df5327ce3759245ec956",
+      "label": "Onshape document"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/GOFIRST-Robotics/Ri3D_2026",
+      "label": "GOFIRST-Robotics/Ri3D_2026"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@umnrobotics/videos",
+      "label": "YouTube: @umnrobotics"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/_yePJG8fC28",
+      "label": "RI3D 2026 | Robot Reveal - Daedalus"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/ZnwatbCtrn8",
+      "label": "Ri3D 2026 | Final Robot Cycles"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.twitch.tv/umnrobotics",
+      "label": "Twitch"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/Q38BwnFdLgE",
+      "label": "Ri3D 2026 | Day 1 Recap"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/umnrobotics/",
+      "label": "Instagram: umnrobotics"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/presentation/d/1StG7aliSm8W5-Dn_7zRgwNj4CTrWxfuGK9AFTcMiG9E/edit?usp=sharing",
+      "label": "UMN Ri3D 2026 Design Templates"
+     }
+    ]
+   }
+  },
+  {
+   "key": "ucf",
+   "name": "KnightShift",
+   "place": "University of Central Florida, Orlando",
+   "michigan": false,
+   "status": "waiting",
+   "thread": null,
+   "lastThread": {
+    "id": 509994,
+    "url": "https://www.chiefdelphi.com/t/knightshift-ri3d-2026/509994",
+    "title": "KnightShift Ri3D 2026",
+    "startedAt": "2026-01-08T03:07:50.290Z",
+    "lastPostAt": "2026-01-21T17:28:17.781Z",
+    "posts": 18,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "video",
+      "url": "https://youtu.be/qgaPUhDQmR8?si=69QMQN0kWtxIl20C",
+      "label": "UCF Ri3D | Climbing mechanism overview"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/42-UDw3j2EE?si=3HbXU0AEf2hRHjlV",
+      "label": "UCF Ri3D | Climber prototype demo"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/4HhUWVf9gQE?si=cQyC6-cmbtFGGUYS",
+      "label": "UCF Ri3D | Intake overview"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/H-f_2p0wAqU?si=_dNLVVLeNZy3sD8h",
+      "label": "UCF Ri3D | Shooter mechanism overview"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/Lpsqasuo94k?si=NemkdmrpRh5OywE-",
+      "label": "UCF Ri3D | Software overview"
+     }
+    ]
+   }
+  },
+  {
+   "key": "circle-city",
+   "name": "Circle City Circuits",
+   "place": "Indiana",
+   "michigan": false,
+   "status": "waiting",
+   "thread": null,
+   "lastThread": {
+    "id": 509780,
+    "url": "https://www.chiefdelphi.com/t/circle-city-circuits-2026-ri3d-presented-by-denkbots/509780",
+    "title": "Circle City Circuits 2026 Ri3D - Presented by denkbots",
+    "startedAt": "2026-01-05T03:29:58.289Z",
+    "lastPostAt": "2026-01-29T05:23:44.033Z",
+    "posts": 32,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/480fc5186bc81a8f3881f314/w/86f1c076690863bba319d23e/e/f3380dda6f9cda90a183ec7e?renderMode=0&uiState=695b25df7013538cf52e73e5",
+      "label": "Onshape document"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/frc6721/circle-city-2026-ri3d",
+      "label": "frc6721/circle-city-2026-ri3d"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@denkbots",
+      "label": "YouTube: @denkbots"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/ITAK0694GnM?feature=shared",
+      "label": "denkbots presents circle city circuits"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=7HYJofHhO-o",
+      "label": "F1M2 - 2017 Chezy Champs"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.twitch.tv/denkbots",
+      "label": "Twitch"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/1M3f99-7uEk",
+      "label": "Ri3D Intro To Game Theory"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/circlecitycircuits/?utm_source=ig_web_button_share_sheet&igsh=ZDNlZDc0MzIxNw%3D%3D",
+      "label": "Instagram: circlecitycircuits"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/p/DTWGd7Sj1U8/?utm_source=ig_embed&utm_campaign=loading",
+      "label": "Instagram post #1"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/reel/DTGvC7Dj3sm/?igsh=MWVlOHUwaWxtNGlwOQ==",
+      "label": "Instagram post #2"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/denkbots",
+      "label": "Instagram: denkbots"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/reel/DTJTiy_DypZ/?igsh=M3Q5cm43M2J1d2x6",
+      "label": "Instagram post #3"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/document/d/1bQUeF5on94LZS1K_x7juzp3A-46qip3NKxDdiGY_FC8/edit?usp=sharing",
+      "label": "Circle City Circuits Technical Binder"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/document/d/1A9Q4f9AGtcrEzXQszrqLqIUNZatoWwqLPHFn1HHsZ3I/edit?usp=sharing",
+      "label": "Circle City Swerve Guide"
+     }
+    ]
+   }
+  },
+  {
+   "key": "big-sky",
+   "name": "Big Sky Robotics",
+   "place": "Montana State University",
+   "michigan": false,
+   "status": "waiting",
+   "thread": null,
+   "lastThread": {
+    "id": 510254,
+    "url": "https://www.chiefdelphi.com/t/ri3d-2026-big-sky-robotics-build-thread/510254",
+    "title": "Ri3D 2026 Big Sky Robotics Build Thread",
+    "startedAt": "2026-01-10T03:50:40.138Z",
+    "lastPostAt": "2026-02-09T22:36:33.417Z",
+    "posts": 19,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/9fc3089255da7f6cca1a0ec1/w/fa0966c4bb2458540dfbe240/e/88bf9ca95763cc8d4edeee4b?renderMode=0&uiState=696af73ea2c323409a9c5e0e",
+      "label": "Onshape document #1"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/7d6d63c27af74deed2b370aa/w/5f33bd93b5a6bed8af82b35c/e/c21e49110604272451852fbe?renderMode=0&uiState=6963557edc2f1312f540687f",
+      "label": "Onshape document #2"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/1ce6ddf1ab8e37ef1d9214d1/w/75231db4b9db0252bca436eb/e/c0dc73c04296bc6a2bc97292",
+      "label": "Onshape document #3"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/Montana-State-Ri3D/2026-Ri3D",
+      "label": "Montana-State-Ri3D/2026-Ri3D"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/shorts/f2FFf9rZMYo",
+      "label": "Intake Prototype 🤖 | FRC Rebuilt | Big Sky Robotics Ri3D"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@bigskyrobotics",
+      "label": "YouTube: @bigskyrobotics"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/shorts/5p6QITzCeSw",
+      "label": "Shooter Prototype 🔥 | FRC Rebuilt | Big Sky Robotics Ri3D"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/shorts/AAWk0y8CVp0",
+      "label": "Hopper Prototype ⬅️ | FIRST Rebuilt | Big Sky Robotics Ri3D"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=4-zUI53VtG4",
+      "label": "RI3D| Big Sky Robotics Day 3!"
+     }
+    ]
+   }
+  },
+  {
+   "key": "philly",
+   "name": "Philadelphia Community Ri3D",
+   "place": "Philadelphia, Pennsylvania",
+   "michigan": false,
+   "status": "waiting",
+   "thread": null,
+   "lastThread": {
+    "id": 510262,
+    "url": "https://www.chiefdelphi.com/t/ri3d-2026-philadelphia-community-ri3d/510262",
+    "title": "Ri3D 2026 - Philadelphia Community Ri3D",
+    "startedAt": "2026-01-10T04:24:51.895Z",
+    "lastPostAt": "2026-02-08T01:00:06.429Z",
+    "posts": 17,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/aca310ef402a5e7815f4d3c7/w/6a73cefcb9cfa15fdf13848d/e/04e01b5a066628bc05f13689",
+      "label": "Onshape document"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@PhillyRi3DTeam",
+      "label": "YouTube: @PhillyRi3DTeam"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=ISehYgilhIo",
+      "label": "2026 FRC REBUILT Robot Reveal | Philly Ri3D"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtube.com/live/XCvdOkG8KL4?feature=share",
+      "label": "2026 FRC REBUILT Ri3D - Night 0"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtube.com/live/Zm0-fS7sPiY?feature=share",
+      "label": "YouTube video #1"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtube.com/live/ib4oSWIOpmE?feature=share",
+      "label": "YouTube video #2"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/1ihYUoPP2NZv753gekyi_ME-I_QNESnrW/view?usp=sharing",
+      "label": "Document #1"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/1p4U-sloLMYAbQ1tn_7hviJ-7pV_MCtXM/view?usp=sharing",
+      "label": "Document #2"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/1Wk2JmOOeAm1QV0bRnFkkFEdIwOpUSTem/view?usp=sharing",
+      "label": "Document #3"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/1yjbt2LF_6jZgHpyodWsuy54xdlTu67IM/view?usp=sharing",
+      "label": "Document #4"
+     }
+    ]
+   }
+  },
+  {
+   "key": "ri3dmx",
+   "name": "Ri3Dmx",
+   "place": "Mexico",
+   "michigan": false,
+   "status": "waiting",
+   "thread": null,
+   "lastThread": {
+    "id": 509611,
+    "url": "https://www.chiefdelphi.com/t/ri3dmx-2026-3-days-to-build-3-years-to-grow/509611",
+    "title": "Ri3Dmx 2026 — 3 Days to Build, 3 Years to Grow",
+    "startedAt": "2025-12-31T01:42:38.723Z",
+    "lastPostAt": "2026-01-13T20:15:32.453Z",
+    "posts": 21,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/646ff13b2b176b13e1d9ec8c/w/cbf0472bb7083f895d9094a2/e/9ad40b6a50edf57f528fc3c8?renderMode=0&uiState=6962ba78d8b4f68dc1d270b9",
+      "label": "Onshape document"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/RI3D-Mexico/RI3DMX_2026",
+      "label": "RI3D-Mexico/RI3DMX_2026"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.twitch.tv/merfin04",
+      "label": "Twitch"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/playlist?list=PLvpKq0NJpG40kDuLPNn6_ErM7my0RR2jN",
+      "label": "Ri3DMX 2026"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/nA_Mnxn37LY",
+      "label": "Four-bar Intake concept to collect REBUILT fuels"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/93ZB2E468Ho",
+      "label": "Pivot intake concept to pick up REBUILT fuels"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=6lNsEYEl6ao",
+      "label": "Esquite is alive!"
+     },
+     {
+      "kind": "docs",
+      "url": "https://trapezoidal-planarian-a99.notion.site/Ri3DMX-2026-2bd9306f8092809abf97fe52fb64f731?pvs=143",
+      "label": "Notion"
+     }
+    ]
+   }
+  },
+  {
+   "key": "quokkas",
+   "name": "Unqualified Quokkas",
+   "place": "",
+   "michigan": false,
+   "status": "waiting",
+   "thread": null,
+   "lastThread": {
+    "id": 509552,
+    "url": "https://www.chiefdelphi.com/t/unqualified-quokkas-ri3d-2026/509552",
+    "title": "Unqualified Quokkas Ri3D 2026",
+    "startedAt": "2025-12-29T06:03:32.078Z",
+    "lastPostAt": "2026-01-18T18:40:12.198Z",
+    "posts": 16,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=pTo0HUnjuDc",
+      "label": "Unqualified Quokkas | Ri3D 2026 REBUILT | Day 2"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@UnqualifiedQuokkasRi3D",
+      "label": "YouTube: @UnqualifiedQuokkasRi3D"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=HaUuuaMJiQM",
+      "label": "Unqualified Quokkas | 2026 Rebuilt | Ri3D | Robot Reveal"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/x6CtdZ91qzI?si=jtwpGtfdtZ-7Kvv4",
+      "label": "Team 118 Robonauts 2017"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/ewTCvLp5EUo?si=vNJO4wB-mxu4_H16&t=11",
+      "label": "1986 Team Titanium 2017 Robot Reveal"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/ri3d_unqualifiedquokkas/",
+      "label": "Instagram: ri3d_unqualifiedquokkas"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/1PZlENFdt3yYAYYgIxrrJ88JQCB-RJ9RX/view?usp=sharing",
+      "label": "Document"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/spreadsheets/d/1pAqK61wDtsGzEVjCngS3-GxAAXu-IwyHSdt5KAmlhLI/edit?usp=sharing",
+      "label": "Quokkas 2026 Electronics Planning Sheet"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/spreadsheets/d/1CdCLyDk5Wt9k-kGvuEAbHrHHN6P-JZf1azyRLAFqcoM/edit?gid=0#gid=0",
+      "label": "Design Study - Ball Storage and Serialization"
+     }
+    ]
+   }
+  },
+  {
+   "key": "wa",
+   "name": "West Australian Ri3D",
+   "place": "Western Australia",
+   "michigan": false,
+   "status": "waiting",
+   "thread": null,
+   "lastThread": {
+    "id": 511641,
+    "url": "https://www.chiefdelphi.com/t/west-australian-ri3d-2026/511641",
+    "title": "West Australian Ri3D 2026",
+    "startedAt": "2026-01-15T08:57:39.092Z",
+    "lastPostAt": "2026-01-28T13:50:14.038Z",
+    "posts": 12,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=tzDZqQNeGDg",
+      "label": "West Aus FRC Mentors - 2026 Ri3D"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/1pJKmPjyIVnY0eQ6MH4F-XSiEOJj8SYEF/view?usp=sharing",
+      "label": "Document"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/videos/d/12kY1PeIC4Cxd5psXHI60A35MAg4U1AqGQ74K4MpQXFI/play",
+      "label": "dji_mimo_20260113_224416_0_1768317895835_video - Google Vids"
+     }
+    ]
+   }
+  },
+  {
+   "key": "iowa-state",
+   "name": "Ri3D at Iowa State",
+   "place": "Iowa State University, Ames, Iowa",
+   "michigan": false,
+   "status": "waiting",
+   "thread": null,
+   "lastThread": {
+    "id": 508223,
+    "url": "https://www.chiefdelphi.com/t/ri3d-at-iowa-state-university/508223",
+    "title": "Ri3D at Iowa State University!",
+    "startedAt": "2025-11-16T17:24:41.165Z",
+    "lastPostAt": "2026-01-14T18:25:18.670Z",
+    "posts": 14,
+    "hasPictures": false,
+    "links": [
+     {
+      "kind": "code",
+      "url": "https://github.com/ISU-R13D/2026-RI3D",
+      "label": "ISU-R13D/2026-RI3D"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=qUQoVM4X45k",
+      "label": "REBUILT Robot Reveal"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=GtEVatG6B8Q&list=PLhhnUsIrm49pkStxkX882_mkMnOy7b8I9",
+      "label": "REBUILT - Climber Breakdown"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=714Th6_-yRQ",
+      "label": "YouTube video"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=u2kzUMFi5uo&t=73s",
+      "label": "Day 0 Recap"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@Ri3DatIowaState",
+      "label": "YouTube: @Ri3DatIowaState"
+     }
+    ]
+   }
+  },
+  {
+   "key": "fangv",
+   "name": "FANGV Ri3D",
+   "place": "Grand Valley State University, Grand Rapids, Michigan",
+   "michigan": true,
+   "status": "waiting",
+   "thread": null,
+   "lastThread": {
+    "id": 510102,
+    "url": "https://www.chiefdelphi.com/t/2026-fangv-ri3d-thread/510102",
+    "title": "2026 FANGV Ri3D Thread",
+    "startedAt": "2026-01-09T02:05:18.361Z",
+    "lastPostAt": "2026-01-24T01:16:25.389Z",
+    "posts": 12,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@firstalumninetworkgrandvalley/streams",
+      "label": "YouTube: @firstalumninetworkgrandvalley"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=coC3z18bzOk",
+      "label": "FRC 2026 REBUILT | Climb Concept | FANGV Robotics"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=tjb_Jo-Xgj0",
+      "label": "FRC 2026 REBUILT | Intake Prototype! | FANGV Robotics"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=Chmx9cPSsg8",
+      "label": "2026 REBUILT Robot in 3 Days | FIRST Alumni Network of Grand Valley…"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=XCPi47rs6u0",
+      "label": "YouTube video"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/fangvrobotics/",
+      "label": "Instagram: fangvrobotics"
+     }
+    ]
+   }
+  },
+  {
+   "key": "mines",
+   "name": "Colorado School of Mines Ri3D",
+   "place": "Golden, Colorado",
+   "michigan": false,
+   "status": "waiting",
+   "thread": null,
+   "lastThread": {
+    "id": 510554,
+    "url": "https://www.chiefdelphi.com/t/colorado-school-of-mines-2026-ri3d-blog/510554",
+    "title": "Colorado School of Mines 2026 Ri3D Blog",
+    "startedAt": "2026-01-10T23:42:14.531Z",
+    "lastPostAt": "2026-01-12T16:45:05.604Z",
+    "posts": 4,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/676780b81fdba2610f2ec6e6/w/717ab1b084d3172217a0c75b/e/200c5ef0b54f0fe96e9eb312",
+      "label": "Onshape document"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/channel/UCYoR_7_HF3bxEJm2wSF7-_g",
+      "label": "YouTube video"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/Why6gKT_56w",
+      "label": "CSM Ri3D Day 1 Strategy Considerations"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/minesfirst/",
+      "label": "Instagram: minesfirst"
+     }
+    ]
+   }
+  }
+ ]
+}

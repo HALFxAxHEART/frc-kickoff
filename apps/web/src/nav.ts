@@ -49,6 +49,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/match-sim", label: "Match simulator", emoji: "🎯", desc: "Three robots per alliance: expected score, ranking points and the bonus point closest to being missed. Compare two alliances." },
       { to: "/spec", label: "Robot spec", emoji: "📋", desc: "The Robot Will Do list as measurable requirements: must / should / could, target number, test and status." },
       { to: "/updates", label: "Team updates", emoji: "📣", desc: "The FIRST Team Updates this season and which subteams have read each one." },
+      { to: "/open-teams", label: "Open Alliance and Ri3D", emoji: "🌐", desc: "Teams and Robot in 3 Days groups sharing their 2027 robots: build threads, CAD, code, videos and photos. Updates itself." },
       { to: "/concepts", label: "Concepts", emoji: "🗂️", desc: "Save named robot concepts that bundle a design-matrix result and cycle-time scenarios." },
     ],
   },

@@ -13,6 +13,7 @@ import { warmCoupons } from "./cnc/cam-runner";
 import { clientIp } from "./cnc/rate-limit";
 import { startRetentionTimer } from "./cnc/retention";
 import { handleStrategyApi } from "./strategy/http";
+import { startOpenTeams } from "./openteams/service";
 import { jobQueue, startCnc, unfinishedByIp } from "./cnc/service";
 
 const logger = createLogger("server");
@@ -141,6 +142,7 @@ const server = Bun.serve({
 
 startCnc();
 startRetentionTimer();
+void startOpenTeams();
 void warmCoupons();
 
 logger.info("server listening", { port: server.port, env: env.NODE_ENV });
