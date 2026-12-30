@@ -29,7 +29,7 @@ export function OpenTeamsPage() {
     <div className="ot-page">
       <h1>Open Alliance and Ri3D teams</h1>
       <p className="lede">
-        Teams that share their 2027 season in public, and the Robot in 3 Days groups that build a robot the weekend of kickoff. The links come from each team&apos;s build thread.
+        Teams that share their 2027 season in public, and the Robot in 3 Days groups that build a robot the weekend of kickoff. The links come from each team&apos;s build thread and its GitHub.
         {now < KICKOFF && " Until kickoff on January 9 most links are offseason projects or last year's robot."}
       </p>
 
@@ -104,7 +104,7 @@ export function OpenTeamsPage() {
 
       {data && (
         <p className="source-note">
-          Everything here comes from the teams&apos; threads on{" "}
+          Everything here comes from the teams&apos; GitHub accounts and their threads on{" "}
           <a href="https://www.chiefdelphi.com/c/first/open-alliance/89" target="_blank" rel="noreferrer">
             Chief Delphi
           </a>
@@ -139,7 +139,7 @@ function TeamGrid({ teams, now }: { teams: OpenTeam[]; now: number }) {
           </h3>
           <p className="ot-place">{[...new Set(t.teams.map((x) => x.place).filter(Boolean))].join(" · ") || t.thread.title}</p>
           <ThreadLine thread={t.thread} text="Build thread" now={now} />
-          <Links links={t.thread.links} pictures={t.thread.hasPictures ? t.thread.url : null} />
+          <Links links={t.thread.links} repos={t.repos} pictures={t.thread.hasPictures ? t.thread.url : null} />
         </article>
       ))}
     </div>
@@ -157,7 +157,13 @@ function GroupCard({ group: g, now }: { group: Ri3dGroup; now: number }) {
       {g.thread && (
         <>
           <ThreadLine thread={g.thread} text="2027 thread" now={now} />
-          <Links links={g.thread.links} pictures={g.thread.hasPictures ? g.thread.url : null} />
+          <Links links={g.thread.links} repos={g.repos} pictures={g.thread.hasPictures ? g.thread.url : null} />
+        </>
+      )}
+      {!g.thread && g.repos.length > 0 && (
+        <>
+          <p className="ot-line muted">No 2027 thread yet, but their 2027 code is on GitHub.</p>
+          <Links links={[]} repos={g.repos} pictures={null} />
         </>
       )}
       {g.lastThread && (
@@ -184,7 +190,8 @@ function ThreadLine({ thread, text, now }: { thread: OpenThread; text: string; n
   );
 }
 
-function Links({ links, pictures }: { links: OpenLink[]; pictures: string | null }) {
+function Links({ links: posted, repos = [], pictures }: { links: OpenLink[]; repos?: OpenLink[]; pictures: string | null }) {
+  const links = [...repos, ...posted];
   const rows = LINK_KINDS.map((kind) => ({ kind, items: links.filter((l) => l.kind === kind) })).filter((r) => r.items.length > 0 || (r.kind === "photos" && pictures));
   if (rows.length === 0) return <p className="ot-none muted">No CAD, code or photos posted yet.</p>;
   return (
@@ -194,7 +201,7 @@ function Links({ links, pictures }: { links: OpenLink[]; pictures: string | null
           <dt>{KIND_TEXT[r.kind]}</dt>
           <dd>
             {r.items.map((l) => (
-              <a key={l.url} href={l.url} title={l.label} target="_blank" rel="noreferrer">
+              <a key={l.url} href={l.url} title={repos.includes(l) ? `${l.label} (found on GitHub, not linked in the thread)` : l.label} target="_blank" rel="noreferrer">
                 {l.label}
               </a>
             ))}

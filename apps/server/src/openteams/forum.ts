@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { READ_RULES, SEASON_START, isBuildThread, isRi3dThread, isSeasonTitle, linkLabel, needsVideoTitle, numberRepeats, pickLinks, takeTurns, teamNumbers, type OpenTeam, type OpenTeamsData, type OpenThread, type Ri3dGroup, type TeamInfo } from "@frckickoff/shared";
+import { READ_RULES, SEASON_START, isBuildThread, isRi3dRepo, isRi3dThread, isSeasonTitle, linkLabel, needsVideoTitle, numberRepeats, ownAccounts, pickLinks, takeTurns, teamNumbers, type OpenLink, type OpenTeam, type OpenTeamsData, type OpenThread, type Ri3dGroup, type TeamInfo } from "@frckickoff/shared";
+import { findRepos, type FindRepos } from "./github";
 import { RI3D_GROUPS } from "./groups";
 
 // Reads the public Chief Delphi forum (Discourse JSON). One request at a time, about one a second; a thread is only
@@ -129,8 +130,14 @@ export function teamInfo(n: number, names: TeamNames): TeamInfo {
 const LAST_SEASON_FROM = "2025-08-01";
 const LAST_SEASON_ACTIVE = "2026-10-01";
 
+export interface CrawlOptions {
+  onSkip?: (what: string, err: unknown) => void;
+  getTitle?: GetTitle;
+  repos?: FindRepos;
+}
+
 /** Reads the forum. `old` is the previous result: unchanged threads are taken from it instead of being read again. */
-export async function crawl(get: GetJson, old: OpenTeamsData | null, names: TeamNames, onSkip: (what: string, err: unknown) => void = () => undefined, getTitle: GetTitle = videoTitle): Promise<OpenTeamsData> {
+export async function crawl(get: GetJson, old: OpenTeamsData | null, names: TeamNames, { onSkip = () => undefined, getTitle = videoTitle, repos = findRepos }: CrawlOptions = {}): Promise<OpenTeamsData> {
   const known = new Map<number, OpenThread>();
   const usable = old?.rules === READ_RULES ? old : null;
   for (const t of usable?.teams ?? []) known.set(t.thread.id, t.thread);
@@ -163,7 +170,7 @@ export async function crawl(get: GetJson, old: OpenTeamsData | null, names: Team
   for (const [list, season] of [[current, "2027"], [last, "last"]] as const) {
     for (const t of list) {
       const thread = await read(t);
-      if (thread) teams.push({ key: `t${t.id}`, teams: teamNumbers(t.title).map((n) => teamInfo(n, names)), thread, season });
+      if (thread) teams.push({ key: `t${t.id}`, teams: teamNumbers(t.title).map((n) => teamInfo(n, names)), thread, season, repos: [] });
     }
   }
   teams.sort((a, b) => b.thread.lastPostAt.localeCompare(a.thread.lastPostAt));
@@ -176,14 +183,46 @@ export async function crawl(get: GetJson, old: OpenTeamsData | null, names: Team
     if (topic) claimed.add(topic.id);
     const thread = topic ? await read(topic) : null;
     const lastThread = g.lastThread ? await read({ id: g.lastThread }) : null;
-    ri3d.push({ key: g.key, name: g.name, place: g.place, michigan: g.michigan ?? false, status: thread ? "thread" : "waiting", thread, lastThread });
+    ri3d.push({ key: g.key, name: g.name, place: g.place, michigan: g.michigan ?? false, status: thread ? "thread" : "waiting", thread, lastThread, repos: [] });
   }
   for (const t of ri3dTopics) {
     if (claimed.has(t.id)) continue;
     const thread = await read(t);
-    if (thread) ri3d.push({ key: `t${t.id}`, name: t.title, place: "", michigan: false, status: "thread", thread, lastThread: null });
+    if (thread) ri3d.push({ key: `t${t.id}`, name: t.title, place: "", michigan: false, status: "thread", thread, lastThread: null, repos: [] });
   }
+  await addRepos(teams, ri3d, usable, repos, onSkip);
   return { rules: READ_RULES, checkedAt: new Date().toISOString(), teams, ri3d };
+}
+
+/** Looks on the GitHub accounts the threads link to for 2027 repositories nobody has posted yet. */
+async function addRepos(teams: OpenTeam[], ri3d: Ri3dGroup[], old: OpenTeamsData | null, find: FindRepos, onSkip: NonNullable<CrawlOptions["onSkip"]>): Promise<void> {
+  const cards = [
+    ...teams.map((card) => ({ card, linked: card.thread.links, accounts: ownAccounts(card.thread.links, card.teams.map((x) => x.number)), group: false })),
+    ...ri3d.map((card) => ({ card, linked: card.thread?.links ?? [], accounts: ownAccounts([...(card.thread?.links ?? []), ...(card.lastThread?.links ?? [])], []), group: true })),
+  ];
+  let found: Awaited<ReturnType<FindRepos>>;
+  try {
+    found = await find([...new Set(cards.flatMap((c) => c.accounts))]);
+  } catch (err) {
+    onSkip("GitHub search", err);
+    const before = new Map([...(old?.teams ?? []), ...(old?.ri3d ?? [])].map((c) => [c.key, c.repos]));
+    for (const { card } of cards) card.repos = before.get(card.key) ?? [];
+    markRepoOnly(ri3d);
+    return;
+  }
+  for (const { card, linked, accounts, group } of cards) {
+    const mine = new Set(accounts.map((a) => a.toLowerCase()));
+    const known = new Set(linked.map((l) => l.label.toLowerCase()));
+    card.repos = found
+      .filter((r) => mine.has((r.fullName.split("/")[0] ?? "").toLowerCase()) && !known.has(r.fullName.toLowerCase()) && (!group || isRi3dRepo(r.fullName)))
+      .slice(0, 5)
+      .map((r): OpenLink => ({ kind: "code", url: r.url, label: r.fullName }));
+  }
+  markRepoOnly(ri3d);
+}
+
+function markRepoOnly(ri3d: Ri3dGroup[]): void {
+  for (const g of ri3d) if (g.status === "waiting" && g.repos.length > 0) g.status = "repo";
 }
 
 /** "Robot in 3 days" threads belong on the Ri3D list, unless a team number says it is a team's build thread. */

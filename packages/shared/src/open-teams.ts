@@ -35,9 +35,12 @@ export interface OpenTeam {
   thread: OpenThread;
   /** "last" = a team with no 2027 thread yet whose thread from last season is still being posted in. */
   season: "2027" | "last";
+  /** 2027 repositories on the team's GitHub account that the thread does not link. */
+  repos: OpenLink[];
 }
 
-export type Ri3dStatus = "thread" | "waiting";
+/** "repo" = no 2027 thread, but a 2027 code repository on the group's GitHub. */
+export type Ri3dStatus = "thread" | "repo" | "waiting";
 
 export interface Ri3dGroup {
   key: string;
@@ -47,10 +50,11 @@ export interface Ri3dGroup {
   status: Ri3dStatus;
   thread: OpenThread | null;
   lastThread: OpenThread | null;
+  repos: OpenLink[];
 }
 
 /** Goes up when threads are read differently, so a saved list made the old way is read again from scratch. */
-export const READ_RULES = 2;
+export const READ_RULES = 3;
 
 export interface OpenTeamsData {
   rules: number;
@@ -194,6 +198,16 @@ export function numberRepeats(links: OpenLink[]): OpenLink[] {
 
 /** A video link that still has a made-up label, so its real title is worth looking up. */
 export const needsVideoTitle = (l: OpenLink): boolean => l.kind === "video" && /^YouTube (?:video|short)(?: #\d+)?$/.test(l.label);
+
+/** GitHub accounts a card's threads link to that can be its own: an account with another team's number in it is not. */
+export function ownAccounts(links: readonly OpenLink[], numbers: readonly number[]): string[] {
+  const owners = links.map((l) => /^https?:\/\/(?:www\.)?github\.com\/([a-z\d-]+)/i.exec(l.url)?.[1]).filter((o) => o !== undefined);
+  const unique = [...new Map(owners.map((o) => [o.toLowerCase(), o])).values()];
+  return unique.filter((o) => (o.match(/\d{2,5}/g) ?? []).every((n) => numbers.includes(Number(n)) || /r[i1]3d/i.test(o)));
+}
+
+/** A university club's account holds other projects too, so there the account or the repository has to say Ri3D. */
+export const isRi3dRepo = (fullName: string): boolean => /r[i1]3d|robot[-_ ]?in[-_ ]?3/i.test(fullName);
 
 /** Ri3D groups we know about. `match` finds their new thread by title; `lastThread` is their 2026 build thread. */
 export interface Ri3dSeed {

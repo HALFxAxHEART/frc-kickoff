@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { MAX_LINKS_PER_KIND, classifyLink, isBuildThread, isRi3dThread, isSeasonTitle, linkLabel, pickLinks, takeTurns, teamNumbers } from "./open-teams";
+import { MAX_LINKS_PER_KIND, classifyLink, isBuildThread, isRi3dThread, isRi3dRepo, isSeasonTitle, linkLabel, ownAccounts, pickLinks, takeTurns, teamNumbers } from "./open-teams";
 
 describe("thread titles (real ones from the forum)", () => {
   test.each([
@@ -52,6 +52,14 @@ describe("links", () => {
     expect(pickLinks([doc("a"), doc("b")]).map((l) => l.label)).toEqual(["Onshape document #1", "Onshape document #2"]);
     expect(pickLinks([doc("a")]).map((l) => l.label)).toEqual(["Onshape document"]);
     expect(pickLinks([{ url: "https://www.youtube.com/@denkbots" }, { url: "https://youtube.com/@Denkbots/streams" }])).toHaveLength(1);
+  });
+  test("GitHub accounts: the team's own, not another team's it linked", () => {
+    const code = (o: string) => ({ kind: "code" as const, url: `https://github.com/${o}/x`, label: "" });
+    expect(ownAccounts([code("9277-Sparkans"), code("FRCTeam2910"), code("9277-sparkans")], [9277])).toEqual(["9277-sparkans"]);
+    expect(ownAccounts([code("StuyPulse"), code("frc6995")], [694, 516])).toEqual(["StuyPulse"]);
+    expect(ownAccounts([code("4H-ALARM"), code("RoboJackets"), code("Team1306"), code("ISU-R13D")], [])).toEqual(["4H-ALARM", "RoboJackets", "ISU-R13D"]);
+    expect(isRi3dRepo("Ri3DPurdue/Robot_2027")).toBe(true);
+    expect(isRi3dRepo("RoboJackets/robocup-2027")).toBe(false);
   });
   test("taking turns", () => expect(takeTurns([1, 2, 3], [9])).toEqual([1, 9, 2, 3]));
   test("labels say what the link is", () => {

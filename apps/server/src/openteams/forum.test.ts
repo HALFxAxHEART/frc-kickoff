@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { crawl, readThread, type GetJson, type TeamNames } from "./forum";
+import { crawl as realCrawl, readThread, type CrawlOptions, type GetJson, type TeamNames } from "./forum";
+import type { OpenTeamsData } from "@frckickoff/shared";
+
+/** Never touches the network: no GitHub, no YouTube. */
+const crawl = (get: GetJson, old: OpenTeamsData | null, n: TeamNames, o: CrawlOptions = {}) => realCrawl(get, old, n, { getTitle: async () => null, repos: async () => [], ...o });
 
 const names: TeamNames = { "5090": ["TorqueNados", "Trenton", "Michigan", "USA"], "4322": ["Clockwork", "Orange", "California", "USA"] };
 const topic = (id: number, title: string, over: object = {}) => ({ id, title, slug: `t-${id}`, posts_count: 3, created_at: "2026-12-01T00:00:00Z", last_posted_at: "2026-12-20T00:00:00Z", category_id: 89, ...over });
@@ -87,7 +91,7 @@ describe("crawl", () => {
     const list = [topic(1, "FRC 5090 | 2027 Build Thread")];
     const first = await crawl(forum(list, [], [], { 1: thread(1, "FRC 5090 | 2027 Build Thread") }).get, null, names);
     const skipped: string[] = [];
-    const d = await crawl(forum([topic(1, "FRC 5090 | 2027 Build Thread", { posts_count: 8 })], [], [], {}).get, first, names, (w) => skipped.push(w));
+    const d = await crawl(forum([topic(1, "FRC 5090 | 2027 Build Thread", { posts_count: 8 })], [], [], {}).get, first, names, { onSkip: (w) => skipped.push(w) });
     expect(d.teams).toHaveLength(1);
     expect(skipped).toContain("thread 1");
   });
@@ -97,5 +101,24 @@ describe("crawl", () => {
     const threads = { 9: thread(9, "FRC 5090 2026 Build Thread"), 1: thread(1, "FRC 5090 | 2027 Build Thread") };
     expect((await crawl(forum([old], [], [], threads).get, null, names)).teams.map((t) => t.season)).toEqual(["last"]);
     expect((await crawl(forum([old, topic(1, "FRC 5090 | 2027 Build Thread")], [], [], threads).get, null, names)).teams.map((t) => t.season)).toEqual(["2027"]);
+  });
+
+  test("a 2027 repository on the team's GitHub is added, and stays when GitHub is down", async () => {
+    const own = thread(1, "FRC 5090 | 2027 Build Thread");
+    own.post_stream.posts[0]!.link_counts = [{ url: "https://github.com/TorqueNados/old-robot", clicks: 1 }];
+    const f = () => forum([topic(1, "FRC 5090 | 2027 Build Thread")], [topic(5, "Ri3D at LSSU 2027 Build Thread")], [], { 1: own, 509400: { ...thread(509400, "Ri3D @ Purdue 2026 Thread"), post_stream: { stream: [1], posts: [{ id: 1, user_id: 1, cooked: "", link_counts: [{ url: "https://github.com/Ri3DPurdue/Robot_2026", clicks: 1 }] }] } } }).get;
+    const asked: string[][] = [];
+    const d = await crawl(f(), null, names, {
+      repos: async (a) => {
+        asked.push(a);
+        return [{ fullName: "TorqueNados/2027-robot", url: "https://github.com/TorqueNados/2027-robot" }, { fullName: "Ri3DPurdue/Robot_2027", url: "https://github.com/Ri3DPurdue/Robot_2027" }];
+      },
+    });
+    expect(asked).toEqual([["TorqueNados", "Ri3DPurdue"]]);
+    expect(d.teams[0]?.repos.map((r) => r.label)).toEqual(["TorqueNados/2027-robot"]);
+    expect(d.ri3d.find((g) => g.key === "purdue")?.status).toBe("repo");
+    const down = await crawl(f(), d, names, { repos: async () => Promise.reject(new Error("403")) });
+    expect(down.teams[0]?.repos).toHaveLength(1);
+    expect(down.ri3d.find((g) => g.key === "purdue")?.status).toBe("repo");
   });
 });

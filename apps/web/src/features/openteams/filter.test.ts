@@ -5,6 +5,7 @@ import { ago, filterTeams } from "./filter";
 const team = (number: number, name: string, michigan: boolean, kinds: Array<"cad" | "code">, hasPictures = false): OpenTeam => ({
   key: `t${number}`,
   season: "2027",
+  repos: number === 5090 ? [{ kind: "code", url: "https://github.com/x/2027", label: "x/2027" }] : [],
   teams: [{ number, name, place: michigan ? "Trenton, Michigan" : "Austin, Texas", michigan }],
   thread: { id: number, url: "https://x/", title: "2027 Build Thread", startedAt: "", lastPostAt: "", posts: 1, hasPictures, links: kinds.map((kind) => ({ kind, url: `https://x/${kind}`, label: kind })) },
 });
@@ -17,7 +18,7 @@ describe("team filters", () => {
     expect(ids({ text: "50" })).toEqual([5090]);
     expect(ids({ text: "spec tex" })).toEqual([3847]);
     expect(ids({ michigan: true })).toEqual([5090]);
-    expect(ids({ kinds: ["cad", "code"] })).toEqual([3847]);
+    expect(ids({ kinds: ["cad", "code"] })).toEqual([5090, 3847]);
     expect(ids({ kinds: ["photos"] })).toEqual([5090]);
   });
   test("time since", () => {

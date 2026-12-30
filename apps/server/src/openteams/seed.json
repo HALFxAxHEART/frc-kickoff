@@ -1,6 +1,6 @@
 {
- "rules": 2,
- "checkedAt": "2026-12-30T03:14:08.831Z",
+ "rules": 3,
+ "checkedAt": "2026-12-30T04:58:58.074Z",
  "teams": [
   {
    "key": "t527568",
@@ -38,7 +38,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t527561",
@@ -66,7 +67,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t509971",
@@ -194,7 +196,19 @@
      }
     ]
    },
-   "season": "last"
+   "season": "last",
+   "repos": [
+    {
+     "kind": "code",
+     "url": "https://github.com/Spectrum3847/2027-MiniSwerve",
+     "label": "Spectrum3847/2027-MiniSwerve"
+    },
+    {
+     "kind": "code",
+     "url": "https://github.com/Spectrum3847/2027alpha-Spectrum",
+     "label": "Spectrum3847/2027alpha-Spectrum"
+    }
+   ]
   },
   {
    "key": "t527551",
@@ -242,7 +256,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t524730",
@@ -300,7 +315,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t527401",
@@ -343,7 +359,24 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": [
+    {
+     "kind": "code",
+     "url": "https://github.com/Pearadox/2027_MVR",
+     "label": "Pearadox/2027_MVR"
+    },
+    {
+     "kind": "code",
+     "url": "https://github.com/Pearadox/2027a5_Pearracuda",
+     "label": "Pearadox/2027a5_Pearracuda"
+    },
+    {
+     "kind": "code",
+     "url": "https://github.com/Pearadox/2027a5_Pearsmatic",
+     "label": "Pearadox/2027a5_Pearsmatic"
+    }
+   ]
   },
   {
    "key": "t526079",
@@ -396,7 +429,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t527020",
@@ -429,7 +463,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t527536",
@@ -457,7 +492,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t527502",
@@ -495,7 +531,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t526135",
@@ -528,7 +565,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t527495",
@@ -550,7 +588,8 @@
     "hasPictures": true,
     "links": []
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t525643",
@@ -578,7 +617,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t527291",
@@ -616,7 +656,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t527382",
@@ -644,7 +685,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t526328",
@@ -672,7 +714,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t522511",
@@ -726,7 +769,24 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": [
+    {
+     "kind": "code",
+     "url": "https://github.com/BobcatRobotics/2027-BaseRobot",
+     "label": "BobcatRobotics/2027-BaseRobot"
+    },
+    {
+     "kind": "code",
+     "url": "https://github.com/BobcatRobotics/2027-Elevator-Mechanism",
+     "label": "BobcatRobotics/2027-Elevator-Mechanism"
+    },
+    {
+     "kind": "code",
+     "url": "https://github.com/BobcatRobotics/Bline-Testing-2027",
+     "label": "BobcatRobotics/Bline-Testing-2027"
+    }
+   ]
   },
   {
    "key": "t527379",
@@ -759,7 +819,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t520507",
@@ -807,7 +868,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t508994",
@@ -885,7 +947,8 @@
      }
     ]
    },
-   "season": "last"
+   "season": "last",
+   "repos": []
   },
   {
    "key": "t527278",
@@ -923,7 +986,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t527094",
@@ -945,7 +1009,8 @@
     "hasPictures": true,
     "links": []
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t524147",
@@ -1023,7 +1088,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t526148",
@@ -1061,7 +1127,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t527173",
@@ -1094,7 +1161,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t526540",
@@ -1162,7 +1230,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t527102",
@@ -1184,7 +1253,8 @@
     "hasPictures": true,
     "links": []
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t524061",
@@ -1242,7 +1312,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t527087",
@@ -1270,7 +1341,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t508129",
@@ -1328,7 +1400,8 @@
      }
     ]
    },
-   "season": "last"
+   "season": "last",
+   "repos": []
   },
   {
    "key": "t521559",
@@ -1406,7 +1479,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t526093",
@@ -1475,7 +1549,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t526988",
@@ -1497,7 +1572,8 @@
     "hasPictures": false,
     "links": []
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t526871",
@@ -1530,7 +1606,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t509731",
@@ -1588,7 +1665,8 @@
      }
     ]
    },
-   "season": "last"
+   "season": "last",
+   "repos": []
   },
   {
    "key": "t526786",
@@ -1610,7 +1688,8 @@
     "hasPictures": false,
     "links": []
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t526650",
@@ -1643,7 +1722,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t526648",
@@ -1676,7 +1756,14 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": [
+    {
+     "kind": "code",
+     "url": "https://github.com/Team8727/Glitch-2.0-2027-offseason-chassisbot",
+     "label": "Team8727/Glitch-2.0-2027-offseason-chassisbot"
+    }
+   ]
   },
   {
    "key": "t526155",
@@ -1704,7 +1791,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t526639",
@@ -1742,7 +1830,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t526200",
@@ -1785,7 +1874,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t526459",
@@ -1818,7 +1908,14 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": [
+    {
+     "kind": "code",
+     "url": "https://github.com/4322/2026_robot-2027_port",
+     "label": "4322/2026_robot-2027_port"
+    }
+   ]
   },
   {
    "key": "t526424",
@@ -1846,7 +1943,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t524845",
@@ -1868,7 +1966,8 @@
     "hasPictures": true,
     "links": []
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t524295",
@@ -1906,7 +2005,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t525325",
@@ -1954,7 +2054,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t525952",
@@ -1997,7 +2098,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t509595",
@@ -2085,7 +2187,8 @@
      }
     ]
    },
-   "season": "last"
+   "season": "last",
+   "repos": []
   },
   {
    "key": "t523673",
@@ -2158,7 +2261,19 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": [
+    {
+     "kind": "code",
+     "url": "https://github.com/4201VitruvianBots/Kitbot2027",
+     "label": "4201VitruvianBots/Kitbot2027"
+    },
+    {
+     "kind": "code",
+     "url": "https://github.com/4201VitruvianBots/ConeBuilt2027",
+     "label": "4201VitruvianBots/ConeBuilt2027"
+    }
+   ]
   },
   {
    "key": "t510654",
@@ -2211,7 +2326,8 @@
      }
     ]
    },
-   "season": "last"
+   "season": "last",
+   "repos": []
   },
   {
    "key": "t511797",
@@ -2284,7 +2400,8 @@
      }
     ]
    },
-   "season": "last"
+   "season": "last",
+   "repos": []
   },
   {
    "key": "t525182",
@@ -2327,7 +2444,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t506859",
@@ -2410,7 +2528,8 @@
      }
     ]
    },
-   "season": "last"
+   "season": "last",
+   "repos": []
   },
   {
    "key": "t513022",
@@ -2498,7 +2617,8 @@
      }
     ]
    },
-   "season": "last"
+   "season": "last",
+   "repos": []
   },
   {
    "key": "t524457",
@@ -2536,7 +2656,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t524397",
@@ -2558,7 +2679,8 @@
     "hasPictures": true,
     "links": []
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t522131",
@@ -2596,7 +2718,8 @@
      }
     ]
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   },
   {
    "key": "t520484",
@@ -2618,7 +2741,8 @@
     "hasPictures": false,
     "links": []
    },
-   "season": "2027"
+   "season": "2027",
+   "repos": []
   }
  ],
  "ri3d": [
@@ -2674,7 +2798,8 @@
      }
     ]
    },
-   "lastThread": null
+   "lastThread": null,
+   "repos": []
   },
   {
    "key": "famnm",
@@ -2738,7 +2863,14 @@
       "label": "Twitch"
      }
     ]
-   }
+   },
+   "repos": [
+    {
+     "kind": "code",
+     "url": "https://github.com/FAMNM/ri3d-2027",
+     "label": "FAMNM/ri3d-2027"
+    }
+   ]
   },
   {
    "key": "mtu",
@@ -2797,7 +2929,8 @@
       "label": "Document"
      }
     ]
-   }
+   },
+   "repos": []
   },
   {
    "key": "kettering",
@@ -2836,7 +2969,8 @@
       "label": "Day 1 Recap REBUILT | Ri3D Kettering University"
      }
     ]
-   }
+   },
+   "repos": []
   },
   {
    "key": "refinery-ki3d",
@@ -2875,7 +3009,8 @@
      }
     ]
    },
-   "lastThread": null
+   "lastThread": null,
+   "repos": []
   },
   {
    "key": "refinery",
@@ -2949,7 +3084,8 @@
       "label": "Instagram: the_refinery_bybnx"
      }
     ]
-   }
+   },
+   "repos": []
   },
   {
    "key": "purdue-nw",
@@ -2973,14 +3109,15 @@
       "label": "Ri3D at PNW: Day 1 Recap"
      }
     ]
-   }
+   },
+   "repos": []
   },
   {
    "key": "purdue",
    "name": "Ri3D @ Purdue",
    "place": "Purdue University, West Lafayette, Indiana",
    "michigan": false,
-   "status": "waiting",
+   "status": "repo",
    "thread": null,
    "lastThread": {
     "id": 509400,
@@ -3042,7 +3179,14 @@
       "label": "Intake Tests"
      }
     ]
-   }
+   },
+   "repos": [
+    {
+     "kind": "code",
+     "url": "https://github.com/Ri3DPurdue/Robot_2027",
+     "label": "Ri3DPurdue/Robot_2027"
+    }
+   ]
   },
   {
    "key": "uf",
@@ -3060,7 +3204,8 @@
     "hasPictures": false,
     "links": []
    },
-   "lastThread": null
+   "lastThread": null,
+   "repos": []
   },
   {
    "key": "penn-state",
@@ -3149,7 +3294,8 @@
       "label": "Document #3"
      }
     ]
-   }
+   },
+   "repos": []
   },
   {
    "key": "cranberry",
@@ -3208,7 +3354,8 @@
       "label": "Photos"
      }
     ]
-   }
+   },
+   "repos": []
   },
   {
    "key": "rusthounds",
@@ -3282,7 +3429,8 @@
       "label": "Document #2"
      }
     ]
-   }
+   },
+   "repos": []
   },
   {
    "key": "mit",
@@ -3336,7 +3484,8 @@
       "label": "[FRC Ri3D 2026: Rebuilt] MIT Feature – Hopper Design"
      }
     ]
-   }
+   },
+   "repos": []
   },
   {
    "key": "georgia-tech",
@@ -3430,7 +3579,8 @@
       "label": "Document #5"
      }
     ]
-   }
+   },
+   "repos": []
   },
   {
    "key": "ndsu",
@@ -3479,14 +3629,15 @@
       "label": "Bison Robotics Ri3D 2026 - Day 3"
      }
     ]
-   }
+   },
+   "repos": []
   },
   {
    "key": "umn",
    "name": "UMN Robotics",
    "place": "University of Minnesota",
    "michigan": false,
-   "status": "waiting",
+   "status": "repo",
    "thread": null,
    "lastThread": {
     "id": 510192,
@@ -3543,7 +3694,14 @@
       "label": "UMN Ri3D 2026 Design Templates"
      }
     ]
-   }
+   },
+   "repos": [
+    {
+     "kind": "code",
+     "url": "https://github.com/GOFIRST-Robotics/RI3D-2027",
+     "label": "GOFIRST-Robotics/RI3D-2027"
+    }
+   ]
   },
   {
    "key": "ucf",
@@ -3587,7 +3745,8 @@
       "label": "UCF Ri3D | Intake overview"
      }
     ]
-   }
+   },
+   "repos": []
   },
   {
    "key": "circle-city",
@@ -3676,14 +3835,15 @@
       "label": "Circle City Swerve Guide"
      }
     ]
-   }
+   },
+   "repos": []
   },
   {
    "key": "big-sky",
    "name": "Big Sky Robotics",
    "place": "Montana State University",
    "michigan": false,
-   "status": "waiting",
+   "status": "repo",
    "thread": null,
    "lastThread": {
     "id": 510254,
@@ -3740,7 +3900,14 @@
       "label": "Day 2 Recap | Big Sky Robotics Ri3D"
      }
     ]
-   }
+   },
+   "repos": [
+    {
+     "kind": "code",
+     "url": "https://github.com/Montana-State-Ri3D/2027-Ri3D",
+     "label": "Montana-State-Ri3D/2027-Ri3D"
+    }
+   ]
   },
   {
    "key": "philly",
@@ -3809,7 +3976,8 @@
       "label": "Document #4"
      }
     ]
-   }
+   },
+   "repos": []
   },
   {
    "key": "ri3dmx",
@@ -3868,7 +4036,8 @@
       "label": "Notion"
      }
     ]
-   }
+   },
+   "repos": []
   },
   {
    "key": "quokkas",
@@ -3932,7 +4101,8 @@
       "label": "Design Study - Ball Storage and Serialization"
      }
     ]
-   }
+   },
+   "repos": []
   },
   {
    "key": "wa",
@@ -3966,7 +4136,8 @@
       "label": "Document"
      }
     ]
-   }
+   },
+   "repos": []
   },
   {
    "key": "iowa-state",
@@ -4015,7 +4186,8 @@
       "label": "REBUILT - Shooter Showcase"
      }
     ]
-   }
+   },
+   "repos": []
   },
   {
    "key": "fangv",
@@ -4064,7 +4236,8 @@
       "label": "Instagram: fangvrobotics"
      }
     ]
-   }
+   },
+   "repos": []
   },
   {
    "key": "mines",
@@ -4103,7 +4276,8 @@
       "label": "Instagram: minesfirst"
      }
     ]
-   }
+   },
+   "repos": []
   }
  ]
 }

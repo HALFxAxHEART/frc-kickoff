@@ -25,7 +25,7 @@ export const openTeams = (): OpenTeamsData => data;
 export function refresh(get: GetJson = politeGet()): Promise<void> {
   running ??= (async () => {
     try {
-      const next = await crawl(get, data, teamNames as unknown as TeamNames, (what, err) => logger.warn(`skipped ${what}`, { error: String(err) }));
+      const next = await crawl(get, data, teamNames as unknown as TeamNames, { onSkip: (what, err) => logger.warn(`skipped ${what}`, { error: String(err) }) });
       if (next.teams.length === 0) throw new Error("the forum answered but no build threads were found");
       data = next;
       await mkdir(env.STRATEGY_DATA_DIR, { recursive: true });
