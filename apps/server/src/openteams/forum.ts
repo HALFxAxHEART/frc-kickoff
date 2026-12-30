@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SEASON_START, isBuildThread, isRi3dThread, isSeasonTitle, linkLabel, needsVideoTitle, numberRepeats, pickLinks, teamNumbers, type OpenTeam, type OpenTeamsData, type OpenThread, type Ri3dGroup, type TeamInfo } from "@frckickoff/shared";
+import { READ_RULES, SEASON_START, isBuildThread, isRi3dThread, isSeasonTitle, linkLabel, needsVideoTitle, numberRepeats, pickLinks, takeTurns, teamNumbers, type OpenTeam, type OpenTeamsData, type OpenThread, type Ri3dGroup, type TeamInfo } from "@frckickoff/shared";
 import { RI3D_GROUPS } from "./groups";
 
 // Reads the public Chief Delphi forum (Discourse JSON). One request at a time, about one a second; a thread is only
@@ -22,6 +22,14 @@ const topicSchema = z.object({
 type Topic = z.infer<typeof topicSchema>;
 const listSchema = z.object({ topic_list: z.object({ topics: z.array(topicSchema) }) });
 const searchSchema = z.object({ topics: z.array(topicSchema).default([]) });
+const postSchema = z.object({
+  id: z.number(),
+  user_id: z.number().nullish(),
+  cooked: z.string(),
+  link_counts: z.array(z.object({ url: z.string(), title: z.string().nullish(), internal: z.boolean().default(false), reflection: z.boolean().default(false), clicks: z.number().default(0) })).default([]),
+});
+type Post = z.infer<typeof postSchema>;
+const postsSchema = z.object({ post_stream: z.object({ posts: z.array(postSchema) }) });
 const threadSchema = z.object({
   id: z.number(),
   title: z.string(),
@@ -30,11 +38,7 @@ const threadSchema = z.object({
   created_at: z.string(),
   last_posted_at: z.string().nullish(),
   user_id: z.number().nullish(),
-  post_stream: z.object({ posts: z.array(z.object({ user_id: z.number().nullish(), cooked: z.string() })) }),
-  details: z.object({
-    participants: z.array(z.object({ id: z.number(), post_count: z.number() })).default([]),
-    links: z.array(z.object({ url: z.string(), title: z.string().nullish(), user_id: z.number().nullish(), internal: z.boolean().default(false) })).default([]),
-  }),
+  post_stream: z.object({ posts: z.array(postSchema), stream: z.array(z.number()).default([]) }),
 });
 
 /** Fetches one forum address as JSON. Injected so the tests never touch the network. */
@@ -54,15 +58,32 @@ export function politeGet(gapMs = 1000): GetJson {
 
 const threadUrl = (t: { id: number; slug: string }): string => `${FORUM}/t/${t.slug}/${t.id}`;
 
-/** Turns one thread's JSON into what the page shows. Links count only when the thread's own team posted them. */
-export function readThread(json: unknown): OpenThread {
-  const t = threadSchema.parse(json);
-  const starter = t.user_id ?? t.post_stream.posts[0]?.user_id ?? null;
+/** The first page of a thread has 20 posts. This many of the latest ones are read on top of that. */
+const MAX_LATER_POSTS = 400;
+const POSTS_PER_REQUEST = 50;
+
+/**
+ * Reads a whole thread. The forum's own summary only gives the 50 most clicked links, which would miss a CAD link
+ * posted an hour ago, so the links are taken from the posts themselves.
+ */
+export async function readThread(get: GetJson, id: number): Promise<OpenThread> {
+  const t = threadSchema.parse(await get(`${FORUM}/t/${id}.json`));
+  const posts: Post[] = [...t.post_stream.posts];
+  const have = new Set(posts.map((p) => p.id));
+  const later = t.post_stream.stream.filter((x) => !have.has(x)).slice(-MAX_LATER_POSTS);
+  for (let i = 0; i < later.length; i += POSTS_PER_REQUEST) {
+    const ids = later.slice(i, i + POSTS_PER_REQUEST).map((x) => `post_ids[]=${x}`).join("&");
+    posts.push(...postsSchema.parse(await get(`${FORUM}/t/${id}/posts.json?${ids}`)).post_stream.posts);
+  }
   // The person who started the thread, plus people who keep posting in it (team mates). One-off repliers are left out.
-  const team = new Set<number>(t.details.participants.filter((p) => p.post_count >= 3).map((p) => p.id));
-  if (starter !== null) team.add(starter);
-  const own = t.details.links.filter((l) => !l.internal && l.user_id != null && team.has(l.user_id));
-  const byStarterFirst = [...own.filter((l) => l.user_id === starter), ...own.filter((l) => l.user_id !== starter)];
+  const starter = t.user_id ?? posts[0]?.user_id ?? null;
+  const count = new Map<number, number>();
+  for (const p of posts) if (p.user_id != null) count.set(p.user_id, (count.get(p.user_id) ?? 0) + 1);
+  const own = posts.filter((p) => p.user_id != null && (p.user_id === starter || (count.get(p.user_id) ?? 0) >= 3));
+  const links = own.flatMap((p) => p.link_counts.filter((l) => !l.internal && !l.reflection));
+  const newest = pickLinks([...links].reverse(), Infinity);
+  const mostUsed = pickLinks([...links].sort((a, b) => b.clicks - a.clicks), Infinity);
+  const titles = new Map(links.map((l) => [l.url, l.title]));
   return {
     id: t.id,
     url: threadUrl(t),
@@ -70,8 +91,8 @@ export function readThread(json: unknown): OpenThread {
     startedAt: t.created_at,
     lastPostAt: t.last_posted_at ?? t.created_at,
     posts: t.posts_count,
-    hasPictures: t.post_stream.posts.some((p) => p.user_id != null && team.has(p.user_id) && /<img[^>]+uploads\//.test(p.cooked)),
-    links: pickLinks(byStarterFirst),
+    hasPictures: own.some((p) => /<img[^>]+uploads\//.test(p.cooked)),
+    links: pickLinks(takeTurns(newest, mostUsed).map((l) => ({ url: l.url, title: titles.get(l.url) }))),
   };
 }
 
@@ -111,8 +132,9 @@ const LAST_SEASON_ACTIVE = "2026-10-01";
 /** Reads the forum. `old` is the previous result: unchanged threads are taken from it instead of being read again. */
 export async function crawl(get: GetJson, old: OpenTeamsData | null, names: TeamNames, onSkip: (what: string, err: unknown) => void = () => undefined, getTitle: GetTitle = videoTitle): Promise<OpenTeamsData> {
   const known = new Map<number, OpenThread>();
-  for (const t of old?.teams ?? []) known.set(t.thread.id, t.thread);
-  for (const g of old?.ri3d ?? []) for (const t of [g.thread, g.lastThread]) if (t) known.set(t.id, t);
+  const usable = old?.rules === READ_RULES ? old : null;
+  for (const t of usable?.teams ?? []) known.set(t.thread.id, t.thread);
+  for (const g of usable?.ri3d ?? []) for (const t of [g.thread, g.lastThread]) if (t) known.set(t.id, t);
 
   const topics = new Map<number, Topic>();
   for (const page of [0, 1, 2]) for (const t of listSchema.parse(await get(`${OPEN_ALLIANCE}?page=${page}`)).topic_list.topics) topics.set(t.id, t);
@@ -126,7 +148,7 @@ export async function crawl(get: GetJson, old: OpenTeamsData | null, names: Team
     const have = known.get(t.id);
     if (have && (t.posts_count === undefined || (have.posts === t.posts_count && have.lastPostAt === (t.last_posted_at ?? have.lastPostAt)))) return have;
     try {
-      return await withVideoTitles(readThread(await get(`${FORUM}/t/${t.id}.json`)), getTitle);
+      return await withVideoTitles(await readThread(get, t.id), getTitle);
     } catch (err) {
       onSkip(`thread ${t.id}`, err);
       return have ?? null; // one bad thread must not lose the rest
@@ -154,14 +176,14 @@ export async function crawl(get: GetJson, old: OpenTeamsData | null, names: Team
     if (topic) claimed.add(topic.id);
     const thread = topic ? await read(topic) : null;
     const lastThread = g.lastThread ? await read({ id: g.lastThread }) : null;
-    ri3d.push({ key: g.key, name: g.name, place: g.place, michigan: g.michigan ?? false, status: thread ? "thread" : g.announcedUrl ? "announced" : "waiting", ...(g.announcedUrl ? { announcedUrl: g.announcedUrl } : {}), thread, lastThread });
+    ri3d.push({ key: g.key, name: g.name, place: g.place, michigan: g.michigan ?? false, status: thread ? "thread" : "waiting", thread, lastThread });
   }
   for (const t of ri3dTopics) {
     if (claimed.has(t.id)) continue;
     const thread = await read(t);
     if (thread) ri3d.push({ key: `t${t.id}`, name: t.title, place: "", michigan: false, status: "thread", thread, lastThread: null });
   }
-  return { checkedAt: new Date().toISOString(), teams, ri3d };
+  return { rules: READ_RULES, checkedAt: new Date().toISOString(), teams, ri3d };
 }
 
 /** "Robot in 3 days" threads belong on the Ri3D list, unless a team number says it is a team's build thread. */

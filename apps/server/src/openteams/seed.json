@@ -1,6 +1,249 @@
 {
- "checkedAt": "2026-12-29T18:28:15.396Z",
+ "rules": 2,
+ "checkedAt": "2026-12-30T03:14:08.831Z",
  "teams": [
+  {
+   "key": "t527568",
+   "teams": [
+    {
+     "number": 2079,
+     "name": "4H ALARM Robotics",
+     "place": "Franklin, Massachusetts",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 527568,
+    "url": "https://www.chiefdelphi.com/t/frc-2079-alarm-robotics-2027-biocore-build-thread/527568",
+    "title": "FRC 2079 ALARM Robotics | 2027 BIOCORE Build Thread",
+    "startedAt": "2026-12-30T02:12:36.624Z",
+    "lastPostAt": "2026-12-30T02:12:36.913Z",
+    "posts": 1,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "code",
+      "url": "https://github.com/4H-ALARM",
+      "label": "4H-ALARM"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@AlarmRobotics2079",
+      "label": "YouTube: @AlarmRobotics2079"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/2079_4h_alarm_robotics/",
+      "label": "Instagram: 2079_4h_alarm_robotics"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t527561",
+   "teams": [
+    {
+     "number": 1601,
+     "name": "Quantum Samurai",
+     "place": "Long Island City, New York",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 527561,
+    "url": "https://www.chiefdelphi.com/t/team-1601-quantum-samurai-2027-biocore-open-alliance-build-thread/527561",
+    "title": "Team 1601 Quantum Samurai – 2027 BIOCORE Open Alliance Build Thread",
+    "startedAt": "2026-12-29T22:48:19.745Z",
+    "lastPostAt": "2026-12-30T00:44:52.193Z",
+    "posts": 2,
+    "hasPictures": false,
+    "links": [
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/team1601qs/",
+      "label": "Instagram: team1601qs"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t509971",
+   "teams": [
+    {
+     "number": 3847,
+     "name": "Spectrum   -△◅",
+     "place": "Houston, Texas",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 509971,
+    "url": "https://www.chiefdelphi.com/t/spectrum-3847-build-blog-2026/509971",
+    "title": "Spectrum 3847 | Build Blog 2026",
+    "startedAt": "2026-01-08T01:23:54.974Z",
+    "lastPostAt": "2026-12-30T00:25:12.356Z",
+    "posts": 454,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/028ca8fb10baf53e1f6fce96/w/b1250a450d0ba88f0a8b1811/e/a8b9e45297aac9f5688c871d",
+      "label": "Onshape document #1"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/363f51f69b0f6094e6657347/w/2da37c11ab641d1d095c37e0/e/8be1326937f1025569256854",
+      "label": "Onshape document #2"
+     },
+     {
+      "kind": "cad",
+      "url": "http://2026cad.spectrum3847.org/",
+      "label": "CAD"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/c8a30ab738ead67b105adaca/w/1161119dda08afb0e39e7b31/e/ab13cc992e119cbbec7dc9cc",
+      "label": "Onshape document #3"
+     },
+     {
+      "kind": "cad",
+      "url": "https://cad.onshape.com/documents/270cd99aba854100e126931a/w/bf09f3d8b03cb80ac17e3e12/e/3b46fb6e8b6538cc32d517cc",
+      "label": "Onshape document #4"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/Spectrum3847/2026-Spectrum",
+      "label": "Spectrum3847/2026-Spectrum"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=CrwwEbu2JOc",
+      "label": "SC1 2026 M13: ITKAN Girls 10340 vs. Robonauts 118"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/N-Nf85hDx4Y?t=8",
+      "label": "1114, 2056, and 1547 Hang at the Greater Toronto Regional"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=o-h5Oz7b8ss",
+      "label": "Spectrum 3847 Robot Reveal - Infrared (1) 2026"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/shorts/WWZeXu_h2z0",
+      "label": "Top Stake Score! - 3rd Tier Climb - Vex High Stakes"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=pdJdDn8HpQ0",
+      "label": "Spectrum 3847 Robot Reveal - Infrared 2026"
+     },
+     {
+      "kind": "photos",
+      "url": "https://photos.smugmug.com/2026-FRC/Comp-Week-5-FRC-Space-City-at-Friendswood-District-Event-2/Spectrum/i-4N6hvQW/0/L4Vtc4H2fbS3pRNT3ghhjdNvrQNnKxwSK28WMwF4j/1920/IMG_3800-1920.mp4",
+      "label": "Photos #1"
+     },
+     {
+      "kind": "photos",
+      "url": "https://photos.spectrum3847.org/2026-FRC",
+      "label": "2026 FRC - Spectrum 3847"
+     },
+     {
+      "kind": "photos",
+      "url": "https://photos.smugmug.com/2026-FRC/Robot-Building-2026/Comp-Week-1/i-7bC4Brn/0/LVWqGNSCfLZVrTw7CrSzhFxLHTqPKkkVgnk5DxNvk/1280/IMG_3675-1280.mp4",
+      "label": "Photos #2"
+     },
+     {
+      "kind": "photos",
+      "url": "https://photos.spectrum3847.org/2026-FRC/Robot-Building-2026/Week-One-2026",
+      "label": "Week 1 - 2026 - Spectrum 3847"
+     },
+     {
+      "kind": "photos",
+      "url": "https://photos.smugmug.com/2026-FRC/Robot-Building-2026/Week-7-2026/i-MG3CgLh/0/LgSzzzbm8xQg8ZFrz8KNz57zqT4CHHS8jnbLVhMpH/1920/GX010361%20-%20Trim-1920.mp4",
+      "label": "Photos #3"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/spreadsheets/d/1X8sFPnlWP14V0wYSxoF1LuetAZynGyXbOrKFyGef9-s/edit?usp=sharing",
+      "label": "[Public] States 26 Data Analysis"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/spreadsheets/d/1h35p8-HfJT6EXi62XrcwfU1a8ZWDeRTA5MHFDqnVX8s/edit?usp=sharing",
+      "label": "Public Scouting Data - Space City 2"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/spreadsheets/d/1iPkkm2T8IXfdn00tTJ4q6X1xXZbsGG2vwoiI_vjxyy8/edit?usp=sharing",
+      "label": "Public SC1 2026"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/spreadsheets/d/1C_8LhnpZOpUqKleU-gv8E7-MyWYgQFoC_jytZs9G1M4/edit?usp=sharing",
+      "label": "PUBLIC 2026 Houston Data"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/presentation/d/1Q5LPnxYY2ZXOaOX7NQ7cUaWEldIenGDA4kqx3G10umk/edit?usp=sharing",
+      "label": "[Public] Scouter Training 2026"
+     }
+    ]
+   },
+   "season": "last"
+  },
+  {
+   "key": "t527551",
+   "teams": [
+    {
+     "number": 334,
+     "name": "TechKnights",
+     "place": "Brooklyn, New York",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 527551,
+    "url": "https://www.chiefdelphi.com/t/frc-334-techknights-2027-biocore-build-thread-open-alliance/527551",
+    "title": "FRC 334 TechKnights | 2027/Biocore Build Thread | Open Alliance",
+    "startedAt": "2026-12-29T20:29:19.743Z",
+    "lastPostAt": "2026-12-29T23:52:58.009Z",
+    "posts": 2,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "code",
+      "url": "https://github.com/Team334",
+      "label": "Team334"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@TechKnights334",
+      "label": "YouTube: @TechKnights334"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/team334/?hl=en",
+      "label": "Instagram: team334"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/presentation/d/1Id-Q4ffqe3NZclH45JxSNgAlrpf3qlVPmTRrMQmqDnk/edit?usp=sharing",
+      "label": "CAD Showcase (End of Preseason)"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/presentation/d/16ZkZbe7WXg7quYHReSDAQ98RYJMVJSdLv6nsRGa7CvQ/edit?usp=sharing",
+      "label": "CAD Gallery Walk (Start of Preseason)"
+     }
+    ]
+   },
+   "season": "2027"
+  },
   {
    "key": "t524730",
    "teams": [
@@ -16,8 +259,8 @@
     "url": "https://www.chiefdelphi.com/t/frc-4481-team-rembrandts-2027-build-thread/524730",
     "title": "FRC 4481 Team Rembrandts | 2027 Build Thread",
     "startedAt": "2026-10-01T12:39:04.045Z",
-    "lastPostAt": "2026-12-29T18:21:36.008Z",
-    "posts": 31,
+    "lastPostAt": "2026-12-29T23:46:51.642Z",
+    "posts": 33,
     "hasPictures": true,
     "links": [
      {
@@ -27,13 +270,13 @@
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/playlist?list=PLTIfrHtgXIPY",
-      "label": "Build Season 2027 - Robot Development"
+      "url": "https://www.youtube.com/watch?v=s7bC-CHmYBk",
+      "label": "FRC4481 - Pre-build season - Prototypes - First scoring test"
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/playlist?list=PLTIfrHtgXIPY[COMPLETE_PLAYLIST_URL_HERE]",
-      "label": "YouTube video"
+      "url": "https://www.youtube.com/playlist?list=PLTIfrHtgXIPY",
+      "label": "Build Season 2027 - Robot Development"
      },
      {
       "kind": "video",
@@ -47,8 +290,8 @@
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/watch?v=s7bC-CHmYBk&t=228",
-      "label": "FRC4481 - Pre-build season - Prototypes - First scoring test"
+      "url": "https://www.youtube.com/playlist?list=PLTIfrHtgXIPY[COMPLETE_PLAYLIST_URL_HERE]",
+      "label": "YouTube video"
      },
      {
       "kind": "photos",
@@ -74,8 +317,8 @@
     "url": "https://www.chiefdelphi.com/t/26-27-pearadox-5414-build-blog/527401",
     "title": "26-27 Pearadox 5414 Build Blog",
     "startedAt": "2026-12-23T16:12:06.338Z",
-    "lastPostAt": "2026-12-29T18:19:52.058Z",
-    "posts": 5,
+    "lastPostAt": "2026-12-29T23:07:43.186Z",
+    "posts": 6,
     "hasPictures": true,
     "links": [
      {
@@ -89,9 +332,67 @@
       "label": "FRC5414/pearadox-frc-tools-blueprints"
      },
      {
+      "kind": "code",
+      "url": "https://github.com/Pearadox/",
+      "label": "Pearadox"
+     },
+     {
       "kind": "video",
       "url": "https://www.youtube.com/@PearlandFRC/videos",
       "label": "YouTube: @PearlandFRC"
+     }
+    ]
+   },
+   "season": "2027"
+  },
+  {
+   "key": "t526079",
+   "teams": [
+    {
+     "number": 95,
+     "name": "Grasshoppers",
+     "place": "White River Junction, Vermont",
+     "michigan": false
+    }
+   ],
+   "thread": {
+    "id": 526079,
+    "url": "https://www.chiefdelphi.com/t/95-the-grasshoppers-2027-build-thread/526079",
+    "title": "95 The Grasshoppers 2027 Build Thread",
+    "startedAt": "2026-11-11T22:16:11.507Z",
+    "lastPostAt": "2026-12-29T22:55:36.285Z",
+    "posts": 10,
+    "hasPictures": true,
+    "links": [
+     {
+      "kind": "code",
+      "url": "https://github.com/first95",
+      "label": "first95"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=VY2eiLkf82s",
+      "label": "Why did Grace Hopper buy Tinkertoys for the Navy?"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/channel/UCRXcfSYmEfn7XpdtmPtiFZA",
+      "label": "YouTube video"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=xwPbeDTLzxg",
+      "label": "Was the first computer bug actually a bug?"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=26AaDEPRhIE",
+      "label": "Grace Hopper’s Most Dangerous Phrase"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=xy2VlmlPQhI",
+      "label": "Why did Grace Hopper never take the first no?"
      }
     ]
    },
@@ -120,6 +421,11 @@
       "kind": "video",
       "url": "https://www.youtube.com/@CyberSailors8626",
       "label": "YouTube: @CyberSailors8626"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/scituatefrc/",
+      "label": "Instagram: scituatefrc"
      }
     ]
    },
@@ -225,44 +531,6 @@
    "season": "2027"
   },
   {
-   "key": "t526079",
-   "teams": [
-    {
-     "number": 95,
-     "name": "Grasshoppers",
-     "place": "White River Junction, Vermont",
-     "michigan": false
-    }
-   ],
-   "thread": {
-    "id": 526079,
-    "url": "https://www.chiefdelphi.com/t/95-the-grasshoppers-2027-build-thread/526079",
-    "title": "95 The Grasshoppers 2027 Build Thread",
-    "startedAt": "2026-11-11T22:16:11.507Z",
-    "lastPostAt": "2026-12-28T19:50:15.684Z",
-    "posts": 9,
-    "hasPictures": true,
-    "links": [
-     {
-      "kind": "code",
-      "url": "https://github.com/first95",
-      "label": "first95"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/channel/UCRXcfSYmEfn7XpdtmPtiFZA",
-      "label": "YouTube video"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/watch?v=26AaDEPRhIE",
-      "label": "Grace Hopper’s Most Dangerous Phrase"
-     }
-    ]
-   },
-   "season": "2027"
-  },
-  {
    "key": "t527495",
    "teams": [
     {
@@ -302,7 +570,13 @@
     "lastPostAt": "2026-12-27T17:05:55.770Z",
     "posts": 6,
     "hasPictures": true,
-    "links": []
+    "links": [
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@Bearbotics-2358",
+      "label": "YouTube: @Bearbotics-2358"
+     }
+    ]
    },
    "season": "2027"
   },
@@ -427,12 +701,12 @@
     "links": [
      {
       "kind": "code",
-      "url": "https://github.com/BobcatRobotics/SystemCore-Clone",
+      "url": "https://github.com/BobcatRobotics/SystemCore-Clone/blob/main/setup/New%20Build.md#step-by-step-instructions",
       "label": "BobcatRobotics/SystemCore-Clone"
      },
      {
       "kind": "code",
-      "url": "https://github.com/BobcatRobotics/177-Rebuilt",
+      "url": "https://github.com/BobcatRobotics/177-Rebuilt/tree/ct-champs-rebuild/comp/2026/src/main/java/frc/robot/subsystems/vision",
       "label": "BobcatRobotics/177-Rebuilt"
      },
      {
@@ -505,7 +779,33 @@
     "lastPostAt": "2026-12-22T01:16:48.164Z",
     "posts": 7,
     "hasPictures": true,
-    "links": []
+    "links": [
+     {
+      "kind": "code",
+      "url": "https://github.com/TheHiveFIRST/ChargedUpBotOffseason2026-NEW-FOR-SYSTEMCORE",
+      "label": "TheHiveFIRST/ChargedUpBotOffseason2026-NEW-FOR-SYSTEMCORE"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/TheHiveFIRST",
+      "label": "TheHiveFIRST"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=zrt_IorEvxk",
+      "label": "Systemcore early testing with @REVRobotics MAXswerve drivetrain #fr…"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=7aNNiKMpJUk",
+      "label": "New System Core  test bot coming soon!  #openalliance #frc #robotic…"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/yellowjackets_9449?knvt=MW52MzQ0MHFjdm4wNA==",
+      "label": "Instagram: yellowjackets_9449"
+     }
+    ]
    },
    "season": "2027"
   },
@@ -530,38 +830,28 @@
     "links": [
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/db0f7ac2574e1db9f95fd720/w/9a72407b10b76f6fbee11d6d/e/d76b6489457fd42c14b2337c?renderMode=0&uiState=697b90b79980edad0f14a4d8",
+      "url": "https://cad.onshape.com/documents/c4d20f76e054d14037c2f4af/w/f7cfb2fa42a268e2040f9359/e/5892a93b9324ac1a9f031ae1?renderMode=0&uiState=69bc940b8c127c3cc2605044",
       "label": "Onshape document #1"
      },
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/b8b6953128bf0b3b1e0f8a7e/w/f602a067bc3dfc62cf4e5d2b/e/3b771e0924edb6fa24a37b28?renderMode=0&uiState=6969c1d229ce512c991fa88c",
+      "url": "https://cad.onshape.com/documents/db0f7ac2574e1db9f95fd720/w/9a72407b10b76f6fbee11d6d/e/d76b6489457fd42c14b2337c?renderMode=0&uiState=697b90b79980edad0f14a4d8",
       "label": "Onshape document #2"
      },
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/ec023a40314a099caaee1e4a/w/166f751737ce38f3493b5163/e/cabfd22030de23ab856416a4?renderMode=0&uiState=696db46c2c7a1d90e6810796",
+      "url": "https://cad.onshape.com/documents/d816c815e67dc259db01f655/w/eb09cb1ce50e866af7d43c3c/e/eb637b14c7c92608cb6c25e5?renderMode=0&uiState=69a9b656f26d420164b37219",
       "label": "Onshape document #3"
      },
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/c4d20f76e054d14037c2f4af/w/f7cfb2fa42a268e2040f9359/e/5892a93b9324ac1a9f031ae1?renderMode=0&uiState=69bc940b8c127c3cc2605044",
+      "url": "https://cad.onshape.com/documents/b8b6953128bf0b3b1e0f8a7e/w/f602a067bc3dfc62cf4e5d2b/e/3b771e0924edb6fa24a37b28?renderMode=0&uiState=6969c1d229ce512c991fa88c",
       "label": "Onshape document #4"
      },
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/d816c815e67dc259db01f655/w/eb09cb1ce50e866af7d43c3c/e/eb637b14c7c92608cb6c25e5?renderMode=0&uiState=69a9b656f26d420164b37219",
+      "url": "https://cad.onshape.com/documents/ec023a40314a099caaee1e4a/w/166f751737ce38f3493b5163/e/cabfd22030de23ab856416a4?renderMode=0&uiState=696db46c2c7a1d90e6810796",
       "label": "Onshape document #5"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/watch?v=G9Ls1Sy9WXk",
-      "label": "Charged Up - Human Player Simulation"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/watch?v=0vwSat1yQ8g",
-      "label": "Upgrades to \"The Meg\""
      },
      {
       "kind": "video",
@@ -570,13 +860,23 @@
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/watch?v=RhfuKh0JkVc&t=2072s",
-      "label": "Kickoff to Concept - Engineering Design Process & 1st Week of Build…"
+      "url": "https://www.youtube.com/watch?v=G9Ls1Sy9WXk",
+      "label": "Charged Up - Human Player Simulation"
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/watch?v=6n653mbNTtk",
-      "label": "5826 Week Zero Auto Shoot"
+      "url": "https://www.youtube.com/watch?v=P3IRfmEa6O0",
+      "label": "FRC Seven Rivers District 2026"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=0vwSat1yQ8g",
+      "label": "Upgrades to \"The Meg\""
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=jMtfA9u0dAc",
+      "label": "Single Swipe + Almost Climb"
      },
      {
       "kind": "docs",
@@ -608,8 +908,18 @@
     "links": [
      {
       "kind": "code",
-      "url": "https://github.com/ma5951",
-      "label": "ma5951"
+      "url": "https://github.com/MA5951",
+      "label": "MA5951"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@MakersAssemble5951",
+      "label": "YouTube: @MakersAssemble5951"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/makers_assemble_5951",
+      "label": "Instagram: makers_assemble_5951"
      }
     ]
    },
@@ -658,6 +968,16 @@
     "links": [
      {
       "kind": "code",
+      "url": "https://github.com/HuskieRobotics/log-analyzer/blob/main/README.md",
+      "label": "HuskieRobotics/log-analyzer"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/HuskieRobotics/SPOT",
+      "label": "HuskieRobotics/SPOT"
+     },
+     {
+      "kind": "code",
       "url": "https://github.com/HuskieRobotics/3061-lib",
       "label": "HuskieRobotics/3061-lib"
      },
@@ -667,14 +987,19 @@
       "label": "HuskieRobotics"
      },
      {
-      "kind": "code",
-      "url": "https://github.com/HuskieRobotics/log-analyzer/releases/tag/v2.0.0",
-      "label": "HuskieRobotics/log-analyzer"
-     },
-     {
       "kind": "video",
       "url": "https://www.youtube.com/@team3061",
       "label": "YouTube: @team3061"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/team3061/",
+      "label": "Instagram: team3061"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/document/d/10-y6zS7rDM2lUEsyjtOUI_sH9tgcz6XozqHtXgx2dtk/edit?tab=t.0",
+      "label": "Raspberry Pi (OpenWRT) configuration"
      },
      {
       "kind": "docs",
@@ -683,8 +1008,8 @@
      },
      {
       "kind": "docs",
-      "url": "https://docs.google.com/document/d/1BmpI3QezPo99orOB5htWceNYflp3rFtrR4Gjeb4tXeo/edit",
-      "label": "Software"
+      "url": "https://docs.google.com/document/d/1vCrzHItyNxTykoraRiUWp_E1VktICVZijOtV9SoFp9E/edit?tab=t.0",
+      "label": "Build log & lessons learned"
      },
      {
       "kind": "docs",
@@ -693,13 +1018,8 @@
      },
      {
       "kind": "docs",
-      "url": "https://docs.google.com/document/d/1Zw9rPk5O8Bd3_e7Ufys2-W-UzXX0erME/edit",
-      "label": "Team3061_Strategy_Preseason_Curriculum.docx"
-     },
-     {
-      "kind": "docs",
-      "url": "https://docs.google.com/document/d/10gLneVtnQFzY0zEvnR5apy5I-gNcTZ6uhCoOZup_DoM/edit?tab=t.0",
-      "label": "Design & Build Guide"
+      "url": "https://drive.google.com/file/d/1Ov3JNlWGDcBj-gS70S1LIwnX_Cr9U2kA/view?usp=sharing",
+      "label": "Document"
      }
     ]
    },
@@ -725,9 +1045,19 @@
     "hasPictures": true,
     "links": [
      {
+      "kind": "code",
+      "url": "https://github.com/neia-robotics/2027-Robot-Code",
+      "label": "neia-robotics/2027-Robot-Code"
+     },
+     {
       "kind": "video",
       "url": "https://www.youtube.com/@NEIARobotics",
       "label": "YouTube: @NEIARobotics"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/neiarobotics/",
+      "label": "Instagram: neiarobotics"
      }
     ]
    },
@@ -756,6 +1086,11 @@
       "kind": "video",
       "url": "https://www.youtube.com/frc2656",
       "label": "YouTube video"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/quasicsrc",
+      "label": "Instagram: quasicsrc"
      }
     ]
    },
@@ -786,19 +1121,44 @@
       "label": "Onshape document"
      },
      {
+      "kind": "code",
+      "url": "https://github.com/FRCTeam2910/2025CompetitionRobot-Public",
+      "label": "FRCTeam2910/2025CompetitionRobot-Public"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/9277-Sparkans/2027Preseason-Code",
+      "label": "9277-Sparkans/2027Preseason-Code"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/9277-Sparkans",
+      "label": "9277-Sparkans"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=Kc7xpDGzsxA",
+      "label": "5 Years of Sparkans"
+     },
+     {
       "kind": "video",
       "url": "https://youtube.com/@stemiasparkans",
       "label": "YouTube: @stemiasparkans"
      },
      {
       "kind": "photos",
-      "url": "https://www.instagram.com/sparkans.frc/reel/Dg0MgG1pSrM/",
+      "url": "https://www.instagram.com/sparkans.frc/reel/Dg0Mr_ipzrq/",
       "label": "Instagram: sparkans.frc #1"
      },
      {
       "kind": "photos",
-      "url": "https://www.instagram.com/sparkans.frc/reel/Dg0Mr_ipzrq/",
+      "url": "https://www.instagram.com/sparkans.frc/reel/Dg0MgG1pSrM/",
       "label": "Instagram: sparkans.frc #2"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/sparkans.frc/",
+      "label": "Instagram: sparkans.frc #3"
      }
     ]
    },
@@ -852,6 +1212,11 @@
      },
      {
       "kind": "video",
+      "url": "https://www.youtube.com/watch?v=FAUxJP5xxhQ",
+      "label": "Finals 1 CTTD 2026"
+     },
+     {
+      "kind": "video",
       "url": "https://www.youtube.com/@FIRST_Team_1710",
       "label": "YouTube: @FIRST_Team_1710"
      },
@@ -862,11 +1227,6 @@
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/watch?v=FAUxJP5xxhQ",
-      "label": "Finals 1 CTTD 2026"
-     },
-     {
-      "kind": "video",
       "url": "https://www.youtube.com/watch?v=8XQ_-iGYDOg",
       "label": "10/20 Pre-Cowtown Testing"
      },
@@ -874,108 +1234,15 @@
       "kind": "photos",
       "url": "https://www.instagram.com/team1710/",
       "label": "Instagram: team1710"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/drive/folders/1U30VUqsi5opIsitXC9JFloz2B5QpO0Ps",
+      "label": "Public Facing 2485 2026 Barbell Dash Fall Cadathon"
      }
     ]
    },
    "season": "2027"
-  },
-  {
-   "key": "t509971",
-   "teams": [
-    {
-     "number": 3847,
-     "name": "Spectrum   -△◅",
-     "place": "Houston, Texas",
-     "michigan": false
-    }
-   ],
-   "thread": {
-    "id": 509971,
-    "url": "https://www.chiefdelphi.com/t/spectrum-3847-build-blog-2026/509971",
-    "title": "Spectrum 3847 | Build Blog 2026",
-    "startedAt": "2026-01-08T01:23:54.974Z",
-    "lastPostAt": "2026-12-15T21:57:21.939Z",
-    "posts": 453,
-    "hasPictures": true,
-    "links": [
-     {
-      "kind": "cad",
-      "url": "https://cad.onshape.com/documents/363f51f69b0f6094e6657347/w/2da37c11ab641d1d095c37e0/e/8be1326937f1025569256854",
-      "label": "Onshape document"
-     },
-     {
-      "kind": "cad",
-      "url": "http://2026cad.spectrum3847.org/",
-      "label": "CAD"
-     },
-     {
-      "kind": "code",
-      "url": "https://github.com/Spectrum3847/2026-Spectrum",
-      "label": "Spectrum3847/2026-Spectrum"
-     },
-     {
-      "kind": "video",
-      "url": "https://youtube.com/shorts/DbQt0K-1XOs?si=7O2FYS1f0Cq6wF2p",
-      "label": "8076X Tier 3 Climb | V5RC High Stakes"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/shorts/WWZeXu_h2z0",
-      "label": "Top Stake Score! - 3rd Tier Climb - Vex High Stakes"
-     },
-     {
-      "kind": "video",
-      "url": "https://youtu.be/Lx8D4z-M5oE?si=47JU7UJIZLkvDz-U",
-      "label": "Balls Only Match - 2017 Chezy Champs"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/watch?v=k-m215ZxPS8",
-      "label": "2006 FIRST Championship - Einstein Finals 1"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/shorts/gSyrTdTPANE",
-      "label": "FRC 6328 Six Ball Auto FIRST Robotics 2021 Infinite Recharge"
-     },
-     {
-      "kind": "photos",
-      "url": "https://photos.spectrum3847.org/2026-FRC",
-      "label": "2026 FRC - Spectrum 3847"
-     },
-     {
-      "kind": "photos",
-      "url": "https://photos.spectrum3847.org/2026-FRC/Robot-Building-2026/Week-One-2026",
-      "label": "Week 1 - 2026 - Spectrum 3847"
-     },
-     {
-      "kind": "docs",
-      "url": "https://drive.google.com/file/d/16tM77LcyGANcwoDcXoxupw-kKU2cYttO/view?usp=drive_link",
-      "label": "Document"
-     },
-     {
-      "kind": "docs",
-      "url": "https://docs.google.com/spreadsheets/d/1X8sFPnlWP14V0wYSxoF1LuetAZynGyXbOrKFyGef9-s/edit?usp=sharing",
-      "label": "[Public] States 26 Data Analysis"
-     },
-     {
-      "kind": "docs",
-      "url": "https://docs.google.com/spreadsheets/d/1iPkkm2T8IXfdn00tTJ4q6X1xXZbsGG2vwoiI_vjxyy8/edit?usp=sharing",
-      "label": "Public SC1 2026"
-     },
-     {
-      "kind": "docs",
-      "url": "https://docs.google.com/spreadsheets/d/1C_8LhnpZOpUqKleU-gv8E7-MyWYgQFoC_jytZs9G1M4/edit?usp=sharing",
-      "label": "PUBLIC 2026 Houston Data"
-     },
-     {
-      "kind": "docs",
-      "url": "https://docs.google.com/spreadsheets/d/1h35p8-HfJT6EXi62XrcwfU1a8ZWDeRTA5MHFDqnVX8s/edit?usp=sharing",
-      "label": "Public Scouting Data - Space City 2"
-     }
-    ]
-   },
-   "season": "last"
   },
   {
    "key": "t527087",
@@ -1026,13 +1293,23 @@
     "links": [
      {
       "kind": "video",
-      "url": "https://www.youtube.com/@LASER-ju1kk",
-      "label": "YouTube: @LASER-ju1kk"
+      "url": "https://www.youtube.com/watch?v=YglX0Y1GtA0",
+      "label": "Practice Bot Shots"
      },
      {
       "kind": "video",
       "url": "https://www.youtube.com/watch?v=Ft8cWCfulXw",
       "label": "Build Season Week Two Recap 2026  II  LASER 3284"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@LASER-ju1kk",
+      "label": "YouTube: @LASER-ju1kk"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=cIXvM_mmc1c",
+      "label": "Spindexer Test1"
      },
      {
       "kind": "video",
@@ -1074,12 +1351,12 @@
     "links": [
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/8dfe678546cd0d63100205c4/w/b51004aaef028dbbbcc1f0ea/e/44b57e7bb3c3f603b150c947?renderMode=0&uiState=6b10cd319588ea8c04d544c8",
+      "url": "https://cad.onshape.com/documents/1eb802eb4989039c376790ad/w/a05cd604db360ff0d889299b/e/5c1c63dc94641ff946312735?renderMode=0&uiState=6b1d7c27b1e5f60e5e2d1d14",
       "label": "Onshape document #1"
      },
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/1eb802eb4989039c376790ad/w/a05cd604db360ff0d889299b/e/5c1c63dc94641ff946312735?renderMode=0&uiState=6b1d7c27b1e5f60e5e2d1d14",
+      "url": "https://cad.onshape.com/documents/8dfe678546cd0d63100205c4/w/b51004aaef028dbbbcc1f0ea/e/44b57e7bb3c3f603b150c947?renderMode=0&uiState=6b10cd319588ea8c04d544c8",
       "label": "Onshape document #2"
      },
      {
@@ -1094,28 +1371,18 @@
      },
      {
       "kind": "code",
-      "url": "https://github.com/Paradox2102/PrettyDocs",
-      "label": "Paradox2102/PrettyDocs"
-     },
-     {
-      "kind": "code",
       "url": "https://github.com/Paradox2102/ParadoxDiagram",
       "label": "Paradox2102/ParadoxDiagram"
      },
      {
-      "kind": "video",
-      "url": "https://www.youtube.com/watch?v=UBdJyIItVEE",
-      "label": "Shooting multiple + jam"
+      "kind": "code",
+      "url": "https://github.com/Paradox2102/PrettyDocs",
+      "label": "Paradox2102/PrettyDocs"
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/watch?v=l8hxlxIz33A",
-      "label": "First shots!"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/watch?v=h-2hcd6P27k",
-      "label": "It's back!"
+      "url": "https://www.youtube.com/watch?v=FkpUSrBNFHE",
+      "label": "Parallax: Legacy"
      },
      {
       "kind": "video",
@@ -1126,6 +1393,16 @@
       "kind": "video",
       "url": "https://www.youtube.com/watch?v=dLhuBx1LJIA",
       "label": "Parallax: FRC Vision Scouting"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=UBdJyIItVEE",
+      "label": "Shooting multiple + jam"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=5CxUtEMDBkc",
+      "label": "Off-palette bumpers in FRC vision scouting: default vs widened colo…"
      }
     ]
    },
@@ -1163,8 +1440,18 @@
      },
      {
       "kind": "code",
+      "url": "https://github.com/StuyPulse/Tumbleweed/",
+      "label": "StuyPulse/Tumbleweed"
+     },
+     {
+      "kind": "code",
       "url": "https://github.com/StuyPulse",
       "label": "StuyPulse"
+     },
+     {
+      "kind": "code",
+      "url": "https://github.com/StuyPulse/tumbler-ron",
+      "label": "StuyPulse/tumbler-ron"
      },
      {
       "kind": "code",
@@ -1173,18 +1460,8 @@
      },
      {
       "kind": "code",
-      "url": "https://github.com/robototes/REBUILT2026/blob/AutoStuff2/src/main/java/frc/robot/subsystems/auto/BLine/Autos.java",
-      "label": "robototes/REBUILT2026"
-     },
-     {
-      "kind": "code",
       "url": "https://github.com/frc6995/Offseasonbot-2026-public/blob/main/src/main/java/frc/robot/autos/Autos.java",
       "label": "frc6995/Offseasonbot-2026-public"
-     },
-     {
-      "kind": "code",
-      "url": "https://github.com/StuyPulse/Tribecbot-Commands-v3",
-      "label": "StuyPulse/Tribecbot-Commands-v3"
      },
      {
       "kind": "video",
@@ -1245,6 +1522,11 @@
       "kind": "video",
       "url": "https://www.youtube.com/@Optix3749",
       "label": "YouTube: @Optix3749"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/optix3749/",
+      "label": "Instagram: optix3749"
      }
     ]
    },
@@ -1271,13 +1553,38 @@
     "links": [
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/4556b19164283c0a4b1d54b9/w/52d05569b9d7de6c9b5a9c73/e/e9e77c2331fe0e3cca6fe210",
+      "url": "https://cad.onshape.com/documents/5e5141bd81d9dea2d4d1a2d0/w/fb2628996a8d7ccc51171447/e/fc0eb8928313a0137f8ca45e?renderMode=0&uiState=6a0e4ab7cfe834d0082533fc",
       "label": "Onshape document #1"
      },
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/5e5141bd81d9dea2d4d1a2d0/w/fb2628996a8d7ccc51171447/e/fc0eb8928313a0137f8ca45e?renderMode=0&uiState=6a0e4ab7cfe834d0082533fc",
+      "url": "https://cad.onshape.com/documents/4556b19164283c0a4b1d54b9/w/52d05569b9d7de6c9b5a9c73/e/e9e77c2331fe0e3cca6fe210",
       "label": "Onshape document #2"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=rIcHG9Tj6KI",
+      "label": "Robot Test"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=6DUo3YyALNg",
+      "label": "Team 4458 Half Hollow Hills Recap Video 2025"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=c55xyyq9jrA",
+      "label": "FRC Team 4458 Infernobotix | Finger Lakes Regional Recap 2026"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=4fcphtRcxLU",
+      "label": "Intake Test"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=QLKX7nlNAEE",
+      "label": "Intake Testing"
      }
     ]
    },
@@ -1358,6 +1665,11 @@
     "hasPictures": true,
     "links": [
      {
+      "kind": "code",
+      "url": "https://github.com/Team8727",
+      "label": "Team8727"
+     },
+     {
       "kind": "photos",
       "url": "https://www.instagram.com/8727glitch2.0/",
       "label": "Instagram: 8727glitch2.0"
@@ -1384,7 +1696,13 @@
     "lastPostAt": "2026-12-03T16:17:01.139Z",
     "posts": 4,
     "hasPictures": true,
-    "links": []
+    "links": [
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@CriticalCircuits",
+      "label": "YouTube: @CriticalCircuits"
+     }
+    ]
    },
    "season": "2027"
   },
@@ -1492,6 +1810,11 @@
       "kind": "code",
       "url": "https://github.com/4322",
       "label": "4322"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/frc4322/",
+      "label": "Instagram: frc4322"
      }
     ]
    },
@@ -1606,8 +1929,8 @@
     "links": [
      {
       "kind": "docs",
-      "url": "https://docs.google.com/document/d/1dx4q74rEP4S1kzQTg-ldw_ij75Jtj_3MzrJO7Kz-UUQ/edit?usp=sharing",
-      "label": "BB581 2026 Pit Checklists"
+      "url": "https://docs.google.com/presentation/d/1zUmGq2FPIWWHa-iwpgZunub0T40YzjzZ3N7og9o7K7Q/edit?slide=id.g45be978dd8_2_0#slide=id.g45be978dd8_2_0",
+      "label": "BB581 2026 Pit Rotations Training"
      },
      {
       "kind": "docs",
@@ -1616,18 +1939,18 @@
      },
      {
       "kind": "docs",
-      "url": "https://docs.google.com/presentation/d/1adUPu3eFabTelUKECyrceP3Syg9IDv4yiUMKLVRpGCw/edit?slide=id.g45be978dd8_2_0#slide=id.g45be978dd8_2_0",
-      "label": "BB581 2026 Pit Crew Training"
-     },
-     {
-      "kind": "docs",
       "url": "https://docs.google.com/presentation/d/1hWipW0kBh-vv67v9YfbFuoONc3pI-hGMV4370qyebsU/edit?usp=sharing",
       "label": "BB581 2026 Assembly & Pit FMC Shop Tour"
      },
      {
       "kind": "docs",
-      "url": "https://docs.google.com/presentation/d/1zUmGq2FPIWWHa-iwpgZunub0T40YzjzZ3N7og9o7K7Q/edit?slide=id.g45be978dd8_2_0#slide=id.g45be978dd8_2_0",
-      "label": "BB581 2026 Pit Rotations Training"
+      "url": "https://docs.google.com/document/d/1dx4q74rEP4S1kzQTg-ldw_ij75Jtj_3MzrJO7Kz-UUQ/edit?usp=sharing",
+      "label": "BB581 2026 Pit Checklists"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/presentation/d/1adUPu3eFabTelUKECyrceP3Syg9IDv4yiUMKLVRpGCw/edit?slide=id.g45be978dd8_2_0#slide=id.g45be978dd8_2_0",
+      "label": "BB581 2026 Pit Crew Training"
      }
     ]
    },
@@ -1654,18 +1977,23 @@
     "links": [
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/b680b9a90fe03601d761eec7/w/3341572d5d41711733d4874a/e/a97cb577442eae59d2d322db",
+      "url": "https://cad.onshape.com/documents/58463801807e0fed9b5d303c/w/a344c7017930f71374b2afcc/e/b4a1cfdc3e26650a41ad896f",
       "label": "Onshape document #1"
      },
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/58463801807e0fed9b5d303c/w/a344c7017930f71374b2afcc/e/b4a1cfdc3e26650a41ad896f",
+      "url": "https://cad.onshape.com/documents/b680b9a90fe03601d761eec7/w/3341572d5d41711733d4874a/e/a97cb577442eae59d2d322db",
       "label": "Onshape document #2"
      },
      {
       "kind": "code",
       "url": "https://github.com/Aztechs157/FRC2026",
       "label": "Aztechs157/FRC2026"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/aztechs157robotics/",
+      "label": "Instagram: aztechs157robotics"
      }
     ]
    },
@@ -1692,28 +2020,28 @@
     "links": [
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/283bff0bc0d3a95823a49284/w/38d23e3dbe480c0b5f483e0c/e/b360d7a16b35edce363088f6",
+      "url": "https://cad.onshape.com/documents/d77939eb2949da2818a17a2b/w/66a08a06a78d03eb2b3e766e/e/0c98df107bd4bdf37c113658?renderMode=0&uiState=6a3c0d4b82dd2f7ee34184be",
       "label": "Onshape document #1"
      },
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/2da573df9d139d7a1e0f08a8/w/5266e52966df9f56fcb472f0/e/15a6a42133f059b818ad5264?renderMode=0&uiState=6a3c0abd503013f18e1f0104",
+      "url": "https://cad.onshape.com/documents/283bff0bc0d3a95823a49284/w/38d23e3dbe480c0b5f483e0c/e/b360d7a16b35edce363088f6",
       "label": "Onshape document #2"
      },
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/3d7c9c31fe9b2c3c2b60d712/w/1e1b08e571a39a30e64d31f5/e/b3a58e0534dc81af7ae38372?renderMode=0&uiState=6968055cb7854dce704d608e",
+      "url": "https://cad.onshape.com/documents/2da573df9d139d7a1e0f08a8/w/5266e52966df9f56fcb472f0/e/15a6a42133f059b818ad5264?renderMode=0&uiState=6a3c0abd503013f18e1f0104",
       "label": "Onshape document #3"
      },
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/d77939eb2949da2818a17a2b/w/66a08a06a78d03eb2b3e766e/e/0c98df107bd4bdf37c113658?renderMode=0&uiState=6a3c0d4b82dd2f7ee34184be",
+      "url": "https://henrico.onshape.com/documents/45f61d9b9ce89177577f90ce/w/f76a3395147e7ca76d48dc07/e/1c003415119f47e9e9005dd9?renderMode=0&uiState=69ff53a73af9465d4b6e0fe0",
       "label": "Onshape document #4"
      },
      {
-      "kind": "cad",
-      "url": "https://cad.onshape.com/documents/59546a4e9445f09879592487/w/ca17d828770f8f4def70ac1d/e/2169f44c086e8c3dd94930e9?renderMode=0&uiState=697b8280426c54f18e7c1054",
-      "label": "Onshape document #5"
+      "kind": "video",
+      "url": "https://youtu.be/8FfwFQcvRmU?t=506",
+      "label": "FRC Log Replay and Simulation (2025) - FRC 6328 FIRST Championship…"
      },
      {
       "kind": "video",
@@ -1722,18 +2050,8 @@
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/shorts/xdQyNLH7V8E",
-      "label": "FRC6328 2026 Alpha Intake Testing #frc #rebuilt"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/shorts/eJxEpU1QTGc",
-      "label": "FRC6328 2026 118 Hopper Rev 3"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/shorts/1xOtvj5VuAk",
-      "label": "FRC4481 - 2026 Prototypes \"Shorts\" - 4.3 - 1 Axle 1cm compression T…"
+      "url": "https://www.youtube.com/watch?v=jdWWU6gDu5U",
+      "label": "Beyond the Coprocessor: Lessons in Vision & Localization - FRC 6328…"
      },
      {
       "kind": "video",
@@ -1741,14 +2059,29 @@
       "label": "FRC125 - The NUTRONs - 2017 Reveal"
      },
      {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=fjdpzAtYuY4",
+      "label": "Developing Students Beyond the Robot (2026) - FRC 6328 FIRST Champi…"
+     },
+     {
       "kind": "photos",
       "url": "https://www.instagram.com/reel/DZlQhhARD8B/?igsh=YjAwdXkwZnM0YnZz",
       "label": "Instagram post"
      },
      {
+      "kind": "photos",
+      "url": "https://www.instagram.com/frc6328/",
+      "label": "Instagram: frc6328"
+     },
+     {
       "kind": "docs",
       "url": "https://drive.google.com/file/d/1jdVGivUltPaQ3_wGDXRlkQZBLpTBDL2V/view?usp=sharing",
       "label": "Document"
+     },
+     {
+      "kind": "docs",
+      "url": "https://docs.google.com/document/d/1J2w_ZaY3ztZhe3P8_a196XEItMFzJ1Vody4b7tGwlbc/edit?usp=sharing",
+      "label": "6328 Kickoff Worksheet 2026 (Template)"
      }
     ]
    },
@@ -1775,12 +2108,12 @@
     "links": [
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/e327a734c134aaa266fe943c/w/d90155a3f318e4efcd4b5ec0/e/f1902271a5a9e1adbce14705?renderMode=0&uiState=6a984e032c5c74f3050ad622",
+      "url": "https://cad.onshape.com/documents/74ebcdcb7c8c8427d12c8215/w/5d034a4b80fbf4c1781701c6/e/a70d96c6fb01dd95313b29df",
       "label": "Onshape document #1"
      },
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/74ebcdcb7c8c8427d12c8215/w/5d034a4b80fbf4c1781701c6/e/a70d96c6fb01dd95313b29df",
+      "url": "https://cad.onshape.com/documents/e327a734c134aaa266fe943c/w/d90155a3f318e4efcd4b5ec0/e/f1902271a5a9e1adbce14705?renderMode=0&uiState=6a984e032c5c74f3050ad622",
       "label": "Onshape document #2"
      },
      {
@@ -1795,8 +2128,18 @@
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/watch?v=ByAzb3A3qsw",
-      "label": "Systemcore Crash Course 8/16/26 | SoCal Showdown"
+      "url": "https://www.youtube.com/watch?v=E2yWM9-LIfw",
+      "label": "SoCal Showdown 2026 - Playoff 10"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=Gg1eKutdBaY",
+      "label": "SoCal Showdown 2026 - Qualification 54"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=VByT-vu7vfk",
+      "label": "SoCal SHOWDOWN Day 0"
      },
      {
       "kind": "video",
@@ -1805,8 +2148,8 @@
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/watch?v=Gg1eKutdBaY",
-      "label": "SoCal Showdown 2026 - Qualification 54"
+      "url": "https://www.youtube.com/watch?v=UFP2MO5W2hk",
+      "label": "SoCal Showdown 2026 - Playoff 2"
      },
      {
       "kind": "docs",
@@ -1843,8 +2186,18 @@
      },
      {
       "kind": "video",
+      "url": "https://www.youtube.com/watch?v=rKfFslWdObg",
+      "label": "8324 MECO 2026 \"Remy\" Reveal"
+     },
+     {
+      "kind": "video",
       "url": "https://youtu.be/82-VY8docDM",
       "label": "Privative Intake testing"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=2evC3FlP_gA",
+      "label": "Single Sweep Auto 8324 MECO"
      },
      {
       "kind": "video",
@@ -1853,18 +2206,8 @@
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/watch?v=WErLk-A_kgw",
-      "label": "2022 IRI Application - FRC 1987 The Broncobots"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/watch?v=0OY7x2hGl64",
-      "label": "FRC125 - The NUTRONs - 2017 Reveal"
-     },
-     {
-      "kind": "video",
-      "url": "https://youtu.be/9xu3YTGv_58",
-      "label": "2026 8324 MECO intake prototype"
+      "url": "https://youtu.be/JYWj6_lTHx8",
+      "label": "2026 MECO advantatekit + maplesim auto example"
      }
     ]
    },
@@ -1896,6 +2239,11 @@
      },
      {
       "kind": "code",
+      "url": "https://github.com/LynkRobotics/RobotCode2026Public/blob/6f60fc922916c545dad909ee42fa715b992a41e5/src/main/java/frc/robot/autos/Autos.java#L263",
+      "label": "LynkRobotics/RobotCode2026Public"
+     },
+     {
+      "kind": "code",
       "url": "https://github.com/LynkRobotics",
       "label": "LynkRobotics"
      },
@@ -1905,9 +2253,9 @@
       "label": "LynkRobotics/RobotCode2026"
      },
      {
-      "kind": "code",
-      "url": "https://github.com/LynkRobotics/RobotCode2026Public/blob/6f60fc922916c545dad909ee42fa715b992a41e5/src/main/java/frc/robot/autos/Autos.java#L263",
-      "label": "LynkRobotics/RobotCode2026Public"
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=f0oN0_b3FDM",
+      "label": "QM39   2026 Chezy Champs"
      },
      {
       "kind": "video",
@@ -1916,23 +2264,18 @@
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/watch?v=Ul-UXK_SLsY",
-      "label": "Frc shooter plus hopper feed rate ￼"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/watch?v=eDAuh6NgF2A",
-      "label": "FRC shooter and hopper floor testing"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/watch?v=trdFD-FwZKk",
-      "label": "FRC shooter with floor."
+      "url": "https://www.youtube.com/watch?v=CxB1LAfHlgw",
+      "label": "FSC District Charleston 2026 - Day 2 Recap"
      },
      {
       "kind": "video",
       "url": "https://www.youtube.com/watch?v=Tbclswg5LmA",
       "label": "Matterhorn | FRC 9496 LYNK 2026 Robot Reveal"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=s5mRAM6bdHQ",
+      "label": "FSC District Charleston 2026 - Day 1 Recap"
      },
      {
       "kind": "photos",
@@ -1969,13 +2312,13 @@
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/@FRC571ParagonRobotics",
-      "label": "YouTube: @FRC571ParagonRobotics"
+      "url": "https://www.youtube.com/@FRC571ParagonRoboticsArchives",
+      "label": "YouTube: @FRC571ParagonRoboticsArchives"
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/@FRC571ParagonRoboticsArchives",
-      "label": "YouTube: @FRC571ParagonRoboticsArchives"
+      "url": "https://www.youtube.com/@FRC571ParagonRobotics",
+      "label": "YouTube: @FRC571ParagonRobotics"
      },
      {
       "kind": "photos",
@@ -2007,13 +2350,33 @@
     "links": [
      {
       "kind": "video",
+      "url": "https://www.youtube.com/watch?v=CTinC6KDjrk",
+      "label": "Bread loaf blocked geometry test"
+     },
+     {
+      "kind": "video",
       "url": "https://www.youtube.com/@TSAAllStarsRoboticsTeam-e3h",
       "label": "YouTube: @TSAAllStarsRoboticsTeam-e3h"
      },
      {
       "kind": "video",
+      "url": "https://www.youtube.com/watch?v=KEpISAkqlJg",
+      "label": "Bread loaf Hood test"
+     },
+     {
+      "kind": "video",
       "url": "https://www.youtube.com/shorts/PVS8jQyQckU",
       "label": "Half of TSA,s sweep Auton 26 remix"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=0kEPakc2vFk",
+      "label": "TSA feeds uograde 26 remix"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/p/DQKeZ-dkQRH/?img_index=4",
+      "label": "Instagram post"
      },
      {
       "kind": "photos",
@@ -2022,28 +2385,28 @@
      },
      {
       "kind": "docs",
+      "url": "https://docs.google.com/document/d/1Ec2lmmsy3nSdIT0_1qA-56HSW9bjk4tBQjy0OafPvOY/edit?usp=drivesdk",
+      "label": "2026 Summer Cad Comp Design Master Doc"
+     },
+     {
+      "kind": "docs",
       "url": "https://docs.google.com/document/d/1TcBglE1TveLaMC-KLAX09WI9W-2UH8q1HvBEtWfcbcI/edit?tab=t.tzvy399bpgcp",
       "label": "FRC 7691 Pre season Match Sim data"
      },
      {
       "kind": "docs",
+      "url": "https://docs.google.com/document/d/1R8EaRKIrqELmcTlHWlCfdHhqrmck4sMsrgS1q2CNCY8/edit?tab=t.0",
+      "label": "2023 Design Master Doc"
+     },
+     {
+      "kind": "docs",
       "url": "https://drive.google.com/file/d/1HzsKttQF9Ollh5u9C4WZvOQrTW63gTeD/view?usp=sharing",
-      "label": "Document #1"
+      "label": "Document"
      },
      {
       "kind": "docs",
-      "url": "https://docs.google.com/document/d/18yfTO1wixT2bqWWiM1rSPQ3-nAl4zNIfMEJox66Tyoc/edit?tab=t.0",
-      "label": "Drive Team TRI Planning"
-     },
-     {
-      "kind": "docs",
-      "url": "https://drive.google.com/file/d/1mr_kYGvz5aRcaG5zROttxvW7WkY9nLA0/view?usp=sharing",
-      "label": "Document #2"
-     },
-     {
-      "kind": "docs",
-      "url": "https://docs.google.com/document/d/1Ec2lmmsy3nSdIT0_1qA-56HSW9bjk4tBQjy0OafPvOY/edit?usp=drivesdk",
-      "label": "2026 Summer Cad Comp Design Master Doc"
+      "url": "https://docs.google.com/presentation/d/1i6WIzQb71e4BeYTZWYdPckmdYHAAL9HH9FNHHajW3GU/edit",
+      "label": "7691 Pit Crew Training"
      }
     ]
    },
@@ -2070,13 +2433,13 @@
     "links": [
      {
       "kind": "code",
-      "url": "https://github.com/SciBorgs",
-      "label": "SciBorgs"
+      "url": "https://github.com/SciBorgs/SciGuides/blob/436c742748a922f075c021e2d9a00f980aa9a204/reference-sheets/CameraCalibration.md",
+      "label": "SciBorgs/SciGuides"
      },
      {
       "kind": "code",
-      "url": "https://github.com/SciBorgs/SciGuides",
-      "label": "SciBorgs/SciGuides"
+      "url": "https://github.com/SciBorgs",
+      "label": "SciBorgs"
      },
      {
       "kind": "code",
@@ -2085,8 +2448,18 @@
      },
      {
       "kind": "video",
+      "url": "https://www.youtube.com/live/Y8zxi14Xbwg?si=67&t=28677",
+      "label": "BattleCry@WPI 26 (May) - Day 1"
+     },
+     {
+      "kind": "video",
       "url": "https://www.youtube.com/@sciborgs",
       "label": "YouTube: @sciborgs"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=dXyWpg-PNb4",
+      "label": "SF4M1   2026 BattleCry at WPI May"
      },
      {
       "kind": "video",
@@ -2095,13 +2468,8 @@
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/live/Y8zxi14Xbwg?si=67&t=36182",
-      "label": "BattleCry@WPI 26 (May) - Day 1"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/watch?v=hk9mF16Mp7Y",
-      "label": "1155 Hudson Valley Regional Vlog 2026"
+      "url": "https://www.youtube.com/watch?v=4PyZgarpk6I",
+      "label": "QM70   2026 BattleCry at WPI May"
      },
      {
       "kind": "photos",
@@ -2110,13 +2478,13 @@
      },
      {
       "kind": "docs",
-      "url": "https://docs.google.com/presentation/d/1s_yFTp4IOSqYO2ZLkFcw32sXHtaDNBNydDAY3s2stF4/edit?usp=drivesdk",
-      "label": "A Comprehensive Guide to FRC Hardware"
+      "url": "https://docs.google.com/presentation/d/1qCm7dv6XjKzGRyRIVqLQrLQaavf256xnsWVpZa_8HIk/edit?usp=sharing",
+      "label": "PID Presentation"
      },
      {
       "kind": "docs",
-      "url": "https://docs.google.com/presentation/d/1QczUmCJop8G5i8sVH1yKOm0PqT8U0wqAKmqQes3XYOY/edit?usp=sharing",
-      "label": "Replacing the Driver: Swerve pathfinding"
+      "url": "https://docs.google.com/presentation/d/1s_yFTp4IOSqYO2ZLkFcw32sXHtaDNBNydDAY3s2stF4/edit?usp=drivesdk",
+      "label": "A Comprehensive Guide to FRC Hardware"
      },
      {
       "kind": "docs",
@@ -2125,8 +2493,8 @@
      },
      {
       "kind": "docs",
-      "url": "https://docs.google.com/presentation/d/1qCm7dv6XjKzGRyRIVqLQrLQaavf256xnsWVpZa_8HIk/edit?usp=sharing",
-      "label": "PID Presentation"
+      "url": "https://docs.google.com/presentation/d/1QczUmCJop8G5i8sVH1yKOm0PqT8U0wqAKmqQes3XYOY/edit?usp=sharing",
+      "label": "Replacing the Driver: Swerve pathfinding"
      }
     ]
    },
@@ -2155,6 +2523,11 @@
       "kind": "video",
       "url": "https://www.youtube.com/@frc3161",
       "label": "YouTube: @frc3161"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.flickr.com/photos/htrobotics/albums/",
+      "label": "Tronic Titans’s albums | Flickr"
      },
      {
       "kind": "photos",
@@ -2281,13 +2654,18 @@
      },
      {
       "kind": "video",
+      "url": "https://www.youtube.com/watch?v=q7NHhBDo96s",
+      "label": "LSSU Ri3D Parts and Donations Tour"
+     },
+     {
+      "kind": "video",
       "url": "https://www.youtube.com/@lssuri3d",
       "label": "YouTube: @lssuri3d"
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/watch?v=q7NHhBDo96s",
-      "label": "LSSU Ri3D Parts and Donations Tour"
+      "url": "https://www.twitch.tv/lssuri3d",
+      "label": "lssuri3d"
      },
      {
       "kind": "photos",
@@ -2314,14 +2692,19 @@
     "hasPictures": true,
     "links": [
      {
-      "kind": "video",
-      "url": "https://www.youtube.com/watch?v=YR4UWzacF_8",
-      "label": "FAMNM Ri3D FRC 2026 Rebuilt Reveal Video"
+      "kind": "code",
+      "url": "https://github.com/FAMNM/ri3d-2026-java",
+      "label": "FAMNM/ri3d-2026-java"
      },
      {
       "kind": "video",
       "url": "https://www.youtube.com/@FAMNM-Ri3D",
       "label": "YouTube: @FAMNM-Ri3D"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=YR4UWzacF_8",
+      "label": "FAMNM Ri3D FRC 2026 Rebuilt Reveal Video"
      }
     ]
    },
@@ -2341,13 +2724,13 @@
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/@FAMNM-Ri3D",
-      "label": "YouTube: @FAMNM-Ri3D"
+      "url": "https://youtu.be/YR4UWzacF_8",
+      "label": "FAMNM Ri3D FRC 2026 Rebuilt Reveal Video"
      },
      {
       "kind": "video",
-      "url": "https://youtu.be/YR4UWzacF_8",
-      "label": "FAMNM Ri3D FRC 2026 Rebuilt Reveal Video"
+      "url": "https://www.youtube.com/@FAMNM-Ri3D",
+      "label": "YouTube: @FAMNM-Ri3D"
      },
      {
       "kind": "video",
@@ -2380,6 +2763,11 @@
      },
      {
       "kind": "video",
+      "url": "https://www.youtube.com/watch?v=y6I5MfGH59g",
+      "label": "RI3D@MTU 2026 | Robot Reveal"
+     },
+     {
+      "kind": "video",
       "url": "https://www.youtube.com/@mtu_ri3d",
       "label": "YouTube: @mtu_ri3d"
      },
@@ -2395,11 +2783,6 @@
      },
      {
       "kind": "video",
-      "url": "https://youtube.com/shorts/jUHJaCwbt1E",
-      "label": "RI3D@MTU | The Intake is on the Robot! #ri3d #firstrobotics #moreth…"
-     },
-     {
-      "kind": "video",
       "url": "https://www.youtube.com/watch?v=5spGqo9NpEY",
       "label": "Robot in 3 Days 2026 | Teaser"
      },
@@ -2407,6 +2790,11 @@
       "kind": "photos",
       "url": "https://instagram.com/mtu_ri3d",
       "label": "Instagram: mtu_ri3d"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/file/d/1EFFJJa2ieHgvE_mOF6hW27cWsFNi0vJ-/view?usp=sharing",
+      "label": "Document"
      }
     ]
    }
@@ -2429,18 +2817,23 @@
     "links": [
      {
       "kind": "video",
+      "url": "https://youtu.be/qqa6nmUFPx8",
+      "label": "Monday Recap | REBUILT Ri3D | Kettering University"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=u_4FSLhY9nY",
+      "label": "Day 2 Recap REBUILT | Ri3D Kettering University"
+     },
+     {
+      "kind": "video",
       "url": "https://youtu.be/NjJQoiqu_3c",
       "label": "Essential REBUILT Rules Overview | Ri3D Kettering University"
      },
      {
       "kind": "video",
-      "url": "https://youtu.be/34fFpv8Fpng",
+      "url": "https://www.youtube.com/watch?v=34fFpv8Fpng",
       "label": "Day 1 Recap REBUILT | Ri3D Kettering University"
-     },
-     {
-      "kind": "video",
-      "url": "https://youtu.be/u_4FSLhY9nY",
-      "label": "Day 2 Recap REBUILT | Ri3D Kettering University"
      }
     ]
    }
@@ -2461,9 +2854,24 @@
     "hasPictures": true,
     "links": [
      {
+      "kind": "code",
+      "url": "https://github.com/BioNanomics",
+      "label": "BioNanomics"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=I17B91ixwVA",
+      "label": "From Kit to Custom: Semi-Custom Design for FRC"
+     },
+     {
       "kind": "video",
       "url": "https://www.youtube.com/@refineryrobotics",
       "label": "YouTube: @refineryrobotics"
+     },
+     {
+      "kind": "photos",
+      "url": "https://www.instagram.com/refineryrobotics",
+      "label": "Instagram: refineryrobotics"
      }
     ]
    },
@@ -2483,7 +2891,13 @@
     "lastPostAt": "2026-12-28T16:59:09.616Z",
     "posts": 1,
     "hasPictures": true,
-    "links": []
+    "links": [
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/@refineryrobotics",
+      "label": "YouTube: @refineryrobotics"
+     }
+    ]
    },
    "lastThread": {
     "id": 509382,
@@ -2506,13 +2920,18 @@
      },
      {
       "kind": "video",
+      "url": "https://m.youtube.com/live/wpsIG-QnpXg?si=Z1Lkv43t5uQt0oNB",
+      "label": "YouTube video #1"
+     },
+     {
+      "kind": "video",
       "url": "https://www.youtube.com/@TheREFINERY-IN",
       "label": "YouTube: @TheREFINERY-IN"
      },
      {
       "kind": "video",
       "url": "https://www.youtube.com/watch?v=fpLEwRgajEE",
-      "label": "YouTube video #1"
+      "label": "YouTube video #2"
      },
      {
       "kind": "video",
@@ -2525,13 +2944,8 @@
       "label": "FRC 2026 Initial Strategy Ri3D"
      },
      {
-      "kind": "video",
-      "url": "https://m.youtube.com/live/wpsIG-QnpXg?si=Z1Lkv43t5uQt0oNB",
-      "label": "YouTube video #2"
-     },
-     {
       "kind": "photos",
-      "url": "https://www.instagram.com/the_refinery_bybnx/#",
+      "url": "https://www.instagram.com/the_refinery_bybnx/",
       "label": "Instagram: the_refinery_bybnx"
      }
     ]
@@ -2566,8 +2980,7 @@
    "name": "Ri3D @ Purdue",
    "place": "Purdue University, West Lafayette, Indiana",
    "michigan": false,
-   "status": "announced",
-   "announcedUrl": "https://github.com/Ri3DPurdue/Robot_2027",
+   "status": "waiting",
    "thread": null,
    "lastThread": {
     "id": 509400,
@@ -2580,17 +2993,17 @@
     "links": [
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/4617e7e4fb5056ee360238b0/w/b586dfda8a05dbb4240e7572/e/385b287cd41dd94d34016673?configuration=List_WuDei5cTK4MK2i%3DGearbox__MAXPlanetary_%3BList_fkvN4KSZ7Nrzq7%3DDouble_Row&renderMode=0&uiState=694ac238e11c685e38e75711",
+      "url": "https://cad.onshape.com/documents/b5d58d50fe46035af4544915/w/e8dbd57e0963f6a14f770b0a/e/926c5763e41a7e9bd3d6f929?configuration=List_BBoiZaPtgdnZh0%3DGearbox_Only&renderMode=0&uiState=694ac1c7892a615db2f49466",
       "label": "Onshape document #1"
      },
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/b5d58d50fe46035af4544915/w/e8dbd57e0963f6a14f770b0a/e/926c5763e41a7e9bd3d6f929?configuration=List_BBoiZaPtgdnZh0%3DGearbox_Only&renderMode=0&uiState=694ac1c7892a615db2f49466",
+      "url": "https://cad.onshape.com/documents/4617e7e4fb5056ee360238b0/w/b586dfda8a05dbb4240e7572/e/385b287cd41dd94d34016673?configuration=List_WuDei5cTK4MK2i%3DGearbox__MAXPlanetary_%3BList_fkvN4KSZ7Nrzq7%3DDouble_Row&renderMode=0&uiState=694ac238e11c685e38e75711",
       "label": "Onshape document #2"
      },
      {
       "kind": "code",
-      "url": "https://github.com/Ri3DPurdue/Robot_2026",
+      "url": "https://github.com/Ri3DPurdue/Robot_2026/tree/3-days",
       "label": "Ri3DPurdue/Robot_2026"
      },
      {
@@ -2600,13 +3013,13 @@
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/@PurdueRobotIn3Days",
-      "label": "YouTube: @PurdueRobotIn3Days"
+      "url": "https://youtu.be/4i54XllqOI4?si=_4c_NUvQkkhZPebX",
+      "label": "Ri3D @ Purdue 2026: Shooter Prototype"
      },
      {
       "kind": "video",
-      "url": "https://youtu.be/4i54XllqOI4?si=_4c_NUvQkkhZPebX",
-      "label": "Ri3D @ Purdue 2026: Shooter Prototype"
+      "url": "https://www.youtube.com/@PurdueRobotIn3Days",
+      "label": "YouTube: @PurdueRobotIn3Days"
      },
      {
       "kind": "video",
@@ -2620,13 +3033,13 @@
      },
      {
       "kind": "docs",
-      "url": "https://drive.google.com/drive/folders/1j_NCGZ_tHjeUyrOczpm9z9TJ6xiliEQN?usp=drive_link",
-      "label": "Intake Tests"
+      "url": "https://drive.google.com/file/d/12Cznhss6RevwAhsUWuGJ1LTZzL3sb4cU/view?usp=sharing",
+      "label": "Document"
      },
      {
       "kind": "docs",
-      "url": "https://drive.google.com/file/d/12Cznhss6RevwAhsUWuGJ1LTZzL3sb4cU/view?usp=sharing",
-      "label": "Document"
+      "url": "https://drive.google.com/drive/folders/1j_NCGZ_tHjeUyrOczpm9z9TJ6xiliEQN?usp=drive_link",
+      "label": "Intake Tests"
      }
     ]
    }
@@ -2667,23 +3080,23 @@
     "links": [
      {
       "kind": "cad",
-      "url": "https://a360.co/4qs2NSE",
-      "label": "Fusion #1"
-     },
-     {
-      "kind": "cad",
       "url": "https://cad.onshape.com/documents/cb2ed2e81c945045dbe44a5f/w/6a976c2c4b8d978cf6bb37c1/e/4483cefa735ba5e84f786003",
       "label": "Onshape document #1"
      },
      {
       "kind": "cad",
-      "url": "https://gmail4536620.autodesk360.com/g/shares/SH28cd1QT2badd0ea72b55d3b8ed80bc34d4",
-      "label": "Fusion #2"
+      "url": "https://a360.co/4qs2NSE",
+      "label": "Fusion #1"
      },
      {
       "kind": "cad",
       "url": "https://cad.onshape.com/documents/a9942665976af29b9678d27f/w/e5bbfa39f76d679765ab863f/e/2643cbf398c229ad601169fc",
       "label": "Onshape document #2"
+     },
+     {
+      "kind": "cad",
+      "url": "https://gmail4536620.autodesk360.com/g/shares/SH28cd1QT2badd0ea72b55d3b8ed80bc34d4",
+      "label": "Fusion #2"
      },
      {
       "kind": "code",
@@ -2692,8 +3105,18 @@
      },
      {
       "kind": "video",
+      "url": "https://www.youtube.com/watch?v=E5RY61hmz4A",
+      "label": "30 Fuel 4.4 Seconds"
+     },
+     {
+      "kind": "video",
       "url": "https://www.youtube.com/shorts/St4Pk7j13ng",
       "label": "2026 FRC Bot Driving over Field Bump | Ri3D at Penn State"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=low97Yxa3JQ",
+      "label": "Intake Testing"
      },
      {
       "kind": "video",
@@ -2702,18 +3125,8 @@
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/shorts/W4PN197yyEU",
-      "label": "When bump goes bump | Ri3D at Penn State"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/watch?v=n1_jZrH0Mx0",
-      "label": "Tour the new home of the Penn State Learning Factory"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/watch?v=-5wbIg3lqTk",
-      "label": "Robot Reveal 2026 | Ri3D at Penn State"
+      "url": "https://www.youtube.com/watch?v=CgD_vuvpuck",
+      "label": "Prototype Testing - Final Shooter | Ri3D at Penn State"
      },
      {
       "kind": "photos",
@@ -2722,17 +3135,17 @@
      },
      {
       "kind": "docs",
-      "url": "https://drive.google.com/file/d/1XALjRGXglHpt7JT6LrdPnUlPZfFq92r1/view?usp=sharing",
+      "url": "https://drive.google.com/file/d/1Tfbl0pduxMVmUjkrcy_01159qgti_R0K/view?usp=sharing",
       "label": "Document #1"
      },
      {
       "kind": "docs",
-      "url": "https://drive.google.com/file/d/1Tfbl0pduxMVmUjkrcy_01159qgti_R0K/view?usp=sharing",
+      "url": "https://drive.google.com/file/d/10bg6Nhqic49EDP4DBatYTUBiITMtt-C_/view?usp=drivesdk",
       "label": "Document #2"
      },
      {
       "kind": "docs",
-      "url": "https://drive.google.com/file/d/10bg6Nhqic49EDP4DBatYTUBiITMtt-C_/view?usp=drivesdk",
+      "url": "https://drive.google.com/file/d/1XALjRGXglHpt7JT6LrdPnUlPZfFq92r1/view?usp=sharing",
       "label": "Document #3"
      }
     ]
@@ -2756,13 +3169,18 @@
     "links": [
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/07065f426341e67a5c9d67d5/w/b3571a4c8e841df87b4e93f6/e/cb253cbf5e80c23ca385fd94?renderMode=0&uiState=696f0511cbc8f805d518dfb7",
+      "url": "https://cad.onshape.com/documents/07065f426341e67a5c9d67d5/w/b3571a4c8e841df87b4e93f6/e/8273d8c7fab2ef80a966b91e",
       "label": "Onshape document"
      },
      {
       "kind": "code",
-      "url": "https://github.com/CranberryAlarm/CA26_RobotCode",
+      "url": "https://github.com/CranberryAlarm/CA26_RobotCode/commit/2e6e9a6487a143f4436b70475da07948fc17e613",
       "label": "CranberryAlarm/CA26_RobotCode"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtu.be/TTUpKJGgtI0?si=OleRifrTW2rRMf20",
+      "label": "Technical Breakdown | Ri3D Cranberry Alarm | REBUILT 2026"
      },
      {
       "kind": "video",
@@ -2771,23 +3189,18 @@
      },
      {
       "kind": "video",
+      "url": "https://www.youtube.com/watch?v=U1vgdo4GSSQ",
+      "label": "Zone-based Auto Targeting - Cranberry Alarm Ri3D 2026"
+     },
+     {
+      "kind": "video",
       "url": "https://www.youtube.com/@cranberryalarm",
       "label": "YouTube: @cranberryalarm"
      },
      {
       "kind": "video",
-      "url": "https://youtu.be/C1gzNpCpWgw",
-      "label": "Swerve vs REBUILT Bump Interaction | Ri3D Cranberry Alarm"
-     },
-     {
-      "kind": "video",
-      "url": "https://youtube.com/shorts/J5RB_RdlPU0?feature=share",
-      "label": "Pizza Box Prototype Hopper for FRC REBUILT Robot"
-     },
-     {
-      "kind": "video",
-      "url": "https://youtu.be/T-UpJKq4JEw?si=zC1EXLmts2SpOMWt&t=43",
-      "label": "39 Fuel in Under 10 Sec | 1x and 1/4x speed | Ri3D Cranberry Alarm"
+      "url": "https://www.youtube.com/watch?v=1EbiHju15ko",
+      "label": "REBUILT Robot in 3 Days | Cranberry Alarm | Sunday Stream | Ri3D"
      },
      {
       "kind": "photos",
@@ -2820,18 +3233,18 @@
      },
      {
       "kind": "code",
-      "url": "https://github.com/frc868/2026-Ri3D",
-      "label": "frc868/2026-Ri3D"
-     },
-     {
-      "kind": "code",
       "url": "https://github.com/frc868/houndutil",
       "label": "frc868/houndutil"
      },
      {
+      "kind": "code",
+      "url": "https://github.com/frc868/2026-Ri3D",
+      "label": "frc868/2026-Ri3D"
+     },
+     {
       "kind": "video",
-      "url": "https://www.youtube.com/watch?v=-2KnYfqQxV4",
-      "label": "RustHOUNDS Ri3D 2025 Robot Reveal"
+      "url": "https://www.youtube.com/watch?v=N6ogT5DjGOk",
+      "label": "Orbit 1690 Software Sessions Part II - PoseTracker & Shoot on the Move"
      },
      {
       "kind": "video",
@@ -2840,28 +3253,28 @@
      },
      {
       "kind": "video",
+      "url": "https://www.youtube.com/watch?v=P8hD0Jdu6Ms",
+      "label": "Ri3D 2026 Robot Reveal: Duality | RustHOUNDS Ri3D"
+     },
+     {
+      "kind": "video",
       "url": "https://www.youtube.com/watch?v=kd2ga1op2yo",
       "label": "RustHOUNDS Ri3D 2026 Live Stream | Day 0 | Saturday, Jan 10"
      },
      {
       "kind": "video",
-      "url": "https://youtube.com/shorts/ztWTHHoTAWY",
-      "label": "FRC Swerve Drive VS Rebuilt Ramp | RustHOUNDS Ri3D #firstrobotics #…"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/watch?v=P8hD0Jdu6Ms",
-      "label": "Ri3D 2026 Robot Reveal: Duality | RustHOUNDS Ri3D"
-     },
-     {
-      "kind": "docs",
-      "url": "https://drive.google.com/drive/folders/1QqOla3bFWOx7a4HrPO_1JR1C9HtM7bB0?usp=sharing",
-      "label": "Ri3D 2026 Media"
+      "url": "https://www.youtube.com/watch?v=TnCfT0EaJDE",
+      "label": "RustHOUNDS Ri3D 2026 Live Stream | Day 2 | Monday, Jan 12"
      },
      {
       "kind": "docs",
       "url": "https://drive.google.com/file/d/1DzSl0ZqN5LC1QggvuC6YVmrqmQ-k27Yj/view?usp=drive_link",
       "label": "Document #1"
+     },
+     {
+      "kind": "docs",
+      "url": "https://drive.google.com/drive/folders/1QqOla3bFWOx7a4HrPO_1JR1C9HtM7bB0?usp=sharing",
+      "label": "Ri3D 2026 Media"
      },
      {
       "kind": "docs",
@@ -2899,6 +3312,11 @@
      },
      {
       "kind": "video",
+      "url": "https://youtu.be/W4SILlhPXMI",
+      "label": "FIRSTxMIT | RI3D ROBOT REVEAL"
+     },
+     {
+      "kind": "video",
       "url": "https://www.youtube.com/@FIRSTxMIT",
       "label": "YouTube: @FIRSTxMIT"
      },
@@ -2909,18 +3327,13 @@
      },
      {
       "kind": "video",
-      "url": "https://youtu.be/W4SILlhPXMI",
-      "label": "FIRSTxMIT | RI3D ROBOT REVEAL"
+      "url": "https://www.youtube.com/live/9WByvQNB9aI",
+      "label": "[Ri3D] MIT | Day Two (SUNDAY)"
      },
      {
       "kind": "video",
       "url": "https://youtu.be/-W9TP4ceTBs",
       "label": "[FRC Ri3D 2026: Rebuilt] MIT Feature – Hopper Design"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/live/9WByvQNB9aI",
-      "label": "[Ri3D] MIT | Day Two (SUNDAY)"
      }
     ]
    }
@@ -2943,12 +3356,12 @@
     "links": [
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/c1735faa195e34948c99f47f/w/3f12c7d0ac7e5ebe9c7299c1/e/07a2cd269c1a6d0d8fbcfc8b?renderMode=0&uiState=6965b1f5922c3ec3a337185a",
+      "url": "https://cad.onshape.com/documents/73d195c06d84d54471afd7a7/w/d18b3c41d25c88d06b5493ee/e/fb052864ff5c1d4e16fe33e7?renderMode=0&uiState=6974c90785e54633f0bfda31",
       "label": "Onshape document #1"
      },
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/73d195c06d84d54471afd7a7/w/d18b3c41d25c88d06b5493ee/e/fb052864ff5c1d4e16fe33e7?renderMode=0&uiState=6974c90785e54633f0bfda31",
+      "url": "https://cad.onshape.com/documents/c1735faa195e34948c99f47f/w/3f12c7d0ac7e5ebe9c7299c1/e/07a2cd269c1a6d0d8fbcfc8b?renderMode=0&uiState=6965b1f5922c3ec3a337185a",
       "label": "Onshape document #2"
      },
      {
@@ -2958,13 +3371,18 @@
      },
      {
       "kind": "code",
+      "url": "https://github.com/Team1306/badger-log",
+      "label": "Team1306/badger-log"
+     },
+     {
+      "kind": "code",
       "url": "https://github.com/RoboJackets/RJ_RI3D_2026/tree/main/src/main/java/frc/robot",
       "label": "RoboJackets/RJ_RI3D_2026"
      },
      {
-      "kind": "code",
-      "url": "https://github.com/Team1306/badger-log",
-      "label": "Team1306/badger-log"
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=Xi7XwUiFOIM",
+      "label": "YouTube video #1"
      },
      {
       "kind": "video",
@@ -2973,47 +3391,42 @@
      },
      {
       "kind": "video",
+      "url": "https://www.youtube.com/watch?v=q0uVwa9nxcI",
+      "label": "YouTube video #2"
+     },
+     {
+      "kind": "video",
       "url": "https://www.twitch.tv/gtri3d",
       "label": "Twitch"
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/watch?v=XMkMm1UOAlY",
-      "label": "Climber Hook Prototype for L3 Side | REBUILT [2026] | Georgia Tech…"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/watch?v=q0uVwa9nxcI",
-      "label": "Ri3D Robot Reveal - REBUILT | Georgia Tech RoboJackets Ri3D"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/watch?v=Xi7XwUiFOIM",
-      "label": "Ri3D Robot Technical Demo - REBUILT | Georgia Tech RoboJackets Ri3D"
+      "url": "https://www.youtube.com/watch?v=BpNwOOOO6w0%5C%5C%5C%5C",
+      "label": "YouTube video #3"
      },
      {
       "kind": "docs",
-      "url": "https://drive.google.com/file/d/1-_yoUMtlNKebGnlUW6fqXfhE7gP0Y5zG/view?usp=drive_link",
+      "url": "https://drive.google.com/file/d/1MdLgibSpol-Zgo1_QAMcOOVPCZfayBNV/view?usp=drive_link",
       "label": "Document #1"
      },
      {
       "kind": "docs",
-      "url": "https://drive.google.com/file/d/12Ow1RVG6BOd4VV0FHQlMoJC8MlwvVVxs/view?usp=drive_link",
+      "url": "https://drive.google.com/file/d/1-_yoUMtlNKebGnlUW6fqXfhE7gP0Y5zG/view?usp=drive_link",
       "label": "Document #2"
      },
      {
       "kind": "docs",
-      "url": "https://drive.google.com/file/d/1rZUvlVrI9cnRRcYDt1lJ5Rw5PnlqdJ67/view?usp=sharing",
+      "url": "https://drive.google.com/file/d/1rk2VK7R0k5AX30Q7fcsJzdQcpLS3cGK3/view?usp=sharing",
       "label": "Document #3"
      },
      {
       "kind": "docs",
-      "url": "https://drive.google.com/file/d/1rk2VK7R0k5AX30Q7fcsJzdQcpLS3cGK3/view?usp=sharing",
+      "url": "https://drive.google.com/file/d/12Ow1RVG6BOd4VV0FHQlMoJC8MlwvVVxs/view?usp=drive_link",
       "label": "Document #4"
      },
      {
       "kind": "docs",
-      "url": "https://drive.google.com/file/d/1RK9LVyONAtkTBBT3fDqUhsHIuWmnlyWJ/view?usp=sharing",
+      "url": "https://drive.google.com/file/d/1rZUvlVrI9cnRRcYDt1lJ5Rw5PnlqdJ67/view?usp=sharing",
       "label": "Document #5"
      }
     ]
@@ -3047,23 +3460,23 @@
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/watch?v=UNE2uJ1y8wYhttps://www.youtube.com/watch?v=UNE2uJ1y8wY",
-      "label": "YouTube video"
-     },
-     {
-      "kind": "video",
       "url": "https://youtu.be/3k_uhwFG-KU?si=tFa5QRvz6-CLjiRO",
       "label": "Ri3D 2026 Update 5: Design"
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/watch?v=Hlh42K2vGis",
-      "label": "Bison Robotics Ri3D 2026 - Day 3"
+      "url": "https://www.youtube.com/watch?v=UNE2uJ1y8wYhttps://www.youtube.com/watch?v=UNE2uJ1y8wY",
+      "label": "YouTube video"
      },
      {
       "kind": "video",
-      "url": "https://youtu.be/8mOMlzi22Bs",
-      "label": "Bison Robotics Ri3D 2026 - Day 2"
+      "url": "https://www.youtube.com/live/5qGT0erFB6M?si=xboqIBefFQRgj50O",
+      "label": "Bison Robotics Ri3D 2026 - Late night Day 3"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=Hlh42K2vGis",
+      "label": "Bison Robotics Ri3D 2026 - Day 3"
      }
     ]
    }
@@ -3096,6 +3509,11 @@
      },
      {
       "kind": "video",
+      "url": "https://youtu.be/zPg7RDK4HBM",
+      "label": "Ri3D 2026 | Behind the Bot - Daedalus"
+     },
+     {
+      "kind": "video",
       "url": "https://www.youtube.com/@umnrobotics/videos",
       "label": "YouTube: @umnrobotics"
      },
@@ -3111,13 +3529,8 @@
      },
      {
       "kind": "video",
-      "url": "https://www.twitch.tv/umnrobotics",
-      "label": "Twitch"
-     },
-     {
-      "kind": "video",
-      "url": "https://youtu.be/Q38BwnFdLgE",
-      "label": "Ri3D 2026 | Day 1 Recap"
+      "url": "https://youtu.be/EJBDKcv2QmQ",
+      "label": "Ri3D 2026 | Day 3 Recap"
      },
      {
       "kind": "photos",
@@ -3150,28 +3563,28 @@
     "links": [
      {
       "kind": "video",
-      "url": "https://youtu.be/qgaPUhDQmR8?si=69QMQN0kWtxIl20C",
-      "label": "UCF Ri3D | Climbing mechanism overview"
-     },
-     {
-      "kind": "video",
       "url": "https://youtu.be/42-UDw3j2EE?si=3HbXU0AEf2hRHjlV",
       "label": "UCF Ri3D | Climber prototype demo"
      },
      {
       "kind": "video",
+      "url": "https://youtu.be/qgaPUhDQmR8?si=69QMQN0kWtxIl20C",
+      "label": "UCF Ri3D | Climbing mechanism overview"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=yXY3oLYjsMo",
+      "label": "UCF Ri3D | Shooter test"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=mTC_Rzs4_gw",
+      "label": "Ri3D @ UCF - KnightShift Day 3 (Monday)"
+     },
+     {
+      "kind": "video",
       "url": "https://youtu.be/4HhUWVf9gQE?si=cQyC6-cmbtFGGUYS",
       "label": "UCF Ri3D | Intake overview"
-     },
-     {
-      "kind": "video",
-      "url": "https://youtu.be/H-f_2p0wAqU?si=_dNLVVLeNZy3sD8h",
-      "label": "UCF Ri3D | Shooter mechanism overview"
-     },
-     {
-      "kind": "video",
-      "url": "https://youtu.be/Lpsqasuo94k?si=NemkdmrpRh5OywE-",
-      "label": "UCF Ri3D | Software overview"
      }
     ]
    }
@@ -3204,8 +3617,18 @@
      },
      {
       "kind": "video",
+      "url": "https://www.youtube.com/watch?v=ZAOCps9vFO0",
+      "label": "Ri3D #REBUILT Robot Lessons Learned | Thank You!"
+     },
+     {
+      "kind": "video",
       "url": "https://www.youtube.com/@denkbots",
       "label": "YouTube: @denkbots"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=TBsrcciCk_Q",
+      "label": "Ri3D #REBUILT Robot Technical Overview"
      },
      {
       "kind": "video",
@@ -3214,18 +3637,8 @@
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/watch?v=7HYJofHhO-o",
-      "label": "F1M2 - 2017 Chezy Champs"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.twitch.tv/denkbots",
-      "label": "Twitch"
-     },
-     {
-      "kind": "video",
-      "url": "https://youtu.be/1M3f99-7uEk",
-      "label": "Ri3D Intro To Game Theory"
+      "url": "https://www.youtube.com/watch?v=Mc3lR0AXBUs",
+      "label": "2026 Ri3D #REBUILT Robot Reveal | denkbots presents Circle City Cir…"
      },
      {
       "kind": "photos",
@@ -3239,18 +3652,18 @@
      },
      {
       "kind": "photos",
-      "url": "https://www.instagram.com/reel/DTGvC7Dj3sm/?igsh=MWVlOHUwaWxtNGlwOQ==",
+      "url": "https://www.instagram.com/reel/DTUBQTtDAyS/?utm_source=ig_web_copy_link&igsh=MzRlODBiNWFlZA==",
       "label": "Instagram post #2"
      },
      {
       "kind": "photos",
-      "url": "https://www.instagram.com/denkbots",
-      "label": "Instagram: denkbots"
+      "url": "https://www.instagram.com/reel/DTGvC7Dj3sm/?igsh=MWVlOHUwaWxtNGlwOQ==",
+      "label": "Instagram post #3"
      },
      {
       "kind": "photos",
-      "url": "https://www.instagram.com/reel/DTJTiy_DypZ/?igsh=M3Q5cm43M2J1d2x6",
-      "label": "Instagram post #3"
+      "url": "https://www.instagram.com/reel/DTOVhsjj_bX/?utm_source=ig_web_copy_link&igsh=MzRlODBiNWFlZA==",
+      "label": "Instagram post #4"
      },
      {
       "kind": "docs",
@@ -3283,17 +3696,17 @@
     "links": [
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/9fc3089255da7f6cca1a0ec1/w/fa0966c4bb2458540dfbe240/e/88bf9ca95763cc8d4edeee4b?renderMode=0&uiState=696af73ea2c323409a9c5e0e",
+      "url": "https://cad.onshape.com/documents/1ce6ddf1ab8e37ef1d9214d1/w/75231db4b9db0252bca436eb/e/c0dc73c04296bc6a2bc97292",
       "label": "Onshape document #1"
      },
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/7d6d63c27af74deed2b370aa/w/5f33bd93b5a6bed8af82b35c/e/c21e49110604272451852fbe?renderMode=0&uiState=6963557edc2f1312f540687f",
+      "url": "https://cad.onshape.com/documents/9fc3089255da7f6cca1a0ec1/w/fa0966c4bb2458540dfbe240/e/88bf9ca95763cc8d4edeee4b?renderMode=0&uiState=696af73ea2c323409a9c5e0e",
       "label": "Onshape document #2"
      },
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/1ce6ddf1ab8e37ef1d9214d1/w/75231db4b9db0252bca436eb/e/c0dc73c04296bc6a2bc97292",
+      "url": "https://cad.onshape.com/documents/7d6d63c27af74deed2b370aa/w/5f33bd93b5a6bed8af82b35c/e/c21e49110604272451852fbe?renderMode=0&uiState=6963557edc2f1312f540687f",
       "label": "Onshape document #3"
      },
      {
@@ -3303,8 +3716,18 @@
      },
      {
       "kind": "video",
+      "url": "https://www.youtube.com/watch?v=36twKVpj1Ck",
+      "label": "Robot Reveal | 2026 Rebuilt | Big Sky Robotics Ri3D"
+     },
+     {
+      "kind": "video",
       "url": "https://www.youtube.com/shorts/f2FFf9rZMYo",
       "label": "Intake Prototype 🤖 | FRC Rebuilt | Big Sky Robotics Ri3D"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=4-zUI53VtG4",
+      "label": "RI3D| Big Sky Robotics Day 3!"
      },
      {
       "kind": "video",
@@ -3313,18 +3736,8 @@
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/shorts/5p6QITzCeSw",
-      "label": "Shooter Prototype 🔥 | FRC Rebuilt | Big Sky Robotics Ri3D"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/shorts/AAWk0y8CVp0",
-      "label": "Hopper Prototype ⬅️ | FIRST Rebuilt | Big Sky Robotics Ri3D"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/watch?v=4-zUI53VtG4",
-      "label": "RI3D| Big Sky Robotics Day 3!"
+      "url": "https://youtu.be/THp8BWMQihc",
+      "label": "Day 2 Recap | Big Sky Robotics Ri3D"
      }
     ]
    }
@@ -3352,13 +3765,23 @@
      },
      {
       "kind": "video",
+      "url": "https://www.youtube.com/watch?v=ISehYgilhIo",
+      "label": "2026 FRC REBUILT Robot Reveal | Philly Ri3D"
+     },
+     {
+      "kind": "video",
       "url": "https://www.youtube.com/@PhillyRi3DTeam",
       "label": "YouTube: @PhillyRi3DTeam"
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/watch?v=ISehYgilhIo",
-      "label": "2026 FRC REBUILT Robot Reveal | Philly Ri3D"
+      "url": "https://youtube.com/live/ib4oSWIOpmE?feature=share",
+      "label": "YouTube video #1"
+     },
+     {
+      "kind": "video",
+      "url": "https://youtube.com/live/Zm0-fS7sPiY?feature=share",
+      "label": "YouTube video #2"
      },
      {
       "kind": "video",
@@ -3366,23 +3789,13 @@
       "label": "2026 FRC REBUILT Ri3D - Night 0"
      },
      {
-      "kind": "video",
-      "url": "https://youtube.com/live/Zm0-fS7sPiY?feature=share",
-      "label": "YouTube video #1"
-     },
-     {
-      "kind": "video",
-      "url": "https://youtube.com/live/ib4oSWIOpmE?feature=share",
-      "label": "YouTube video #2"
-     },
-     {
       "kind": "docs",
-      "url": "https://drive.google.com/file/d/1ihYUoPP2NZv753gekyi_ME-I_QNESnrW/view?usp=sharing",
+      "url": "https://drive.google.com/file/d/1yjbt2LF_6jZgHpyodWsuy54xdlTu67IM/view?usp=sharing",
       "label": "Document #1"
      },
      {
       "kind": "docs",
-      "url": "https://drive.google.com/file/d/1p4U-sloLMYAbQ1tn_7hviJ-7pV_MCtXM/view?usp=sharing",
+      "url": "https://drive.google.com/file/d/1ihYUoPP2NZv753gekyi_ME-I_QNESnrW/view?usp=sharing",
       "label": "Document #2"
      },
      {
@@ -3392,7 +3805,7 @@
      },
      {
       "kind": "docs",
-      "url": "https://drive.google.com/file/d/1yjbt2LF_6jZgHpyodWsuy54xdlTu67IM/view?usp=sharing",
+      "url": "https://drive.google.com/file/d/1p4U-sloLMYAbQ1tn_7hviJ-7pV_MCtXM/view?usp=sharing",
       "label": "Document #4"
      }
     ]
@@ -3416,7 +3829,7 @@
     "links": [
      {
       "kind": "cad",
-      "url": "https://cad.onshape.com/documents/646ff13b2b176b13e1d9ec8c/w/cbf0472bb7083f895d9094a2/e/9ad40b6a50edf57f528fc3c8?renderMode=0&uiState=6962ba78d8b4f68dc1d270b9",
+      "url": "https://cad.onshape.com/documents/646ff13b2b176b13e1d9ec8c/w/cbf0472bb7083f895d9094a2/e/19dbf14d7c721b2448646423",
       "label": "Onshape document"
      },
      {
@@ -3426,8 +3839,8 @@
      },
      {
       "kind": "video",
-      "url": "https://www.twitch.tv/merfin04",
-      "label": "Twitch"
+      "url": "https://www.youtube.com/watch?v=6lNsEYEl6ao",
+      "label": "Esquite is alive!"
      },
      {
       "kind": "video",
@@ -3436,18 +3849,18 @@
      },
      {
       "kind": "video",
-      "url": "https://youtu.be/nA_Mnxn37LY",
-      "label": "Four-bar Intake concept to collect REBUILT fuels"
+      "url": "https://www.youtube.com/watch?v=eyjRCjvDqp8",
+      "label": "Low rung climb"
      },
      {
       "kind": "video",
-      "url": "https://youtu.be/93ZB2E468Ho",
-      "label": "Pivot intake concept to pick up REBUILT fuels"
+      "url": "https://www.twitch.tv/merfin04",
+      "label": "Twitch"
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/watch?v=6lNsEYEl6ao",
-      "label": "Esquite is alive!"
+      "url": "https://www.youtube.com/watch?v=sOpwIdgr-_Y",
+      "label": "Final CAD is here!"
      },
      {
       "kind": "docs",
@@ -3475,8 +3888,18 @@
     "links": [
      {
       "kind": "video",
+      "url": "https://www.youtube.com/watch?v=PdKpIm3by8E",
+      "label": "Climber Testing | RI3D 2026 REBUILT | Unqualified Quokkas"
+     },
+     {
+      "kind": "video",
       "url": "https://www.youtube.com/watch?v=pTo0HUnjuDc",
       "label": "Unqualified Quokkas | Ri3D 2026 REBUILT | Day 2"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=cemXDEzBMhM",
+      "label": "Effective FIRST Strategies 2025  | Karthik Kanagasabapathy"
      },
      {
       "kind": "video",
@@ -3489,29 +3912,19 @@
       "label": "Unqualified Quokkas | 2026 Rebuilt | Ri3D | Robot Reveal"
      },
      {
-      "kind": "video",
-      "url": "https://youtu.be/x6CtdZ91qzI?si=jtwpGtfdtZ-7Kvv4",
-      "label": "Team 118 Robonauts 2017"
-     },
-     {
-      "kind": "video",
-      "url": "https://youtu.be/ewTCvLp5EUo?si=vNJO4wB-mxu4_H16&t=11",
-      "label": "1986 Team Titanium 2017 Robot Reveal"
-     },
-     {
       "kind": "photos",
       "url": "https://www.instagram.com/ri3d_unqualifiedquokkas/",
       "label": "Instagram: ri3d_unqualifiedquokkas"
      },
      {
       "kind": "docs",
-      "url": "https://drive.google.com/file/d/1PZlENFdt3yYAYYgIxrrJ88JQCB-RJ9RX/view?usp=sharing",
-      "label": "Document"
+      "url": "https://docs.google.com/spreadsheets/d/1pAqK61wDtsGzEVjCngS3-GxAAXu-IwyHSdt5KAmlhLI/edit?usp=sharing",
+      "label": "Quokkas 2026 Electronics Planning Sheet"
      },
      {
       "kind": "docs",
-      "url": "https://docs.google.com/spreadsheets/d/1pAqK61wDtsGzEVjCngS3-GxAAXu-IwyHSdt5KAmlhLI/edit?usp=sharing",
-      "label": "Quokkas 2026 Electronics Planning Sheet"
+      "url": "https://drive.google.com/file/d/1PZlENFdt3yYAYYgIxrrJ88JQCB-RJ9RX/view?usp=sharing",
+      "label": "Document"
      },
      {
       "kind": "docs",
@@ -3544,13 +3957,13 @@
      },
      {
       "kind": "docs",
-      "url": "https://drive.google.com/file/d/1pJKmPjyIVnY0eQ6MH4F-XSiEOJj8SYEF/view?usp=sharing",
-      "label": "Document"
+      "url": "https://docs.google.com/videos/d/12kY1PeIC4Cxd5psXHI60A35MAg4U1AqGQ74K4MpQXFI/play",
+      "label": "dji_mimo_20260113_224416_0_1768317895835_video - Google Vids"
      },
      {
       "kind": "docs",
-      "url": "https://docs.google.com/videos/d/12kY1PeIC4Cxd5psXHI60A35MAg4U1AqGQ74K4MpQXFI/play",
-      "label": "dji_mimo_20260113_224416_0_1768317895835_video - Google Vids"
+      "url": "https://drive.google.com/file/d/1pJKmPjyIVnY0eQ6MH4F-XSiEOJj8SYEF/view?usp=sharing",
+      "label": "Document"
      }
     ]
    }
@@ -3578,8 +3991,18 @@
      },
      {
       "kind": "video",
+      "url": "https://www.youtube.com/watch?v=l_LAnf7Rjr0&list=PLhhnUsIrm49pkStxkX882_mkMnOy7b8I9&index=3",
+      "label": "REBUILT - Hopper Showcase"
+     },
+     {
+      "kind": "video",
       "url": "https://www.youtube.com/watch?v=qUQoVM4X45k",
       "label": "REBUILT Robot Reveal"
+     },
+     {
+      "kind": "video",
+      "url": "https://www.youtube.com/watch?v=NhAcNTruy2M",
+      "label": "REBUILT - Intake Showcase"
      },
      {
       "kind": "video",
@@ -3588,18 +4011,8 @@
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/watch?v=714Th6_-yRQ",
-      "label": "YouTube video"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/watch?v=u2kzUMFi5uo&t=73s",
-      "label": "Day 0 Recap"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/@Ri3DatIowaState",
-      "label": "YouTube: @Ri3DatIowaState"
+      "url": "https://www.youtube.com/watch?v=qwnRI-ENT84&list=PLhhnUsIrm49pkStxkX882_mkMnOy7b8I9&index=2",
+      "label": "REBUILT - Shooter Showcase"
      }
     ]
    }
@@ -3622,6 +4035,11 @@
     "links": [
      {
       "kind": "video",
+      "url": "https://www.youtube.com/watch?v=XCPi47rs6u0",
+      "label": "YouTube video"
+     },
+     {
+      "kind": "video",
       "url": "https://www.youtube.com/@firstalumninetworkgrandvalley/streams",
       "label": "YouTube: @firstalumninetworkgrandvalley"
      },
@@ -3632,18 +4050,13 @@
      },
      {
       "kind": "video",
+      "url": "https://www.youtube.com/watch?v=QyzpYTuXL1o",
+      "label": "2025 REBUILT Robot in 3 Days | FIRST Alumni Network of Grand Valley…"
+     },
+     {
+      "kind": "video",
       "url": "https://www.youtube.com/watch?v=tjb_Jo-Xgj0",
       "label": "FRC 2026 REBUILT | Intake Prototype! | FANGV Robotics"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/watch?v=Chmx9cPSsg8",
-      "label": "2026 REBUILT Robot in 3 Days | FIRST Alumni Network of Grand Valley…"
-     },
-     {
-      "kind": "video",
-      "url": "https://www.youtube.com/watch?v=XCPi47rs6u0",
-      "label": "YouTube video"
      },
      {
       "kind": "photos",
@@ -3676,13 +4089,13 @@
      },
      {
       "kind": "video",
-      "url": "https://www.youtube.com/channel/UCYoR_7_HF3bxEJm2wSF7-_g",
-      "label": "YouTube video"
+      "url": "https://youtu.be/Why6gKT_56w",
+      "label": "CSM Ri3D Day 1 Strategy Considerations"
      },
      {
       "kind": "video",
-      "url": "https://youtu.be/Why6gKT_56w",
-      "label": "CSM Ri3D Day 1 Strategy Considerations"
+      "url": "https://www.youtube.com/channel/UCYoR_7_HF3bxEJm2wSF7-_g",
+      "label": "YouTube video"
      },
      {
       "kind": "photos",

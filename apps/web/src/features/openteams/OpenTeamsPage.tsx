@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { LINK_KINDS, type LinkKind, type OpenLink, type OpenTeam, type OpenThread, type Ri3dGroup } from "@frckickoff/shared";
 import { useTRPC } from "../../lib/trpc";
-import { ago, filterGroups, filterTeams, groupStatusText, type Filters } from "./filter";
+import { ago, filterGroups, filterTeams, type Filters } from "./filter";
 import "./openteams.css";
 
 const KIND_TEXT: Record<LinkKind, string> = { cad: "CAD", code: "Code", video: "Video", photos: "Photos", docs: "Docs" };
@@ -104,19 +104,15 @@ export function OpenTeamsPage() {
 
       {data && (
         <p className="source-note">
-          Read from the Open Alliance and Ri3D sections of{" "}
+          Everything here comes from the teams&apos; threads on{" "}
           <a href="https://www.chiefdelphi.com/c/first/open-alliance/89" target="_blank" rel="noreferrer">
             Chief Delphi
           </a>
-          , last checked {ago(data.checkedAt, now)}. It updates on its own every six hours, and every hour from January 8 to 24. Team names are from{" "}
+          , last checked {ago(data.checkedAt, now)}. It updates on its own every six hours, and every hour from January 8 to 24. Official team names and towns are from{" "}
           <a href="https://www.thebluealliance.com" target="_blank" rel="noreferrer">
             The Blue Alliance
           </a>
-          . Links are sorted automatically, so a few may be in the wrong group. The official site,{" "}
-          <a href="https://theopenalliance.org/frc/teams" target="_blank" rel="noreferrer">
-            theopenalliance.org
-          </a>
-          , keeps its own list of registered teams.
+          . Links are sorted automatically, so a few may be in the wrong group.
         </p>
       )}
     </div>
@@ -163,14 +159,6 @@ function GroupCard({ group: g, now }: { group: Ri3dGroup; now: number }) {
           <ThreadLine thread={g.thread} text="2027 thread" now={now} />
           <Links links={g.thread.links} pictures={g.thread.hasPictures ? g.thread.url : null} />
         </>
-      )}
-      {g.status === "announced" && g.announcedUrl && (
-        <p className="ot-line">
-          <a href={g.announcedUrl} target="_blank" rel="noreferrer">
-            2027 code repository
-          </a>{" "}
-          <span className="muted">{groupStatusText(g)}</span>
-        </p>
       )}
       {g.lastThread && (
         <details className="ot-last" open={!g.thread}>

@@ -37,7 +37,7 @@ export interface OpenTeam {
   season: "2027" | "last";
 }
 
-export type Ri3dStatus = "thread" | "announced" | "waiting";
+export type Ri3dStatus = "thread" | "waiting";
 
 export interface Ri3dGroup {
   key: string;
@@ -45,13 +45,15 @@ export interface Ri3dGroup {
   place: string;
   michigan: boolean;
   status: Ri3dStatus;
-  /** Where a 2027 build was announced when there is no forum thread. */
-  announcedUrl?: string;
   thread: OpenThread | null;
   lastThread: OpenThread | null;
 }
 
+/** Goes up when threads are read differently, so a saved list made the old way is read again from scratch. */
+export const READ_RULES = 2;
+
 export interface OpenTeamsData {
+  rules: number;
   /** When the forum was last read without errors (ISO). */
   checkedAt: string;
   teams: OpenTeam[];
@@ -147,8 +149,20 @@ export function linkLabel(kind: LinkKind, url: string, title: string | null | un
 
 export const MAX_LINKS_PER_KIND = 5;
 
-/** Keeps the useful links once each, in the order given (most clicked first), a few of each kind. */
-export function pickLinks(raw: ReadonlyArray<{ url: string; title?: string | null }>): OpenLink[] {
+/** Takes turns between two lists: the newest link, the most used one, the next newest, and so on. */
+export function takeTurns<T>(a: readonly T[], b: readonly T[]): T[] {
+  const out: T[] = [];
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i];
+    const y = b[i];
+    if (x !== undefined) out.push(x);
+    if (y !== undefined) out.push(y);
+  }
+  return out;
+}
+
+/** Keeps the useful links once each, in the order given, a few of each kind. */
+export function pickLinks(raw: ReadonlyArray<{ url: string; title?: string | null }>, maxPerKind = MAX_LINKS_PER_KIND): OpenLink[] {
   const seen = new Set<string>();
   const count = new Map<LinkKind, number>();
   const out: OpenLink[] = [];
@@ -156,7 +170,7 @@ export function pickLinks(raw: ReadonlyArray<{ url: string; title?: string | nul
     const c = classifyLink(r.url);
     if (!c || seen.has(c.id)) continue;
     const n = count.get(c.kind) ?? 0;
-    if (n >= MAX_LINKS_PER_KIND) continue;
+    if (n >= maxPerKind) continue;
     seen.add(c.id);
     count.set(c.kind, n + 1);
     out.push({ kind: c.kind, url: c.url, label: linkLabel(c.kind, c.url, r.title) });
@@ -189,5 +203,4 @@ export interface Ri3dSeed {
   michigan?: boolean;
   match: RegExp;
   lastThread?: number;
-  announcedUrl?: string;
 }

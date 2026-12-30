@@ -1,5 +1,5 @@
 import { mkdir, rename } from "node:fs/promises";
-import type { OpenTeamsData } from "@frckickoff/shared";
+import { READ_RULES, type OpenTeamsData } from "@frckickoff/shared";
 import { env } from "../config/env";
 import { createLogger } from "../lib/logger";
 import { crawl, politeGet, type GetJson, type TeamNames } from "./forum";
@@ -46,7 +46,7 @@ export async function startOpenTeams(): Promise<void> {
   if (await saved.exists()) {
     try {
       const old = (await saved.json()) as OpenTeamsData;
-      if (old.checkedAt > data.checkedAt) data = old;
+      if (old.rules === READ_RULES && old.checkedAt > data.checkedAt) data = old;
     } catch (err) {
       logger.warn("saved list is unreadable, starting from the built-in one", { error: String(err) });
     }

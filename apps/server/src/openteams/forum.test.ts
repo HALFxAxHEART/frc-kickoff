@@ -6,13 +6,11 @@ const topic = (id: number, title: string, over: object = {}) => ({ id, title, sl
 const thread = (id: number, title: string, over: object = {}) => ({
   ...topic(id, title),
   user_id: 1,
-  post_stream: { posts: [{ user_id: 1, cooked: '<p>hi <img src="https://x/uploads/a.jpg"></p>' }] },
-  details: {
-    participants: [{ id: 1, post_count: 2 }, { id: 2, post_count: 5 }, { id: 3, post_count: 1 }],
-    links: [
-      { url: "https://github.com/stranger/thing", user_id: 3 },
-      { url: "https://github.com/teammate/robot", user_id: 2 },
-      { url: "https://cad.onshape.com/documents/363f51f69b0f6094e6657347/w/x", user_id: 1, title: "Onshape" },
+  post_stream: {
+    stream: [1, 2],
+    posts: [
+      { id: 1, user_id: 1, cooked: '<p>hi <img src="https://x/uploads/a.jpg"></p>', link_counts: [{ url: "https://cad.onshape.com/documents/363f51f69b0f6094e6657347/w/x", title: "Onshape", clicks: 5 }] },
+      { id: 2, user_id: 3, cooked: "", link_counts: [{ url: "https://github.com/stranger/thing", clicks: 90 }] },
     ],
   },
   ...over,
@@ -35,11 +33,28 @@ function forum(oa: object[], ri3d: object[], search: object[], threads: Record<n
 }
 
 describe("reading a thread", () => {
-  test("keeps links from the starter and regular posters, not from one-off repliers", () => {
-    const t = readThread(thread(7, "FRC 5090 2027 Build Thread"));
+  test("keeps links from the starter and regular posters, not from one-off repliers", async () => {
+    const long = thread(7, "FRC 5090 2027 Build Thread");
+    long.post_stream.stream = [1, 2, 3, 4, 5];
+    const later = [3, 4, 5].map((id) => ({ id, user_id: 2, cooked: "", link_counts: id === 5 ? [{ url: "https://github.com/teammate/robot", clicks: 0 }] : [] }));
+    const asked: string[] = [];
+    const t = await readThread(async (url) => {
+      asked.push(url);
+      return url.includes("/posts.json") ? { post_stream: { posts: later } } : long;
+    }, 7);
+    expect(asked[1]).toEndWith("/t/7/posts.json?post_ids[]=3&post_ids[]=4&post_ids[]=5");
     expect(t.links.map((l) => l.label)).toEqual(["Onshape document", "teammate/robot"]);
     expect(t.hasPictures).toBe(true);
     expect(t.url).toBe("https://www.chiefdelphi.com/t/t-7/7");
+  });
+
+  test("a link posted just now shows even when many older ones have more clicks", async () => {
+    const t = thread(7, "FRC 5090 2027 Build Thread");
+    const video = (i: number, clicks: number) => ({ url: `https://youtu.be/v${i}`, title: `Video ${i}`, clicks });
+    t.post_stream = { stream: [1, 2], posts: [{ id: 1, user_id: 1, cooked: "", link_counts: Array.from({ length: 30 }, (_, i) => video(i, 100 + i)) }, { id: 2, user_id: 1, cooked: "", link_counts: [video(99, 0)] }] };
+    const labels = (await readThread(async () => t, 7)).links.map((l) => l.label);
+    expect(labels).toHaveLength(5);
+    expect(labels.slice(0, 2)).toEqual(["Video 99", "Video 29"]);
   });
 });
 

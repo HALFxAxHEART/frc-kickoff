@@ -28,8 +28,6 @@ export function filterGroups(groups: Ri3dGroup[], f: Filters): Ri3dGroup[] {
   return groups.filter((g) => (!f.michigan || g.michigan) && threadHas([g.thread, g.lastThread], f.kinds) && textMatches(f.text, `${g.name} ${g.place} ${g.thread?.title ?? ""}`, []));
 }
 
-export const groupStatusText = (g: Ri3dGroup): string => (g.status === "announced" ? "no forum thread yet" : "");
-
 export function ago(iso: string, now: number): string {
   const minutes = Math.max(0, Math.round((now - Date.parse(iso)) / 60_000));
   if (minutes < 60) return minutes <= 1 ? "just now" : `${minutes} minutes ago`;

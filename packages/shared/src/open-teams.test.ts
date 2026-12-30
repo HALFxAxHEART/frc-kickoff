@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { MAX_LINKS_PER_KIND, classifyLink, isBuildThread, isRi3dThread, isSeasonTitle, linkLabel, pickLinks, teamNumbers } from "./open-teams";
+import { MAX_LINKS_PER_KIND, classifyLink, isBuildThread, isRi3dThread, isSeasonTitle, linkLabel, pickLinks, takeTurns, teamNumbers } from "./open-teams";
 
 describe("thread titles (real ones from the forum)", () => {
   test.each([
@@ -53,6 +53,7 @@ describe("links", () => {
     expect(pickLinks([doc("a")]).map((l) => l.label)).toEqual(["Onshape document"]);
     expect(pickLinks([{ url: "https://www.youtube.com/@denkbots" }, { url: "https://youtube.com/@Denkbots/streams" }])).toHaveLength(1);
   });
+  test("taking turns", () => expect(takeTurns([1, 2, 3], [9])).toEqual([1, 9, 2, 3]));
   test("labels say what the link is", () => {
     expect(linkLabel("code", "https://github.com/Spectrum3847/2026-Spectrum", "GitHub - Spectrum3847/2026-Spectrum: Repo")).toBe("Spectrum3847/2026-Spectrum");
     expect(linkLabel("cad", "https://cad.onshape.com/documents/363f51f69b0f6094e6657347", "Onshape")).toBe("Onshape document");
