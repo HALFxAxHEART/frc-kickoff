@@ -260,7 +260,7 @@ function Climb() {
           head={["Game", "Task", "Points", "What won", "Source"]}
           rows={ENDGAMES.map((e) => [e.game, e.task, e.points, e.won, <span className="pl-tag">{e.checked ? "read from manual" : "from memory"}</span>])}
         />
-        <p className="muted">Rows marked from memory have not been checked against the archived manuals. "What won" is a summary, not an official record.</p>
+        <p className="muted">Rows marked from memory have points that were not checked against the archived manuals. "What won" is a summary, not an official record.</p>
       </div>
 
       <h2>Common failures checklist</h2>

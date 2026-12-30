@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useNavigationType, useSearchParams } from "react-router-dom";
 
 /**
  * The address bar's ?query as state, for inputs people type or tick quickly.
@@ -8,30 +8,27 @@ import { useSearchParams } from "react-router-dom";
  */
 export function useInstantParams(): [URLSearchParams, (change: (now: URLSearchParams) => void) => void] {
   const [address, setAddress] = useSearchParams();
+  const { key, state } = useLocation() as { key: string; state: unknown };
+  const how = useNavigationType();
   const [params, setParams] = useState(address);
   const latest = useRef(address);
-  const sent = useRef<string | null>(null);
+  // Our own address changes carry this tag, so a late one is never mistaken for a link and never undoes newer typing.
+  const [tag] = useState(() => Math.random().toString(36).slice(2));
+  const ours = how !== "POP" && typeof state === "object" && state !== null && "instant" in state && state.instant === tag;
   const text = address.toString();
 
   useEffect(() => {
-    // Our own older change arriving late must not undo a newer one.
-    if (sent.current !== null) {
-      if (sent.current === text) sent.current = null;
-      return;
-    }
+    if (ours) return;
     latest.current = new URLSearchParams(text);
     setParams(latest.current);
-  }, [text]);
+  }, [key, text, ours]);
 
   const update = (change: (now: URLSearchParams) => void) => {
     const next = new URLSearchParams(latest.current);
     change(next);
     latest.current = next;
     setParams(next);
-    if (next.toString() !== text || sent.current !== null) {
-      sent.current = next.toString();
-      setAddress(next, { replace: true });
-    }
+    setAddress(next, { replace: true, state: { instant: tag } });
   };
   return [params, update];
 }

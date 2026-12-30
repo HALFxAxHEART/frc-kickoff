@@ -333,7 +333,7 @@ export function FlightLab() {
 
         <div className="fl-side">
           <div className="card">
-            <div className="fl-result" style={{ color: resultColor(result.result) }} role="status">
+            <div className="fl-result" style={{ color: `color-mix(in srgb, ${resultColor(result.result)} 70%, var(--text-primary))` }} role="status">
               {resultText(result.result, input.goal)}
             </div>
             {errors.length > 0 && (

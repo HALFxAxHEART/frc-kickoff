@@ -33,6 +33,19 @@ describe("climb", () => {
     expect(drumRadiusIn(d, 19)).toBeCloseTo(0.6875, 9);
   });
 
+  test("never faster than the motors can turn at that load, at any ratio", () => {
+    for (const numMotors of [1, 2])
+      for (const ratio of [20, 30, 60, 100, 150, 300]) {
+        const r = climbResult({ ...base, numMotors, ratio });
+        // kv·(V − I·R) at the steady lifting current; Kraken X60: 6000 rpm free, 2 A, 366 A stall
+        const ohm = 12 / 366;
+        const rotor = ((6000 * 2 * Math.PI) / 60 / (12 - 2 * ohm)) * (12 - r.statorA * ohm);
+        const fastest = (24 * 0.0254) / ((rotor / ratio) * 0.0127);
+        expect(r.move.timeS).toBeGreaterThanOrEqual(fastest * 0.999);
+        expect(r.move.timeS).toBeLessThan(fastest * 1.3);
+      }
+  });
+
   test("too little ratio cannot climb", () => {
     const r = climbResult({ ...base, ratio: 5 });
     expect(r.margin).toBeLessThan(1);

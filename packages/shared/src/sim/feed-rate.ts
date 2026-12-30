@@ -1,5 +1,7 @@
 /** Hopper to goal: how many pieces a second each stage can pass, and what that means over a match. */
 import { simulateFlywheel } from "./flywheel";
+import { operatingPoint } from "./motor-compare";
+import { getMotor } from "./motors";
 import { shooterResult, surfaceSpeedMPerSec, type ShooterInput } from "./shooter";
 
 export interface FeedInput {
@@ -58,8 +60,8 @@ export function shooterRecovery(shooter: ShooterInput, lanes: number, toleranceP
   const one = shooterResult({ ...shooter, pieceMassLb: shooter.pieceMassLb * lanes });
   const rpm = Math.max(1, shooter.wheelRpm);
   const ready = rpm * (1 - Math.max(0, Math.min(50, tolerancePct)) / 100);
-  // the same energy leaves the wheel as at target speed
-  const after = Math.sqrt(Math.max(0, ready * ready - (rpm * rpm - one.rpmAfterShot * one.rpmAfterShot)));
+  // a slower wheel throws the piece slower, so the drop is the same share of its speed
+  const after = (ready * one.rpmAfterShot) / rpm;
   const sim = simulateFlywheel({
     motorId: shooter.motorId,
     numMotors: Math.max(1, shooter.numMotors),
@@ -73,7 +75,11 @@ export function shooterRecovery(shooter: ShooterInput, lanes: number, toleranceP
     voltage: 12,
     efficiency: Math.max(0.05, Math.min(1, shooter.efficiency)),
   });
-  return { seconds: sim.recoveryTimeSeconds ?? 0, droopPct: one.droopPct, reaches: one.spin.reachesTarget, warnings: one.warnings };
+  // spin-up from stopped may be slow (that is a warning); firing again only needs torque left at the ready speed
+  const motorRad = ((ready * 2 * Math.PI) / 60) * Math.max(0.1, shooter.ratio);
+  const seconds = sim.recoveryTimeSeconds ?? 0;
+  const holds = operatingPoint(getMotor(shooter.motorId), motorRad, 12, shooter.currentLimitA).torqueNm > 0;
+  return { seconds, droopPct: one.droopPct, reaches: holds && seconds < 10, warnings: one.warnings };
 }
 
 export function feedRate(i: FeedInput): FeedResult {

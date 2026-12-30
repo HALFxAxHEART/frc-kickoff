@@ -1,4 +1,4 @@
-/** Team knowledge base chapter 07, section A4. `checked` is true where the chapter says the numbers were read from that year's manual. */
+/** Team knowledge base chapter 07, section A4. `checked` is true where the chapter says the points were read from that year's manual (2020 and 2022: only the heights were). */
 export const ENDGAMES = [
   { game: "2007 Rack 'n Roll", task: "Lift partner robots 4 in or 12 in off the floor", points: "15 / 30 per robot", won: "Fold-down ramps and scissor or pneumatic platforms (from memory)", checked: false },
   { game: "2010 Breakaway", task: "Hang from a tower bar, or hang a partner", points: "2 / 3", won: "Winch with a telescoping or arm hook; a strong cycling robot made hanging matter little", checked: false },
@@ -8,8 +8,8 @@ export const ENDGAMES = [
   { game: "2017 Steamworks", task: "Climb a rope and press a touchpad", points: "50", won: "Velcro or hook drum with a ratchet wrench; fast climbs under 3 s were common", checked: false },
   { game: "2018 Power Up", task: "Hang from a rung 7 ft up", points: "30 per climb, park 5", won: "Tall elevator hooks with a winch; lifting partners with forks or ramps", checked: false },
   { game: "2019 Deep Space", task: "Get up onto platform level 2 (6 in) or level 3 (19 in)", points: "3 / 6 / 12", won: "Stilts, elevator pushing down on rear legs, arm levers, suction, buddy ramps", checked: false },
-  { game: "2020/21 Infinite Recharge", task: "Hang from a tilting bar, try to level it", points: "Hang 25, level +15, park 5", won: "Telescoping tubes and winch; some drove along the bar to level it", checked: true },
-  { game: "2022 Rapid React", task: "Four rungs up to 7 ft 7 in", points: "4 / 6 / 10 / 15", won: "Telescoping plus pivoting arms, windmill rotators, elevator with a passive arm", checked: true },
+  { game: "2020/21 Infinite Recharge", task: "Hang from a tilting bar, try to level it", points: "Hang 25, level +15, park 5", won: "Telescoping tubes and winch; some drove along the bar to level it", checked: false },
+  { game: "2022 Rapid React", task: "Four rungs up to 7 ft 7 in", points: "4 / 6 / 10 / 15", won: "Telescoping plus pivoting arms, windmill rotators, elevator with a passive arm", checked: false },
   { game: "2023 Charged Up", task: "Balance on a tilting platform (not a climb)", points: "Docked 6, engaged 10", won: "Gyro auto-balance, wheels locked in an X, brakes", checked: false },
   { game: "2024 Crescendo", task: "Hang on a sagging chain, optionally score in the trap", points: "Park 1, onstage 3 (4 spotlit), harmony +2, trap 5", won: "Twin telescoping hooks, elevator climb with trap arm, hooks on the shooter pivot", checked: true },
   { game: "2025 Reefscape", task: "Hang from a shallow or deep cage", points: "Park 2, shallow 6, deep 12", won: "Pivot climbers that swing the robot under the cage, funnel plus latch plus winch; the shallow cage was almost unused", checked: true },

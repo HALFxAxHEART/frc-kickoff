@@ -35,6 +35,17 @@ describe("feed rate", () => {
     expect(r.seconds).toBeLessThan(0.2);
     expect(shooterRecovery({ ...shooter, numMotors: 4 }, 1, 2).seconds).toBeLessThan(r.seconds);
   });
+  test("a looser tolerance is never slower", () => {
+    const rates = [0, 2, 5, 10, 25, 50].map((tol) => 1 / shooterRecovery(shooter, 1, tol).seconds);
+    rates.slice(1).forEach((v, k) => expect(v).toBeGreaterThanOrEqual(rates[k]! * 0.99));
+  });
+  test("a heavy wheel that spins up slowly still recovers; one past free speed does not", () => {
+    const slow = feedRate({ ...base, shooter: { ...shooter, extraFlywheelLb: 60, extraFlywheelDiameterIn: 8, currentLimitA: 20 } });
+    expect(slow.stages.find((s) => s.id === "shooter")!.perSec).toBeGreaterThan(5);
+    expect(slow.warnings.some((w) => w.includes("within 10 seconds"))).toBe(true);
+    const tooFast = feedRate({ ...base, tolerancePct: 0, shooter: { ...shooter, wheelRpm: 7000 } });
+    expect(tooFast.stages.find((s) => s.id === "shooter")!.perSec).toBe(0);
+  });
   test("nothing supplied means nothing scored, no crash", () => {
     const r = feedRate({ ...base, supplyPerSec: 0 });
     expect(r.perMatch).toBe(0);

@@ -3,6 +3,9 @@ import { operatingPoint } from "./motor-compare";
 import { getMotor } from "./motors";
 import { DEG_TO_RAD, INCH_TO_M, LB_TO_KG, LB_TO_N } from "./units";
 
+/** Rotor inertia of one motor, kg·m². Our estimate for a Kraken-size rotor; at high ratios it is what limits acceleration. */
+const ROTOR_KGM2 = 0.5e-4;
+
 export type ClimbKind = "winch" | "arm";
 
 export interface ClimbInput {
@@ -106,9 +109,11 @@ export function climbResult(i: ClimbInput): ClimbResult {
   const availableNm = outTorque(0);
   const brakeNm = (kt * Math.min(i.currentLimitA, motor.stallCurrentA) * i.numMotors * g) / i.efficiency;
 
+  // the spinning rotors act like extra mass on the rope (or extra inertia at the pivot)
+  const rotor = i.numMotors * ROTOR_KGM2 * g * g;
   const move = profileMove({
     travel,
-    mass: winch ? massKg : massKg * armM * armM,
+    mass: winch ? massKg + rotor / radiusM(0) ** 2 : massKg * armM * armM + rotor,
     drive: (x, v) => outTorque(outSpeed(x, v)) / (winch ? radiusM(x) : 1),
     brake: (x) => brakeNm / (winch ? radiusM(x) : 1),
     load: (x) => (winch ? weightN : loadAt(x)),

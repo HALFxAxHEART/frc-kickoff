@@ -86,7 +86,19 @@ export function profileMove(m: MotionModel): MotionResult {
     const v = up[i]!;
     const x = i * dx;
     const a = (m.drive(x, v) - m.load(x)) / m.mass;
-    const next = Math.sqrt(Math.max(0, v * v + 2 * a * dx));
+    let next = Math.sqrt(Math.max(0, v * v + 2 * a * dx));
+    // One step must not jump past the speed where the drive only just carries the load.
+    const pull = (speed: number) => m.drive(x, speed) - m.load(x);
+    if (pull(v) > 0 !== pull(next) > 0) {
+      let faster = Math.max(v, next);
+      let slower = Math.min(v, next);
+      for (let k = 0; k < 40; k++) {
+        const mid = (faster + slower) / 2;
+        if (pull(mid) > 0) slower = mid;
+        else faster = mid;
+      }
+      next = slower;
+    }
     if (next <= 1e-9) return NO_MOVE;
     up[i + 1] = next;
   }

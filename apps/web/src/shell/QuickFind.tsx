@@ -21,8 +21,10 @@ export function QuickFind({ onClose }: { onClose: () => void }) {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
   }, [at, found]);
 
+  // close() hands focus back to the button that opened it, then fires onClose
+  const close = () => dialog.current?.close();
   const go = (item: NavItem) => {
-    onClose();
+    close();
     if (item.external) window.open(item.to, "_blank", "noopener");
     else if (item.reload) window.location.assign(item.to);
     else void navigate(item.to);
@@ -45,7 +47,7 @@ export function QuickFind({ onClose }: { onClose: () => void }) {
       aria-label="Find a tool"
       onClose={onClose}
       onClick={(e) => {
-        if (e.target === dialog.current) onClose();
+        if (e.target === dialog.current) close();
       }}
     >
       <div className="find-box">
@@ -67,7 +69,7 @@ export function QuickFind({ onClose }: { onClose: () => void }) {
             }}
             onKeyDown={onKey}
           />
-          <button type="button" onClick={onClose}>Close</button>
+          <button type="button" onClick={close}>Close</button>
         </div>
         <ul id="find-list" role="listbox" aria-label="Tools" ref={list}>
           {found.map((f, i) => (
