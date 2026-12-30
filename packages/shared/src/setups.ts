@@ -29,6 +29,13 @@ export const SETUP_TOOLS = [
   // Intake Lab tabs:
   "slapdownlab",
   "straightlab",
+  // Labs added for 2027:
+  "shotmap",
+  "movingshot",
+  "feedrate",
+  "turret",
+  "climb",
+  "motorcompare",
 ] as const;
 export type SetupTool = (typeof SETUP_TOOLS)[number];
 
@@ -84,6 +91,12 @@ export const setupDataSchema = z.discriminatedUnion("tool", [
   toolSchema("rollerpath"),
   toolSchema("slapdownlab"),
   toolSchema("straightlab"),
+  toolSchema("shotmap"),
+  toolSchema("movingshot"),
+  toolSchema("feedrate"),
+  toolSchema("turret"),
+  toolSchema("climb"),
+  toolSchema("motorcompare"),
 ]) satisfies z.ZodType<SetupData>;
 
 export const setupNameSchema = z.string().trim().min(1).max(80);

@@ -34,6 +34,15 @@ const IntakeCalcPage = lazyPage(() => import("./pages/IntakeCalcPage"), "IntakeC
 const ShooterLabPage = lazyPage(() => import("./pages/ShooterLabPage"), "ShooterLabPage");
 const SketchPage = lazyPage(() => import("./pages/SketchPage"), "SketchPage");
 const OpenTeamsPage = lazyPage(() => import("./features/openteams/OpenTeamsPage"), "OpenTeamsPage");
+const ShotMapPage = lazyPage(() => import("./pages/ShotMapPage"), "ShotMapPage");
+const MovingShotPage = lazyPage(() => import("./pages/MovingShotPage"), "MovingShotPage");
+const FeedRatePage = lazyPage(() => import("./pages/FeedRatePage"), "FeedRatePage");
+const TurretPage = lazyPage(() => import("./pages/TurretPage"), "TurretPage");
+const ClimbPage = lazyPage(() => import("./pages/ClimbPage"), "ClimbPage");
+const MotorsPage = lazyPage(() => import("./pages/MotorsPage"), "MotorsPage");
+const PastGamesPage = lazyPage(() => import("./pages/PastGamesPage"), "PastGamesPage");
+const SystemcorePage = lazyPage(() => import("./pages/SystemcorePage"), "SystemcorePage");
+const LabsPage = lazyPage(() => import("./pages/LabsPage"), "LabsPage");
 const CncPage = lazyPage(() => import("./pages/CncPage"), "CncPage");
 const CncLightenPage = lazyPage(() => import("./pages/CncLightenPage"), "CncLightenPage");
 const CncTubePage = lazyPage(() => import("./pages/CncTubePage"), "CncTubePage");
@@ -84,6 +93,15 @@ export function App() {
           <Route path="/software" element={<SoftwarePage />} />
           <Route path="/updates" element={<UpdatesPage />} />
           <Route path="/open-teams" element={<OpenTeamsPage />} />
+          <Route path="/shot-map" element={<ShotMapPage />} />
+          <Route path="/moving-shot" element={<MovingShotPage />} />
+          <Route path="/feed-rate" element={<FeedRatePage />} />
+          <Route path="/turret" element={<TurretPage />} />
+          <Route path="/climb" element={<ClimbPage />} />
+          <Route path="/motors" element={<MotorsPage />} />
+          <Route path="/past-games" element={<PastGamesPage />} />
+          <Route path="/systemcore" element={<SystemcorePage />} />
+          <Route path="/labs" element={<LabsPage />} />
           <Route path="/cnc" element={<CncPage />} />
           <Route path="/cnc/job/:id" element={<CncPage />} />
           <Route path="/cnc/lighten/:jobId" element={<CncLightenPage />} />
