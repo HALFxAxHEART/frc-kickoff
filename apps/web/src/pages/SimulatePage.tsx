@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArmSimulator } from "../features/sim/ArmSimulator";
 import { LinearSimulator } from "../features/sim/LinearSimulator";
@@ -17,81 +16,32 @@ import { SetupBar } from "../features/sim/setup/SetupBar";
 import type { SetupTool } from "@frckickoff/shared";
 
 const TOOLS = [
-  { id: "arm", label: "4-Bar / Arm" },
-  { id: "slapdown", label: "Slapdown Intake" },
-  { id: "linear", label: "Linear" },
-  { id: "pinkarm", label: "Pivot + Telescope" },
-  { id: "shooter", label: "Shooter" },
-  { id: "climber", label: "Climber / Elevator Stages" },
-  { id: "drivetrain", label: "Drivetrain / Swerve" },
-  { id: "trajectory", label: "Shooter Trajectory" },
-  { id: "pneumatics", label: "Pneumatics" },
-  { id: "belts", label: "Belt & Chain" },
-  { id: "power", label: "Battery Budget" },
-  { id: "weight", label: "Weight & CG" },
-  { id: "parts", label: "Parts & Vendors" },
-] as const satisfies readonly { id: SetupTool; label: string }[];
+  { id: "arm", title: "4-bar linkage" },
+  { id: "slapdown", title: "Intake deploy speed" },
+  { id: "linear", title: "Linear motion" },
+  { id: "pinkarm", title: "Pivot and telescope" },
+  { id: "shooter", title: "Flywheel spin-up" },
+  { id: "climber", title: "Elevator and climber stages" },
+  { id: "drivetrain", title: "Drivetrain" },
+  { id: "trajectory", title: "Quick arc" },
+  { id: "pneumatics", title: "Pneumatics" },
+  { id: "belts", title: "Belts and chain" },
+  { id: "power", title: "Battery budget" },
+  { id: "weight", title: "Weight and balance" },
+  { id: "parts", title: "Gear ratios and vendors" },
+] as const satisfies readonly { id: SetupTool; title: string }[];
 
 type ToolId = (typeof TOOLS)[number]["id"];
 
-// Two-level picker: a short row of groups, then only that group's tabs. In-page only; the site nav is not touched.
-const GROUPS: { id: string; label: string; tools: ToolId[] }[] = [
-  { id: "mechanisms", label: "Mechanisms", tools: ["arm", "slapdown", "linear", "pinkarm", "shooter", "climber"] },
-  { id: "robot", label: "Robot", tools: ["drivetrain", "trajectory", "pneumatics", "belts", "power", "weight"] },
-  { id: "parts", label: "Parts", tools: ["parts"] },
-];
-
 export function SimulatePage() {
-  // The URL is the single source of truth for which tab is active — no local state to keep in
-  // sync. The Climber / Elevator Stages tab links here with a new `?tool=` param without
-  // unmounting this page (same route); deriving `tool` straight from searchParams on every
-  // render means that Link always takes effect immediately, with no risk of stale local state.
-  const [searchParams, setSearchParams] = useSearchParams();
+  // The address alone decides which tool shows. The lab bar above the page links to each one.
+  const [searchParams] = useSearchParams();
   const fromQuery = searchParams.get("tool") as ToolId | null;
   const tool: ToolId = fromQuery && TOOLS.some((t) => t.id === fromQuery) ? fromQuery : "arm";
 
-  const group = GROUPS.find((g) => g.tools.includes(tool)) ?? (GROUPS[0] as (typeof GROUPS)[number]);
-  // With 13 tabs the row scrolls sideways; keep the active one in view (also after following a "size it" link).
-  const tabsRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    tabsRef.current?.querySelector<HTMLElement>("button.active")?.scrollIntoView({ inline: "nearest", block: "nearest" });
-  }, [tool]);
-
-  function selectTool(id: ToolId) {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.set("tool", id);
-      // The inputs (`s`) and the loaded saved setup belong to the tab they were made on.
-      next.delete("s");
-      next.delete("setup");
-      return next;
-    });
-  }
-
   return (
     <div className="sim-scope">
-      <h1>Simulate</h1>
-      <p className="lede">
-        Recalc-style mechanism calculators — plug in a motor, gearing, and geometry and see real speed, time, and
-        current numbers before you cut metal. All physics runs locally in your browser as you type.
-      </p>
-
-      <div className="tabs" role="tablist" aria-label="Simulator group">
-        {GROUPS.map((g) => (
-          <button key={g.id} role="tab" aria-selected={g.id === group.id} className={g.id === group.id ? "active" : ""} onClick={() => g.id !== group.id && selectTool(g.tools[0] as ToolId)}>
-            {g.label}
-          </button>
-        ))}
-      </div>
-      {group.tools.length > 1 && (
-        <div className="tabs" ref={tabsRef} role="tablist" aria-label={`${group.label} tools`}>
-          {group.tools.map((id) => (
-            <button key={id} role="tab" aria-selected={id === tool} className={id === tool ? "active" : ""} onClick={() => selectTool(id)}>
-              {TOOLS.find((t) => t.id === id)?.label}
-            </button>
-          ))}
-        </div>
-      )}
+      <h1>{TOOLS.find((t) => t.id === tool)?.title}</h1>
 
       {/* key={tool}: each tab starts from its own defaults (or its own `s` link) when you switch. */}
       <SetupScope key={tool} tool={tool}>

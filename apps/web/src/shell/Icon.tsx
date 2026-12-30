@@ -1,0 +1,67 @@
+// The site's line icons: one 24x24 stroke set, drawn in the current text colour. Decorative, so hidden from screen readers.
+const PATHS = {
+  home: "M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6",
+  calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h2M13 14h3",
+  rocket: "M12 3c4 3 5 7 4 12H8C7 10 8 6 12 3zM8 12l-3 4 3 1M16 12l3 4-3 1M10.5 19v2M13.5 19v2M12 8v2",
+  book: "M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.500 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14",
+  compass: "M12 3a9 9 0 100 18 9 9 0 000-18zM15.500 8.500l-2 5-5 2 2-5z",
+  table: "M4 5h16v14H4zM4 10h16M10 10v9M4 14.500h16",
+  clock: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3.500 2",
+  scale: "M12 4v16M8 20h8M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z",
+  field: "M3 6h18v12H3zM12 6v12M3 10h3v4H3M21 10h-3v4h3M12 10.500a1.500 1.500 0 100 3 1.500 1.500 0 000-3z",
+  match: "M5 19V11M10 19V5M15 19v-6M20 19V8M3 21h19",
+  list: "M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2",
+  megaphone: "M4 10v4h3l9 4V6l-9 4zM19 9.500c1 1.500 1 3.500 0 5M8 14l1 5h2l-1-4",
+  folder: "M3 6h6l2 2h10v11H3z",
+  trophy: "M8 4h8v6a4 4 0 01-8 0zM8 6H4c0 3 1.500 5 4 5M16 6h4c0 3-1.500 5-4 5M12 14v4M8 20h8",
+  gear: "M12 8.500a3.500 3.500 0 100 7 3.500 3.500 0 000-7zM12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100",
+  globe: "M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
+  chip: "M7 7h10v10H7zM10 10h4v4h-4zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4",
+  flask: "M9 3h6M10 3v6l-5 9c-.5 1.500 0 3 2 3h10c2 0 2.500-1.500 2-3l-5-9V3M7.500 15h9",
+  pencil: "M4 20l1-5L16 4l4 4L9 19zM13.500 6.500l4 4",
+  check: "M12 3l8 3v6c0 4.500-3 7.500-8 9-5-1.500-8-4.500-8-9V6zM8.500 12l2.500 2.500 4.500-5",
+  search: "M10.500 4a6.500 6.500 0 100 13 6.500 6.500 0 000-13zM15.500 15.500L21 21",
+  mill: "M9 3h6v6l-1.500 2v4L12 18l-1.500-3v-4L9 9zM4 21h16M9 6h6",
+  hash: "M9 4L7 20M17 4l-2 16M4 9h16M3.500 15h16",
+  plug: "M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4",
+  gamepad: "M7 8h10c3 0 4 3 4 6s-2.500 4-4 2l-1.500-2h-7L7 16c-1.500 2-4 1-4-2s1-6 4-6zM8 10v3M6.500 11.500h3M15.500 11.500h.01M17.500 12.500h.01",
+  route: "M6 18a2 2 0 100 .01M18 6a2 2 0 100 .01M8 18h7a3.500 3.500 0 000-7H9a3.500 3.500 0 010-6.500h7",
+  code: "M8 7l-5 5 5 5M16 7l5 5-5 5M13.500 5l-3 14",
+  hub: "M12 9a3 3 0 100 6 3 3 0 000-6zM12 9V4M9.500 14L5 18M14.500 14l4.500 4M12 3.500h.01M4.500 18.500h.01M19.500 18.500h.01",
+  shooter: "M7 13a4 4 0 100 8 4 4 0 000-8zM7 17h.01M12 13a3 3 0 100-6 3 3 0 000 6zM15 7l5-4M20 3h-3.500M20 3v3.500",
+  arc: "M3 19C6 8 13 4 20 12M20 12l.5-4M20 12l-4-.5M3 21h18",
+  map: "M4 20V4M4 20h16M7 16c3 0 4-9 12-10M9 9h.01M13 14h.01M17 11h.01",
+  wheel: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 9.500a2.500 2.500 0 100 5 2.500 2.500 0 000-5zM12 3v6.500M12 14.500V21M3 12h6.500M14.500 12H21",
+  move: "M4 14h8v6H4zM12 17h8M20 17l-3-2.500M20 17l-3 2.500M8 14l7-9M15 5h-3.500M15 5v3.500",
+  turret: "M5 20h14M7 16h10v4H7zM12 6a5 5 0 00-5 5v5h10v-5a5 5 0 00-5-5zM12 9l7-5",
+  feed: "M5 3v6l4 4v8M19 3v6l-4 4v8M12 5h.01M12 10h.01M12 15h.01M12 20h.01",
+  target: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 7.500a4.500 4.500 0 100 9 4.500 4.500 0 000-9zM12 12h.01",
+  speed: "M4 18a9 9 0 1116 0M12 15l4-6M12 15h.01M6 13h1M12 8V7M17.500 13h.500",
+  intake: "M6 6a3 3 0 100 6 3 3 0 000-6zM6 9h.01M15 12a4 4 0 100 8 4 4 0 000-8zM3 21h18M10 8h8M18 8l-2.500-2M18 8l-2.500 2",
+  arm: "M5 20h8M9 20v-4M9 12a2 2 0 100 4 2 2 0 000-4zM10.500 12.500L18 5M18 5l-1-2.500M18 5l2.500 1",
+  align: "M4 4v16M20 4v16M8 9l8-2v8l-8 2z",
+  path: "M4 20c8 0 3-8 9-8s3-8 8-8M4 20h.01M12 12h.01M20 4h.01",
+  elevator: "M7 21V5M17 21V5M10 21V3M14 21V3M7 13h10v4H7zM4 21h16",
+  stages: "M5 21V9h4v12M10 21V6h4v15M15 21V3h4v18M3 21h18",
+  linkage: "M5 19L9 7M9 7l9-1M18 6l-2 13M5 19h.01M16 19h.01M9 7h.01M18 6h.01M3 21h18",
+  telescope: "M4 20h6M7 20l5-7M10.500 11l3 3 3-3.500-2.500-2.500zM15 9l5-6",
+  climb: "M4 4h16M12 4v5M9.500 9h5v3h-5zM7 12h10v8H7z",
+  linear: "M3 16h18M3 16v3M7 16v3M11 16v3M15 16v3M19 16v3M13 8a4 4 0 11-8 0 4 4 0 018 0zM15 8h6M21 8l-2.500-2M21 8l-2.500 2",
+  drive: "M7 7h10v10H7zM4 5h4v4H4zM16 5h4v4h-4zM4 15h4v4H4zM16 15h4v4h-4z",
+  motor: "M5 7h11v10H5zM16 10h2v4h-2zM18 12h3M8 7v10M12 7v10M7 17v3M14 17v3",
+  battery: "M3 8h16v9H3zM19 11h2v3h-2zM6 5h3v3M13 5h3v3M7 12.500h3M13 12.500h3M14.500 11v3",
+  weight: "M8 8h8l3 12H5zM12 3a2.500 2.500 0 100 5 2.500 2.500 0 000-5z",
+  belt: "M7 7.500a4.500 4.500 0 100 9 4.500 4.500 0 000-9zM18 9.500a2.500 2.500 0 100 5 2.500 2.500 0 000-5zM7 7.500l11 2M7 16.500l11-2M7 12h.01M18 12h.01",
+  air: "M3 9h11v6H3zM14 12h7M8 9v6M21 9.500v5M6 9V5M12 15v4",
+  parts: "M9 4l-5 3v6l5 3 5-3V7zM17 13l-3 1.700v3.500L17 20l3-1.800v-3.500zM9 8.500a1.500 1.500 0 100 3 1.500 1.500 0 000-3z",
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+export function Icon({ name, size = 20, className }: { name: IconName; size?: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} className={className} aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}

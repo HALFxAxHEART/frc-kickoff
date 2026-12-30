@@ -22,11 +22,11 @@ export function IntakeCalcPage() {
   return (
     <CalcShell
       tool="intakecalc"
-      title="Intake calculator"
+      title="Intake speed and grip"
       lede={
         <>
           Roller speed, pull, squeeze and deploy time in plain numbers. To watch a piece actually go through your rollers, or to design a 4-bar linkage, use the{" "}
-          <Link to="/intake-lab">Intake Lab</Link>.
+          <Link to="/intake-lab">Rollers lab</Link>.
         </>
       }
     >
@@ -177,7 +177,7 @@ function Intake() {
           </div>
           {kind === "fourbar" && (
             <p className="calc-hint">
-              Only right when the two links are equal and parallel. For any other 4-bar, draw it in the <Link to="/intake-lab">Intake Lab</Link>, which solves the real linkage.
+              Only right when the two links are equal and parallel. For any other 4-bar, draw it in the <Link to="/intake-lab">Rollers lab</Link>, which solves the real linkage.
             </p>
           )}
           <div className="field-row">

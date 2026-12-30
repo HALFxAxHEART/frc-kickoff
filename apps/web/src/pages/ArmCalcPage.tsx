@@ -12,11 +12,11 @@ export function ArmCalcPage() {
   return (
     <CalcShell
       tool="armcalc"
-      title="Arm and pivot calculator"
+      title="Arm and pivot"
       lede={
         <>
           Gravity torque through the swing, holding current, how long a move takes and how fast the tip goes. Angles are from level: 0° points straight out, 90° straight up.
-          For an arm that also extends, use <Link to="/simulate?tool=pinkarm">Pivot + Telescope</Link>.
+          For an arm that also extends, use <Link to="/simulate?tool=pinkarm">Pivot and telescope</Link>.
         </>
       }
     >

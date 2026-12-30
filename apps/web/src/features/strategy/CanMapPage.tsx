@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { canMapCsv, canMapJava, canMapWarnings, type CanDeviceData } from "@frckickoff/shared";
+import { Link } from "react-router-dom";
+import { SC_NATIVE_BUSES, canMapCsv, canMapJava, canMapWarnings, scBusName, type CanDeviceData } from "@frckickoff/shared";
 import { EditText } from "../kickoff/EditText";
 import { ApiError, Frame } from "./Frame";
 import { NumInput, download } from "./fields";
@@ -33,6 +34,10 @@ function CanMap({ workspace }: { workspace: string }) {
 
   return (
     <>
+      <p className="st-small">
+        Systemcore has five CAN buses ({SC_NATIVE_BUSES.map(scBusName).join(", ")}). This map does not record which bus a device is on, so its ID warnings treat everything as one bus. Plan buses and load in the{" "}
+        <Link to="/systemcore?tab=can">Systemcore CAN planner</Link>.
+      </p>
       <div className="st-bar">
         <button className="primary" onClick={() => api.create({ kind: "canDevice", device: "", type: "", canId: null, pdhChannel: null, breaker: null, subsystem: "" })}>
           Add a device

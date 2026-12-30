@@ -34,7 +34,7 @@ export const MECHANISM_LIBRARY: MechanismCategory[] = [
     id: "drivetrain",
     label: "Drivetrain",
     summary: "Usually the very first decision made at kickoff, often within hours — everything else (weight budget, wiring, defense strategy) builds on top of it. Not tied to a scoring action, so it's not tagged \"this year\" like the others, but it belongs at the top of your kickoff conversation.",
-    simTool: { tool: "drivetrain", label: "Size it: Drivetrain / Swerve simulator" },
+    simTool: { tool: "drivetrain", label: "Size it: Drivetrain lab" },
     variants: [
       {
         id: "west-coast-tank",
@@ -86,7 +86,7 @@ export const MECHANISM_LIBRARY: MechanismCategory[] = [
     id: "intake",
     label: "Intakes",
     summary: "Whatever gets a game piece off the field and into the robot. Usually the single biggest lever on cycle time — a slow or unreliable intake caps everything downstream.",
-    simTool: { tool: "slapdown", label: "Size it: Slapdown Intake simulator" },
+    simTool: { tool: "slapdown", label: "Size it: Slap-down lab" },
     variants: [
       {
         id: "over-bumper-roller",
@@ -132,7 +132,7 @@ export const MECHANISM_LIBRARY: MechanismCategory[] = [
     id: "indexer",
     label: "Indexers",
     summary: "Moves and holds pieces inside the robot between intake and the scoring mechanism. Often invisible in game highlight reels but is where most jams and cycle-time losses actually happen.",
-    simTool: { tool: "belts", label: "Size it: Belt and chain calculator" },
+    simTool: { tool: "belts", label: "Size it: Belts and chain lab" },
     variants: [
       {
         id: "belt-serializer",
@@ -170,7 +170,7 @@ export const MECHANISM_LIBRARY: MechanismCategory[] = [
     id: "shooter",
     label: "Shooters / Launchers",
     summary: "Scores a piece from a distance instead of driving it to the goal directly. Trades mechanical complexity for cycle-time and positioning flexibility.",
-    simTool: { tool: "trajectory", label: "Size it: Shooter trajectory simulator" },
+    simTool: { tool: "trajectory", label: "Size it: Quick arc" },
     variants: [
       {
         id: "flywheel",
@@ -212,7 +212,7 @@ export const MECHANISM_LIBRARY: MechanismCategory[] = [
     id: "climber",
     label: "Climbers",
     summary: "One-time endgame mechanism, not a repeated cycle — but often worth as many points as several fuel/game-piece cycles combined, so it's a real build-vs-buy tradeoff against more intake/scoring polish.",
-    simTool: { tool: "climber", label: "Size it: Climber / Elevator Stages simulator" },
+    simTool: { tool: "climber", label: "Size it: Stages lab" },
     variants: [
       {
         id: "telescoping-elevator",
@@ -258,7 +258,7 @@ export const MECHANISM_LIBRARY: MechanismCategory[] = [
     id: "elevator",
     label: "Elevators",
     summary: "Gives you height without changing reach: a carriage rides up a set of nested stages. How you rig it decides how fast it moves and how much load the motor sees. Elevators are also a common base for a climber (see Climbers).",
-    simTool: { tool: "linear", label: "Size it: Linear simulator" },
+    simTool: { tool: "linear", label: "Size it: Linear lab" },
     variants: [
       {
         id: "elevator-cascade",
@@ -320,7 +320,7 @@ export const MECHANISM_LIBRARY: MechanismCategory[] = [
     id: "arm",
     label: "Arms / Pivots",
     summary: "A joint that swings a mechanism through an angle. Every joint you add is another thing to control, so fewer, stiffer, lower-backlash joints usually win. Height and reach are coupled on an arm, unlike an elevator.",
-    simTool: { tool: "arm", label: "Size it: 4-Bar / Arm simulator" },
+    simTool: { tool: "arm", label: "Size it: 4-bar lab" },
     variants: [
       {
         id: "arm-fixed-pivot",
@@ -382,7 +382,7 @@ export const MECHANISM_LIBRARY: MechanismCategory[] = [
     id: "end-effector",
     label: "Wrists / End Effectors",
     summary: "The last piece of the chain: whatever actually holds or releases the game piece at the end of an arm or elevator, and the wrist that angles it. It rides on the end of the mechanism, so weight here costs you more than weight anywhere else.",
-    simTool: { tool: "arm", label: "Size it: 4-Bar / Arm simulator (wrist as a small pivot)" },
+    simTool: { tool: "arm", label: "Size it: 4-bar lab (wrist as a small pivot)" },
     variants: [
       {
         id: "ee-roller-claw",
@@ -505,7 +505,7 @@ export const MECHANISM_LIBRARY: MechanismCategory[] = [
     id: "handoff-storage",
     label: "Handoff / Storage",
     summary: "Everything that moves and holds game pieces between pickup and scoring: hoppers, conveyors, in-robot staging, and the handoff from one mechanism to the next. Related to Intakes and Indexers, but this is where jams and timing problems between mechanisms tend to show up.",
-    simTool: { tool: "belts", label: "Size it: Belt and chain simulator" },
+    simTool: { tool: "belts", label: "Size it: Belts and chain lab" },
     variants: [
       {
         id: "handoff-hopper",

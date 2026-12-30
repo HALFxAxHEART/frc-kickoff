@@ -1,6 +1,0 @@
-.lab-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
-.lab-tabs button { border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom-width: 0; }
-.lab-tabs button[aria-selected="true"] { background: var(--solid-blue); border-color: var(--solid-blue); color: #fff; }
-@media (max-width: 420px) {
-  .lab-tabs button { flex: 1 1 40%; }
-}

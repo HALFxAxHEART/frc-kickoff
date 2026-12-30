@@ -141,7 +141,7 @@ export function FlightLab() {
 
   return (
     <div>
-      <h1>Shooting lab</h1>
+      <h1>Flight</h1>
       <p className="lede">Test spin, angle and power with any game piece. It is a model: the real shooter will differ, so use it to compare ideas and then test them.</p>
       <div className="fl-games" role="group" aria-label="Game">
         {GOAL_GROUPS.map(({ game, goals }) => (

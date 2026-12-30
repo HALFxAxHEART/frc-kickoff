@@ -10,7 +10,7 @@ export function ElevatorCalcPage() {
   return (
     <CalcShell
       tool="elevator"
-      title="Elevator calculator"
+      title="Elevator"
       lede={
         <>
           How fast will it go up, what does it take to hold it, and what numbers does the code start with? Change anything and the page recalculates. Planning stage

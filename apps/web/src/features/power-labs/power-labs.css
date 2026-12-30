@@ -1,0 +1,27 @@
+/* Turret, climb and motor labs. Shared CSS variables only; every class starts with pl-. */
+.pl-inputs { display: flex; flex-direction: column; gap: 14px; }
+.pl-inputs .card h3 { margin-top: 0; }
+.pl-wrap { overflow-x: auto; }
+.pl-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+.pl-table th, .pl-table td { text-align: left; vertical-align: top; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--gridline); }
+.pl-table th { color: var(--text-muted); font-weight: 600; font-size: 0.76rem; }
+.pl-svg { width: 100%; height: auto; display: block; max-height: 380px; margin: 0 auto; }
+.pl-svg text { fill: var(--text-secondary); font-size: 11px; }
+.pl-slider { width: 100%; }
+.pl-check { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; font-size: 0.88rem; }
+.pl-check input { margin-top: 3px; flex: none; }
+.pl-check.done span { color: var(--text-muted); text-decoration: line-through; }
+.pl-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.pl-charts h3 { margin: 0 0 6px; }
+.pl-tag { display: inline-block; font-size: 0.7rem; border: 1px solid var(--border); border-radius: 999px; padding: 1px 7px; color: var(--text-muted); white-space: nowrap; }
+
+@media (max-width: 800px) {
+  .pl-charts { grid-template-columns: minmax(0, 1fr); }
+  /* Wide reference tables become one block per row, each cell labelled. */
+  .pl-table.pl-stack thead { display: none; }
+  .pl-table.pl-stack, .pl-table.pl-stack tbody, .pl-table.pl-stack tr, .pl-table.pl-stack td { display: block; }
+  .pl-table.pl-stack tr { padding: 10px 0; border-bottom: 1px solid var(--baseline); }
+  .pl-table.pl-stack td { border: none; padding: 2px 0; overflow-wrap: anywhere; }
+  .pl-table.pl-stack td::before { content: attr(data-label) ": "; color: var(--text-muted); font-size: 0.74rem; }
+  .pl-table.pl-compare th, .pl-table.pl-compare td { padding-right: 6px; font-size: 0.76rem; overflow-wrap: anywhere; }
+}

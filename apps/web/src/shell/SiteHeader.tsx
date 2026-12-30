@@ -1,27 +1,31 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useLocation, type Location } from "react-router-dom";
 import { NAV_GROUPS, isSingle, type NavGroup, type NavItem } from "../nav";
+import { LAB_FAMILIES } from "../labs";
 import { isItemActive } from "./active";
+import { Icon } from "./Icon";
+import { QuickFind } from "./QuickFind";
+import { ToolLink } from "./ToolLink";
 import { ThemeToggle } from "./ThemeToggle";
 
-const isGroupActive = (g: NavGroup, loc: Pick<Location, "pathname" | "hash">): boolean => g.items.some((i) => isItemActive(i, loc));
+const isGroupActive = (g: NavGroup, loc: Pick<Location, "pathname" | "hash" | "search">): boolean => (g.key === "labs" && loc.pathname.startsWith("/labs")) || g.items.some((i) => isItemActive(i, loc));
 
-function ItemLink({ item, active, className, onNavigate, role }: { item: NavItem; active: boolean; className?: string; onNavigate?: () => void; role?: string }) {
-  const cls = [className, active ? "active" : ""].filter(Boolean).join(" ");
-  if (item.external) {
-    return (
-      <a href={item.to} target="_blank" rel="noreferrer" className={cls} role={role} onClick={onNavigate}>
-        {item.label} <span aria-hidden="true">↗</span>
-        <span className="sr-only"> (opens in a new tab)</span>
-      </a>
-    );
-  }
+/** A menu row: icon, name and (on the wide menu) one line about it. */
+function MenuRow({ item, loc, className, onNavigate, full }: { item: NavItem; loc: Location; className: string; onNavigate: () => void; full?: boolean }) {
   return (
-    <Link to={item.to} reloadDocument={item.reload} className={cls} role={role} aria-current={active ? "page" : undefined} onClick={onNavigate}>
-      {item.label}
-    </Link>
+    <ToolLink item={item} active={isItemActive(item, loc)} className={className} onNavigate={onNavigate}>
+      <Icon name={item.icon} />
+      <span className="menu-row-text">
+        <span className="menu-row-name">{item.label}{item.external ? " ↗" : ""}</span>
+        {full && <span className="menu-row-desc">{item.desc}</span>}
+      </span>
+    </ToolLink>
   );
 }
+
+/** The labs menu keeps its families apart; every other group is one block. */
+const sectionsOf = (g: NavGroup): { label?: string; items: NavItem[] }[] =>
+  g.key === "labs" ? LAB_FAMILIES.map((f) => ({ label: f.label, items: g.items.filter((i) => f.tools.some((t) => t.to === i.to)) })) : [{ items: g.items }];
 
 /** One dropdown group on the desktop bar. Click or Enter opens it; arrows move; Escape closes. */
 function DropdownGroup({ group, loc }: { group: NavGroup; loc: Location }) {
@@ -31,7 +35,7 @@ function DropdownGroup({ group, loc }: { group: NavGroup; loc: Location }) {
   const active = isGroupActive(group, loc);
 
   // close on navigation
-  useEffect(() => setOpen(false), [loc.pathname, loc.hash]);
+  useEffect(() => setOpen(false), [loc.pathname, loc.hash, loc.search]);
 
   useEffect(() => {
     if (!open) return;
@@ -101,10 +105,21 @@ function DropdownGroup({ group, loc }: { group: NavGroup; loc: Location }) {
         {group.label} <span className="nav-caret" aria-hidden="true">▾</span>
       </button>
       {open && (
-        <div className="nav-menu" onKeyDown={onMenuKey}>
-          {group.items.map((item) => (
-            <ItemLink key={item.to} item={item} active={isItemActive(item, loc)} className="nav-menu-link" onNavigate={() => setOpen(false)} />
-          ))}
+        <div className={`nav-menu nav-menu-${group.key}`} onKeyDown={onMenuKey}>
+          <div className="nav-menu-head">
+            <span>{group.desc}</span>
+            {group.key === "labs" && <Link to="/labs" onClick={() => setOpen(false)}>All labs</Link>}
+          </div>
+          <div className="nav-menu-body">
+            {sectionsOf(group).map((sec, i) => (
+              <div key={sec.label ?? i} className="nav-menu-section">
+                {sec.label && <div className="nav-menu-title">{sec.label}</div>}
+                {sec.items.map((item) => (
+                  <MenuRow key={item.to} item={item} loc={loc} className="nav-menu-link" onNavigate={() => setOpen(false)} full={!sec.label} />
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -132,7 +147,7 @@ function PhoneDrawer({ loc, onClose }: { loc: Location; onClose: () => void }) {
       return;
     }
     if (e.key !== "Tab" || !panel.current) return;
-    const focusable = Array.from(panel.current.querySelectorAll<HTMLElement>("a[href], button:not([disabled])"));
+    const focusable = Array.from(panel.current.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), summary")).filter((el) => el.offsetParent !== null);
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
     if (!first || !last) return;
@@ -158,9 +173,22 @@ function PhoneDrawer({ loc, onClose }: { loc: Location; onClose: () => void }) {
           {NAV_GROUPS.map((group) => (
             <div key={group.key} className="drawer-group">
               {!isSingle(group) && <div className="drawer-heading">{group.label}</div>}
-              {group.items.map((item) => (
-                <ItemLink key={item.to} item={item} active={isItemActive(item, loc)} className="drawer-link" onNavigate={onClose} />
-              ))}
+              {sectionsOf(group).map((sec, i) =>
+                sec.label ? (
+                  <details key={sec.label} className="drawer-family" open={sec.items.some((it) => isItemActive(it, loc))}>
+                    <summary>{sec.label}</summary>
+                    {sec.items.map((item) => (
+                      <MenuRow key={item.to} item={item} loc={loc} className="drawer-link" onNavigate={onClose} />
+                    ))}
+                  </details>
+                ) : (
+                  <div key={i} className="drawer-items">
+                    {sec.items.map((item) => (
+                      <MenuRow key={item.to} item={item} loc={loc} className="drawer-link" onNavigate={onClose} />
+                    ))}
+                  </div>
+                ),
+              )}
             </div>
           ))}
         </nav>
@@ -186,6 +214,7 @@ function Brand(): ReactNode {
 export function SiteHeader() {
   const loc = useLocation();
   const [drawer, setDrawer] = useState(false);
+  const [finding, setFinding] = useState(false);
   const menuBtn = useRef<HTMLButtonElement>(null);
 
   const closeDrawer = useCallback(() => {
@@ -194,11 +223,25 @@ export function SiteHeader() {
   }, []);
 
   // close the drawer when the page changes
-  useEffect(() => setDrawer(false), [loc.pathname, loc.hash]);
+  useEffect(() => setDrawer(false), [loc.pathname, loc.hash, loc.search]);
+
+  // Ctrl/Cmd+K anywhere, or "/" when not typing in a field
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
+      if ((e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey)) || (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey)) {
+        e.preventDefault();
+        setDrawer(false);
+        setFinding(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // a wide screen has no drawer
   useEffect(() => {
-    const mq = window.matchMedia("(min-width: 900px)");
+    const mq = window.matchMedia("(min-width: 1000px)");
     const onChange = () => {
       if (mq.matches) setDrawer(false);
     };
@@ -216,13 +259,17 @@ export function SiteHeader() {
         <nav className="nav-desktop" aria-label="Site">
           {NAV_GROUPS.map((group) =>
             isSingle(group) && group.items[0] ? (
-              <ItemLink key={group.key} item={group.items[0]} active={isItemActive(group.items[0], loc)} className="nav-link" />
+              <ToolLink key={group.key} item={group.items[0]} className="nav-link">{group.items[0].label} <span aria-hidden="true">↗</span></ToolLink>
             ) : (
               <DropdownGroup key={group.key} group={group} loc={loc} />
             ),
           )}
         </nav>
         <div className="nav-tools">
+          <button type="button" className="find-button" onClick={() => setFinding(true)} aria-label="Find a tool" aria-keyshortcuts="Control+K">
+            <Icon name="search" />
+            <span className="find-button-text">Find a tool</span>
+          </button>
           <ThemeToggle />
           <button
             ref={menuBtn}
@@ -240,6 +287,7 @@ export function SiteHeader() {
           </button>
         </div>
       </div>
+      {finding && <QuickFind onClose={() => setFinding(false)} />}
       {drawer && <PhoneDrawer loc={loc} onClose={closeDrawer} />}
     </header>
   );

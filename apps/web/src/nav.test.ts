@@ -14,9 +14,9 @@ describe("nav config", () => {
       }
     }
   });
-  test("the groups are Home, Strategy, Design, Build (the Team Hub group appears only with VITE_HUB_URL)", () => {
+  test("the groups are in the order the season uses them (the Team Hub appears only with VITE_HUB_URL)", () => {
     const keys = NAV_GROUPS.map((g) => g.key);
-    expect(keys.slice(0, 4)).toEqual(["home", "strategy", "design", "build"]);
+    expect(keys.slice(0, 6)).toEqual(["home", "plan", "learn", "labs", "build", "software"]);
     expect(keys.includes("hub")).toBe(Boolean(process.env.VITE_HUB_URL?.trim()));
   });
   test("the wiring editor is a full page load", () => {

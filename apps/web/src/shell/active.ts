@@ -1,8 +1,10 @@
+import { activeLab } from "../labs";
 import { NAV_GROUPS, itemPath, type NavItem } from "../nav";
 
 interface Where {
   pathname: string;
   hash: string;
+  search?: string;
 }
 
 const trimSlash = (p: string): string => p.replace(/\/+$/, "") || "/";
@@ -14,6 +16,8 @@ const hashOf = (to: string): string => (to.includes("#") ? to.slice(to.indexOf("
  */
 export function isItemActive(item: NavItem, loc: Where, groups = NAV_GROUPS): boolean {
   if (item.external) return false;
+  // Several labs share one page and differ by ?tab= or ?tool=.
+  if (item.to.includes("?")) return activeLab(loc)?.tool.to === item.to;
   const path = itemPath(item);
   const here = trimSlash(loc.pathname);
   const target = trimSlash(path);

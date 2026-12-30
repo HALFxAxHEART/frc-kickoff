@@ -75,7 +75,7 @@ export const VENDOR_CATEGORIES: VendorCategory[] = [
   {
     id: "tube-stock",
     label: "Tube Stock / Extrusion",
-    note: "Nested tube sizes for elevator/climber stages — feed your chosen sizes into the Climber / Elevator Stages tab.",
+    note: "Nested tube sizes for elevator/climber stages — feed your chosen sizes into the Stages lab.",
     links: [
       { vendor: "WCP", url: "https://wcproducts.com/collections/systems-structure/stock" },
       { vendor: "AndyMark", url: "https://andymark.com/collections/extrusion-structure" },

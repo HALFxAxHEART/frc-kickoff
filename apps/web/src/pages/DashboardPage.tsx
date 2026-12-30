@@ -15,7 +15,10 @@ import {
   type Countdown,
 } from "@frckickoff/shared";
 import { useTRPC } from "../lib/trpc";
+import { LAB_FAMILIES } from "../labs";
 import { NAV_GROUPS } from "../nav";
+import { Icon, type IconName } from "../shell/Icon";
+import { ToolLink } from "../shell/ToolLink";
 import { useToday } from "../features/season/useToday";
 
 // Meeting times, places and the day plan are private: with the flag off this module is never loaded or bundled.
@@ -40,7 +43,8 @@ function countdownText(c: Countdown): string {
 }
 
 function CountdownStrip({ today }: { today: string }) {
-  const rows = countdowns(today);
+  // Before kickoff the banner itself counts down to it.
+  const rows = countdowns(today).filter((c) => c.key !== "kickoff" || seasonPhase(today) !== "preseason");
   return (
     <div className="countdowns" role="list">
       {rows.map((c) => (
@@ -101,50 +105,83 @@ function ThisWeek({ today }: { today: string }) {
   );
 }
 
-function StatusLine({ today }: { today: string }) {
+/** The big line of the banner: a number that matters today and what it counts. */
+function headline(today: string): { big: string; rest: string } {
   const phase = seasonPhase(today);
-  const n = buildWeekNumber(today);
   if (phase === "preseason") {
     const left = countdowns(today).find((c) => c.key === "kickoff")?.daysUntil ?? 0;
-    return (
-      <>
-        <span className="status-big">{left === 1 ? "1 day" : `${left} days`}</span> until kickoff on <span className="nowrap">{formatDay(KICKOFF_DATE)}</span>
-      </>
-    );
+    return { big: left === 1 ? "1 day" : `${left} days`, rest: `until kickoff, ${formatDay(KICKOFF_DATE)}` };
   }
-  if (phase === "kickoff-weekend") return <><span className="status-big">Kickoff weekend</span> is here</>;
-  if (phase === "over") return <><span className="status-big">Season over</span></>;
+  if (phase === "kickoff-weekend") return { big: "Kickoff", rest: "weekend is here" };
+  if (phase === "over") return { big: "Done", rest: `The ${SEASON_YEAR} season is over` };
   // Build Weeks 1-6 are the build; after that the plan just counts weeks (Week 7 is FRC Week 0)
-  return (
-    <>
-      <span className="status-big">{n !== null && n <= 6 ? `Build week ${n}` : `Week ${n}`}</span> of the season
-    </>
-  );
+  const n = buildWeekNumber(today);
+  return { big: `Week ${n ?? ""}`, rest: n !== null && n <= 6 ? "of the build" : "of the season" };
+}
+
+interface Start {
+  to: string;
+  icon: IconName;
+  title: string;
+  why: string;
+}
+
+/** Three places worth opening now. It changes as the season moves on. */
+function startHere(today: string): Start[] {
+  const phase = seasonPhase(today);
+  if (phase === "preseason")
+    return [
+      { to: "/past-games", icon: "trophy", title: "Study past winners", why: "See which robots won each game and why." },
+      { to: "/systemcore?tab=checklist", icon: "chip", title: "Get Systemcore ready", why: "The setup list to finish before kickoff." },
+      { to: "/weekend", icon: "rocket", title: "Open the kickoff board", why: "The plan for the weekend, shared live." },
+    ];
+  if (phase === "kickoff-weekend")
+    return [
+      { to: "/weekend", icon: "rocket", title: "Kickoff board", why: "Run of show, vote and Robot Will Do list." },
+      { to: "/game", icon: "book", title: "The game", why: "Scoring, timing and ranking points." },
+      { to: "/past-games?tab=wins", icon: "trophy", title: "Match it to past games", why: "Tick what the new game has and see what won before." },
+    ];
+  if (phase === "over")
+    return [
+      { to: "/season", icon: "calendar", title: "Season timeline", why: "Look back at how the plan went." },
+      { to: "/prototypes", icon: "flask", title: "Prototype log", why: "What we tried and learned." },
+      { to: "/past-games", icon: "trophy", title: "Past games", why: "Start thinking about next year." },
+    ];
+  const n = buildWeekNumber(today) ?? 1;
+  return n <= 2
+    ? [
+        { to: "/prototypes", icon: "flask", title: "Log a prototype", why: "Question, numbers and verdict on one card." },
+        { to: "/labs", icon: "speed", title: "Size a mechanism", why: "Shooter, intake, elevator, arm, climber and drive." },
+        { to: "/spec", icon: "list", title: "Check the robot spec", why: "What we said the robot must do." },
+      ]
+    : [
+        { to: "/design-review", icon: "search", title: "Design review", why: "Get parts signed off before they are cut." },
+        { to: "/cnc", icon: "mill", title: "Cut a part", why: "Check a STEP file and get G-code." },
+        { to: "/software", icon: "code", title: "Software milestones", why: "How far each subsystem is." },
+      ];
 }
 
 export function DashboardPage() {
   const trpc = useTRPC();
   const today = useToday();
   const { data: game } = useQuery(trpc.game.current.queryOptions());
-  const toolGroups = NAV_GROUPS.filter((g) => g.key !== "home");
+  const { big, rest } = headline(today);
+  const groups = NAV_GROUPS.filter((g) => g.key !== "home" && g.key !== "labs");
 
   return (
-    <div>
-      <h1>5090 Season Tools</h1>
-      <p className="lede" style={{ marginTop: 0 }}>
-        Planning tools for the TorqueNados build season: game, strategy, design and build.
-      </p>
-
-      <section className="today-card" aria-label="Today">
-        <div className="today-date">{longDate(today)}</div>
-        <div className="today-status">
-          <StatusLine today={today} />
+    <div className="home">
+      <section className="hero" aria-label="Today">
+        <div className="hero-main">
+          <h1>
+            <span className="hero-big">{big}</span> <span className="hero-rest">{rest}</span>
+          </h1>
+          <p className="hero-date">{longDate(today)}</p>
         </div>
+        <CountdownStrip today={today} />
       </section>
 
-      <CountdownStrip today={today} />
-
-      <div className={NextMeetingCard ? "home-two" : undefined}>
+      <div className="home-now">
+      <div>
         <ThisWeek today={today} />
         {NextMeetingCard && (
           <Suspense fallback={<div className="card muted">Loading next meeting…</div>}>
@@ -152,35 +189,62 @@ export function DashboardPage() {
           </Suspense>
         )}
       </div>
-      <p style={{ margin: "0 0 4px" }}>
-        <Link to="/season">See the full season timeline →</Link>
-      </p>
+      <section aria-label="Start here" className="starts">
+        {startHere(today).map((s) => (
+          <Link key={s.to} to={s.to} className="start">
+            <Icon name={s.icon} size={26} />
+            <span>
+              <strong>{s.title}</strong>
+              <span className="start-why">{s.why}</span>
+            </span>
+          </Link>
+        ))}
+      </section>
+      </div>
 
-      {toolGroups.map((group) => (
+      <section aria-labelledby="home-labs">
+        <div className="home-head">
+          <h2 id="home-labs">Labs</h2>
+          <Link to="/labs">What each one does</Link>
+        </div>
+        <div className="home-labs">
+          {LAB_FAMILIES.map((f) => (
+            <div key={f.key} className="home-lab">
+              <h3>
+                <Icon name={f.icon} size={22} /> {f.label}
+              </h3>
+              <ul>
+                {f.tools.map((t) => (
+                  <li key={t.to}>
+                    <Link to={t.to}>{t.label}</Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {groups.map((group) => (
         <section key={group.key} aria-labelledby={`tiles-${group.key}`}>
           <h2 id={`tiles-${group.key}`}>{group.label}</h2>
-          <div className="card-grid">
-            {group.items.map((tile) => {
-              const body = (
-                <div className="card">
-                  <div className="tile-emoji" aria-hidden="true">{tile.emoji}</div>
-                  <h3>{tile.label}</h3>
-                  <p className="muted" style={{ margin: 0, fontSize: "0.88rem" }}>{tile.desc}</p>
-                </div>
-              );
-              return tile.external ? (
-                <a key={tile.to} href={tile.to} target="_blank" rel="noreferrer" className="tile-link">{body}</a>
-              ) : (
-                <Link key={tile.to} to={tile.to} className="tile-link" reloadDocument={tile.reload}>{body}</Link>
-              );
-            })}
+          <div className="tool-list">
+            {group.items.map((item) => (
+              <ToolLink key={item.to} item={item} className="tool-row">
+                <Icon name={item.icon} size={22} />
+                <span>
+                  <strong>{item.label}</strong>
+                  <span className="tool-row-desc">{item.desc}</span>
+                </span>
+              </ToolLink>
+            ))}
           </div>
         </section>
       ))}
 
       {game && game.year < SEASON_YEAR && (
-        <p className="muted" style={{ fontSize: "0.85rem", marginTop: 24 }}>
-          The Game page currently shows {game.year} {game.gameName}, last year's game, as an example until the 2027 game is released at kickoff.
+        <p className="muted home-note">
+          The Game page shows {game.year} {game.gameName} as an example until the {SEASON_YEAR} game is released at kickoff.
         </p>
       )}
     </div>

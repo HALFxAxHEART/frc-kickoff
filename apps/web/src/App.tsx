@@ -1,6 +1,7 @@
 import { Suspense, lazy, type ComponentType } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { RouteErrorBoundary } from "./shell/RouteErrorBoundary";
+import { LabBar } from "./shell/LabBar";
 import { SiteHeader } from "./shell/SiteHeader";
 import { DashboardPage } from "./pages/DashboardPage";
 import { GameBreakdownPage } from "./pages/GameBreakdownPage";
@@ -59,6 +60,7 @@ export function App() {
   return (
     <div className="app-shell">
       <SiteHeader />
+      <LabBar />
       <main className="app-main" id="main" tabIndex={-1}>
         <RouteErrorBoundary>
         <Suspense fallback={<p className="muted" role="status">Loading…</p>}>

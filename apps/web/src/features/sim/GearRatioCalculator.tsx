@@ -75,7 +75,7 @@ export function GearRatioCalculator() {
         </div>
       </div>
       <p className="muted" style={{ fontSize: "0.78rem", marginTop: 8 }}>
-        Type this number into any Simulate tab's "Gear ratio" field.
+        Type this number into any lab's "Gear ratio" field.
       </p>
     </div>
   );

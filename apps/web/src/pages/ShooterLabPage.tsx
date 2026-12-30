@@ -30,24 +30,11 @@ import { FlightLab } from "../features/shooter/FlightLab";
 import { LieSelect, PieceFields, PieceSelect, outlinePath } from "../features/pieces/PiecePicker";
 
 export function ShooterLabPage() {
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   // Links and saved setups made before the flight tab existed carry `s` or `setup` and belong to the wheels page.
   const asked = params.get("tab");
   const tab = asked === "wheels" || (asked !== "flight" && (params.has("s") || params.has("setup"))) ? "wheels" : "flight";
-  const open = (next: "flight" | "wheels") => setParams({ tab: next });
-  return (
-    <>
-      <div className="tabs fl-tabs" role="group" aria-label="Shooting lab sections">
-        <button className={tab === "flight" ? "active" : ""} aria-pressed={tab === "flight"} onClick={() => open("flight")}>
-          Flight
-        </button>
-        <button className={tab === "wheels" ? "active" : ""} aria-pressed={tab === "wheels"} onClick={() => open("wheels")}>
-          Wheels and test log
-        </button>
-      </div>
-      {tab === "flight" ? <FlightLab /> : <WheelsTab />}
-    </>
-  );
+  return tab === "flight" ? <FlightLab /> : <WheelsTab />;
 }
 
 function WheelsTab() {
@@ -55,7 +42,7 @@ function WheelsTab() {
     <CalcShell
       tool="shooterlab"
       urlSync={false}
-      title="Shooter lab"
+      title="Wheels and test log"
       lede={
         <>
           Work out compression, estimate exit speed, then log real prototype shots and let the data pick the window. The 2027 game piece is not known until kickoff: type its
@@ -342,7 +329,7 @@ function Lab() {
           </div>
         </div>
         <Link className="button" to={trajectory}>
-          Open the trajectory calculator with these numbers →
+          Open Quick arc with these numbers
         </Link>
         {piece.kind !== "ball" && <p className="muted">That calculator treats the piece as a ball. Use the Flight tab for its real shape.</p>}
       </div>

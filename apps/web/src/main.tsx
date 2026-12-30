@@ -6,8 +6,15 @@ import { createTRPCClient, httpBatchLink } from "@trpc/client";
 import type { AppRouter } from "@frckickoff/server";
 import { TRPCProvider } from "./lib/trpc";
 import { App } from "./App";
+import "@fontsource/barlow/latin-400.css";
+import "@fontsource/barlow/latin-500.css";
+import "@fontsource/barlow/latin-600.css";
+import "@fontsource/barlow/latin-700.css";
+import "@fontsource/barlow-semi-condensed/latin-600.css";
+import "@fontsource/barlow-semi-condensed/latin-700.css";
 import "./styles/index.css";
 import "./styles/cnc-theme-fixes.css";
+import "./styles/shell.css";
 
 const queryClient = new QueryClient();
 const trpcClient = createTRPCClient<AppRouter>({
