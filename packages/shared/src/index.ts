@@ -10,3 +10,5 @@ export * from "./design-review";
 export * from "./season";
 export * from "./setups";
 export * from "./open-teams";
+export * from "./past-games";
+export * from "./systemcore";

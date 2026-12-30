@@ -65,39 +65,7 @@ export const setupParamsSchema = z
   .refine((p) => Object.keys(p).length <= 120, "Too many fields")
   .refine((p) => JSON.stringify(p).length <= MAX_PARAMS_JSON_CHARS, "Setup is too large");
 
-function toolSchema<T extends SetupTool>(tool: T) {
-  return z.object({ tool: z.literal(tool), params: setupParamsSchema });
-}
-
-export const setupDataSchema = z.discriminatedUnion("tool", [
-  toolSchema("arm"),
-  toolSchema("slapdown"),
-  toolSchema("linear"),
-  toolSchema("pinkarm"),
-  toolSchema("shooter"),
-  toolSchema("climber"),
-  toolSchema("parts"),
-  toolSchema("drivetrain"),
-  toolSchema("trajectory"),
-  toolSchema("pneumatics"),
-  toolSchema("belts"),
-  toolSchema("power"),
-  toolSchema("weight"),
-  toolSchema("elevator"),
-  toolSchema("armcalc"),
-  toolSchema("intakecalc"),
-  toolSchema("shooterlab"),
-  toolSchema("sketch"),
-  toolSchema("rollerpath"),
-  toolSchema("slapdownlab"),
-  toolSchema("straightlab"),
-  toolSchema("shotmap"),
-  toolSchema("movingshot"),
-  toolSchema("feedrate"),
-  toolSchema("turret"),
-  toolSchema("climb"),
-  toolSchema("motorcompare"),
-]) satisfies z.ZodType<SetupData>;
+export const setupDataSchema = z.object({ tool: z.enum(SETUP_TOOLS), params: setupParamsSchema }) satisfies z.ZodType<SetupData>;
 
 export const setupNameSchema = z.string().trim().min(1).max(80);
 
